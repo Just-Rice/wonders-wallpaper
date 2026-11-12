@@ -286,8 +286,12 @@ var NB=34,bp=[],bv=[];
 var birdMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2.6,0.28,1).translate(1.3,0,0),new THREE.MeshBasicMaterial({color:0x262a36}),NB*2);
 /* Birds never pop in: they fly in from beyond the left and right edges of the view and fly out again.
    SPAWN = per-bird start points well outside the frame; EXIT = where they head when night falls. */
-var SPAWN=[];(function(){var r=rng(17);for(var i=0;i<NB;i++){var side=i%2?-1:1;SPAWN.push(new THREE.Vector3(side*(320+r()*140),75+r()*35,-60+r()*160));}})();
+var SPAWN=[];(function(){var r=rng(17);for(var i=0;i<NB;i++){var side=i%2?-1:1;SPAWN.push(new THREE.Vector3(side*(320+r()*140),48+r()*22,-80+r()*140));}})();
 var EXIT=new THREE.Vector3(-700,100,-260);
+/* How loosely the birds are spread. They circle the dome together, each wandering at random
+   inside these limits: SPREAD_ARC = how far apart around the ring (degrees), SPREAD_R / SPREAD_H =
+   how much closer/further and higher/lower than the ring (blocks). */
+var SPREAD_ARC=120,SPREAD_R=15,SPREAD_H=10,RING_R=62,RING_H=64;
 var ARRIVE=13;              /* seconds until the last loop bird reaches its circle */
 var loopArrive=0;           /* loop mode: seconds since the birds started flying in */
 var flockState='gone',leaveT=0;  /* live mode: gone | here | leaving */
@@ -299,30 +303,29 @@ for(var bi=0;bi<NB;bi++){var ba=brnd()*Math.PI*2,br=40+brnd()*40;
 var _f=new THREE.Vector3(),_r=new THREE.Vector3(),_u=new THREE.Vector3(),_w=new THREE.Vector3(),_y=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),_a=new THREE.Vector3(),_t=new THREE.Vector3();
 function setBird(i,p,v,ang){_f.copy(v).normalize();_r.crossVectors(_f,UP).normalize();_u.crossVectors(_r,_f);
   for(var s=0;s<2;s++){_w.copy(_r).multiplyScalar((s?-1:1)*Math.cos(ang)).addScaledVector(_u,Math.sin(ang));_y.crossVectors(_f,_w);_m.makeBasis(_w,_y,_f);_m.setPosition(p.x,p.y,p.z);birdMesh.setMatrixAt(i*2+s,_m);}}
-/* ---- live flight: one flock circling the Taj (as in the original artifact); each bird drifts a little
-   off the flock's line and glides between wingbeats so they don't move in lockstep ---- */
-var NG=1,grp=[],pref=[],wv=[],flapF=[],glideW=[],_gt=[];
-(function(){var r=rng(23);for(var i=0;i<NB;i++){grp.push(Math.floor(r()*NG));pref.push(12+r()*2);
-  wv.push([0.2+r()*0.5,0.2+r()*0.5,0.2+r()*0.5,r()*6.3,r()*6.3,r()*6.3,3+r()*5]);flapF.push(7+r()*5);glideW.push([0.15+r()*0.35,r()*6.3]);}
-  for(var g=0;g<NG;g++)_gt.push(new THREE.Vector3());})();
-function groupTarget(g,t,out){   /* the flock's target circles the dome */
-  return out.set(70*Math.cos(t*0.11),62+12*Math.sin(t*0.07),70*Math.sin(t*0.11)-10);
-}
-function flapAngle(i,t){var g=glideW[i];var amp=0.1+0.65*sm(-0.35,0.35,Math.sin(t*g[0]+g[1]));return amp*Math.sin(t*flapF[i]+i*1.7);}
+/* ---- live flight: the birds circle the centre of the Taj as a loose group, scattered at random within the SPREAD limits.
+   Each bird has its own random slot (angle), radius, height and a slightly different speed, and steers to
+   that moving slot; birds only keep a little space from each other (no flocking pull into a clump). ---- */
+var LIVE=[];(function(){var r=rng(29),A=SPREAD_ARC*Math.PI/180;for(var i=0;i<NB;i++)LIVE.push({
+  ph:(r()-0.5)*A*0.7,R:RING_R+(r()-0.5)*2*SPREAD_R*0.7,w:0.11,hy:RING_H+(r()-0.5)*2*SPREAD_H*0.7,bw:0.12+r()*0.2,bph:r()*6.3,
+  dw:0.05+r()*0.1,dph:r()*6.3,
+  flapF:7+r()*5,gw:0.15+r()*0.35,gph:r()*6.3});})();
+function flapAngle(i,t){var L=LIVE[i];var amp=0.1+0.65*sm(-0.35,0.35,Math.sin(t*L.gw+L.gph));return amp*Math.sin(t*L.flapF+i*1.7);}
+var _des=new THREE.Vector3();
 function flock(t,dt,leaving){
-  for(var g=0;g<NG;g++){if(leaving)_gt[g].copy(EXIT);else groupTarget(g,t,_gt[g]);}
-  for(var i=0;i<NB;i++){var p=bp[i],v=bv[i],gi=grp[i],w=wv[i];var cx=0,cy=0,cz=0,vx=0,vy=0,vz=0,n=0;_a.set(0,0,0);
+  for(var i=0;i<NB;i++){var p=bp[i],v=bv[i],L=LIVE[i];
+    if(leaving){_des.copy(EXIT).sub(p).multiplyScalar(0.4);}
+    else{/* wander inside the spread limits: the 0.7 + 0.3 factors keep each bird within them */
+      var A=SPREAD_ARC*Math.PI/180,a=L.ph+L.w*t+0.15*A*Math.sin(t*L.dw+L.dph);
+      var rr=L.R+0.3*SPREAD_R*Math.sin(t*L.dw*1.3+L.bph);
+      _t.set(rr*Math.cos(a),L.hy+0.3*SPREAD_H*Math.sin(t*L.bw+L.bph),rr*Math.sin(a));
+      /* desired velocity = catch up to the slot + move with it */
+      _des.copy(_t).sub(p).multiplyScalar(0.4);_des.x+=-Math.sin(a)*rr*L.w;_des.z+=Math.cos(a)*rr*L.w;}
+    _a.copy(_des).sub(v).multiplyScalar(1.5);
     for(var k=0;k<NB;k++){if(k===i)continue;var o=bp[k];var dx=o.x-p.x,dy=o.y-p.y,dz=o.z-p.z,d2=dx*dx+dy*dy+dz*dz;
-      if(d2<36&&d2>0.001){var inv=6/d2;_a.x-=dx*inv;_a.y-=dy*inv;_a.z-=dz*inv;}   /* keep a little space from everyone */
-      if(d2<900){cx+=o.x;cy+=o.y;cz+=o.z;vx+=bv[k].x;vy+=bv[k].y;vz+=bv[k].z;n++;}}
-    if(n){_a.x+=(cx/n-p.x)*0.25+(vx/n-v.x)*0.6;_a.y+=(cy/n-p.y)*0.25+(vy/n-v.y)*0.6;_a.z+=(cz/n-p.z)*0.25+(vz/n-v.z)*0.6;}
-    /* personal weave around the flock's target */
-    var tx=_gt[gi].x+w[6]*Math.sin(t*w[0]+w[3]),ty=_gt[gi].y+0.5*w[6]*Math.sin(t*w[1]+w[4]),tz=_gt[gi].z+w[6]*Math.cos(t*w[2]+w[5]);
-    var kT=0.12;_a.x+=(tx-p.x)*kT;_a.y+=(ty-p.y)*kT;_a.z+=(tz-p.z)*kT;
-    if(p.y<44)_a.y+=(44-p.y)*0.8;if(p.y>125)_a.y-=(p.y-125)*0.8;
-    v.addScaledVector(_a,dt);v.y*=0.985;
-    var vmax=leaving?26:pref[i]+3,vmin=leaving?12:pref[i]-3,sp=v.length();
-    if(sp>vmax)v.multiplyScalar(vmax/sp);else if(sp<vmin)v.multiplyScalar(vmin/Math.max(sp,0.01));
+      if(d2<64&&d2>0.001){var inv=8/d2;_a.x-=dx*inv;_a.y-=dy*inv;_a.z-=dz*inv;}}
+    v.addScaledVector(_a,dt);
+    var vmax=leaving?26:22,sp=v.length();if(sp>vmax)v.multiplyScalar(vmax/sp);else if(sp<5)v.multiplyScalar(5/Math.max(sp,0.01));
   }
   for(i=0;i<NB;i++){bp[i].addScaledVector(bv[i],dt);setBird(i,bp[i],bv[i],flapAngle(i,t));}
   birdMesh.instanceMatrix.needsUpdate=true;
@@ -338,20 +341,21 @@ function liveBirds(t,dt,want){
   birdMesh.count=NB*2;flock(t,dt,flockState==='leaving');
 }
 var _bp=new THREE.Vector3(),_bv=new THREE.Vector3(),_sp=new THREE.Vector3();
-/* ---- loop flight: the original artifact's rings around the dome, plus a gentle per-bird wobble in
+/* ---- loop flight: a loose group circling the dome, each bird wandering at random within the SPREAD limits; wobble in
    radius and height. Every frequency is a whole number per loop, so the minute repeats seamlessly. ---- */
 var LP=[];(function(){var r=rng(41);for(var i=0;i<NB;i++)LP.push({
-  off:hash(i,3,1)*0.16+(i%3)*0.33,R:42+(i%5)*8+hash(i,5,2)*6,hy:58+(i%7)*4,
+  off:(hash(i,3,1)-0.5)*SPREAD_ARC/360*0.7,R:RING_R+(hash(i,5,2)-0.5)*2*SPREAD_R*0.7,hy:RING_H+(hash(i,6,4)-0.5)*2*SPREAD_H*0.7,
+  dk:1+Math.floor(r()*3),dph:r(),
   rk:2+Math.floor(r()*3),rA:2+r()*4,o2:r(),flap:80+Math.floor(r()*30),gk:2+Math.floor(r()*3),go:r()});})();
 function loopPos(i,phi,out){var L=LP[i],T=Math.PI*2;
-  var a=T*(2*phi+L.off),r=L.R+L.rA*Math.sin(T*(L.rk*phi+L.o2));
-  return out.set(Math.cos(a)*r,L.hy+3*Math.sin(T*(3*phi+L.off)),Math.sin(a)*r-8);}
+  var a=T*(2*phi+L.off+0.15*SPREAD_ARC/360*Math.sin(T*(L.dk*phi+L.dph))),r=L.R+0.3*SPREAD_R*Math.sin(T*(L.rk*phi+L.o2));
+  return out.set(Math.cos(a)*r,L.hy+0.3*SPREAD_H*Math.sin(T*(3*phi+L.dph)),Math.sin(a)*r);}
 function flockLoop(phi){
   for(var i=0;i<NB;i++){var L=LP[i];
     loopPos(i,phi,_bp);_bv.copy(loopPos(i,phi+0.0005,_sp)).sub(_bp);
     var e=Math.min(1,Math.max(0,(loopArrive-hash(i,8,3)*5)/8));
     if(e<1){e=e*e*(3-2*e);   /* still flying in: ease along a gentle arc from the spawn point */
-      _sp.copy(SPAWN[i]);_bv.normalize().lerp(_a.copy(_bp).sub(_sp).normalize(),1-e*e);_bp.lerp(_sp,1-e);_bp.y+=14*Math.sin(Math.PI*e);}
+      _sp.copy(SPAWN[i]);_bv.normalize().lerp(_a.copy(_bp).sub(_sp).normalize(),1-e*e);_bp.lerp(_sp,1-e);_bp.y+=4*Math.sin(Math.PI*e);}
     var amp=0.1+0.65*sm(-0.35,0.35,Math.sin(Math.PI*2*(L.gk*phi+L.go)));   /* glide, then flap */
     setBird(i,_bp,_bv,amp*Math.sin(Math.PI*2*L.flap*phi+i*1.7));}
   birdMesh.instanceMatrix.needsUpdate=true;
