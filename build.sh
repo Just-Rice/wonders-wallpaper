@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "${0:A:h}"
 NAME="Wonders Wallpaper"
-VERSION="0.2.1"
+VERSION="0.2.2"
 APP="build/$NAME.app"
 rm -rf "$APP" build/dmg "build/$NAME.dmg"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

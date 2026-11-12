@@ -299,18 +299,33 @@ for(var bi=0;bi<NB;bi++){var ba=brnd()*Math.PI*2,br=40+brnd()*40;
 var _f=new THREE.Vector3(),_r=new THREE.Vector3(),_u=new THREE.Vector3(),_w=new THREE.Vector3(),_y=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),_a=new THREE.Vector3(),_t=new THREE.Vector3();
 function setBird(i,p,v,ang){_f.copy(v).normalize();_r.crossVectors(_f,UP).normalize();_u.crossVectors(_r,_f);
   for(var s=0;s<2;s++){_w.copy(_r).multiplyScalar((s?-1:1)*Math.cos(ang)).addScaledVector(_u,Math.sin(ang));_y.crossVectors(_f,_w);_m.makeBasis(_w,_y,_f);_m.setPosition(p.x,p.y,p.z);birdMesh.setMatrixAt(i*2+s,_m);}}
+/* ---- live flight: several small flocks, each wandering on its own; birds weave, glide and swap flocks ---- */
+var NG=4,grp=[],pref=[],wv=[],flapF=[],glideW=[],_gt=[];
+(function(){var r=rng(23);for(var i=0;i<NB;i++){grp.push(Math.floor(r()*NG));pref.push(10+r()*7);
+  wv.push([0.2+r()*0.5,0.2+r()*0.5,0.2+r()*0.5,r()*6.3,r()*6.3,r()*6.3,8+r()*14]);flapF.push(7+r()*5);glideW.push([0.15+r()*0.35,r()*6.3]);}
+  for(var g=0;g<NG;g++)_gt.push(new THREE.Vector3());})();
+function groupTarget(g,t,out){   /* each flock drifts on its own slow, irregular path around the grounds */
+  var a=t*(0.045+0.025*g)*(g%2?1:-1)+g*1.7,R=50+30*Math.sin(t*0.031+g*2.1);
+  return out.set(R*Math.cos(a)+25*Math.sin(t*0.13+g*2),60+18*Math.sin(t*0.07+g*1.3)+8*Math.sin(t*0.23+g),R*Math.sin(a)-10+30*Math.cos(t*0.05+g));
+}
+function flapAngle(i,t){var g=glideW[i];var amp=0.1+0.65*sm(-0.35,0.35,Math.sin(t*g[0]+g[1]));return amp*Math.sin(t*flapF[i]+i*1.7);}
 function flock(t,dt,leaving){
-  if(leaving)_t.copy(EXIT);else _t.set(70*Math.cos(t*0.11),62+12*Math.sin(t*0.07),70*Math.sin(t*0.11)-10);
-  var vmax=leaving?26:17;
-  for(var i=0;i<NB;i++){var p=bp[i],v=bv[i];var cx=0,cy=0,cz=0,vx=0,vy=0,vz=0,n=0;_a.set(0,0,0);
+  for(var g=0;g<NG;g++){if(leaving)_gt[g].copy(EXIT);else groupTarget(g,t,_gt[g]);}
+  if(!leaving)for(var j=0;j<NB;j++)if(Math.random()<dt/45)grp[j]=Math.floor(Math.random()*NG);  /* now and then a bird peels off to another flock */
+  for(var i=0;i<NB;i++){var p=bp[i],v=bv[i],gi=grp[i],w=wv[i];var cx=0,cy=0,cz=0,vx=0,vy=0,vz=0,n=0;_a.set(0,0,0);
     for(var k=0;k<NB;k++){if(k===i)continue;var o=bp[k];var dx=o.x-p.x,dy=o.y-p.y,dz=o.z-p.z,d2=dx*dx+dy*dy+dz*dz;
-      if(d2<900){cx+=o.x;cy+=o.y;cz+=o.z;vx+=bv[k].x;vy+=bv[k].y;vz+=bv[k].z;n++;if(d2<36&&d2>0.001){var inv=6/d2;_a.x-=dx*inv;_a.y-=dy*inv;_a.z-=dz*inv;}}}
-    if(n){_a.x+=(cx/n-p.x)*0.25+(vx/n-v.x)*0.6;_a.y+=(cy/n-p.y)*0.25+(vy/n-v.y)*0.6;_a.z+=(cz/n-p.z)*0.25+(vz/n-v.z)*0.6;}
-    _a.x+=(_t.x-p.x)*0.12;_a.y+=(_t.y-p.y)*0.12;_a.z+=(_t.z-p.z)*0.12;
-    if(p.y<44)_a.y+=(44-p.y)*0.8;if(p.y>125)_a.y-=(p.y-125)*0.8;
-    v.addScaledVector(_a,dt);v.y*=0.985;var sp=v.length();if(sp>vmax)v.multiplyScalar(vmax/sp);else if(sp<9)v.multiplyScalar(9/Math.max(sp,0.01));
+      if(d2<30&&d2>0.001){var inv=7/d2;_a.x-=dx*inv;_a.y-=dy*inv;_a.z-=dz*inv;}   /* keep a little space from everyone */
+      if(grp[k]===gi&&d2<700){cx+=o.x;cy+=o.y;cz+=o.z;vx+=bv[k].x;vy+=bv[k].y;vz+=bv[k].z;n++;}}
+    if(n){_a.x+=(cx/n-p.x)*0.1+(vx/n-v.x)*0.3;_a.y+=(cy/n-p.y)*0.1+(vy/n-v.y)*0.3;_a.z+=(cz/n-p.z)*0.1+(vz/n-v.z)*0.3;}
+    /* personal weave around the flock's target */
+    var tx=_gt[gi].x+w[6]*Math.sin(t*w[0]+w[3]),ty=_gt[gi].y+0.5*w[6]*Math.sin(t*w[1]+w[4]),tz=_gt[gi].z+w[6]*Math.cos(t*w[2]+w[5]);
+    var kT=leaving?0.12:0.07;_a.x+=(tx-p.x)*kT;_a.y+=(ty-p.y)*kT;_a.z+=(tz-p.z)*kT;
+    if(p.y<40)_a.y+=(40-p.y)*0.8;if(p.y>125)_a.y-=(p.y-125)*0.8;
+    v.addScaledVector(_a,dt);v.y*=0.985;
+    var vmax=leaving?26:pref[i]+4,vmin=leaving?12:pref[i]-4,sp=v.length();
+    if(sp>vmax)v.multiplyScalar(vmax/sp);else if(sp<vmin)v.multiplyScalar(vmin/Math.max(sp,0.01));
   }
-  for(i=0;i<NB;i++){bp[i].addScaledVector(bv[i],dt);setBird(i,bp[i],bv[i],0.75*Math.sin(t*9+i*1.7));}
+  for(i=0;i<NB;i++){bp[i].addScaledVector(bv[i],dt);setBird(i,bp[i],bv[i],flapAngle(i,t));}
   birdMesh.instanceMatrix.needsUpdate=true;
 }
 function liveBirds(t,dt,want){
@@ -324,13 +339,23 @@ function liveBirds(t,dt,want){
   birdMesh.count=NB*2;flock(t,dt,flockState==='leaving');
 }
 var _bp=new THREE.Vector3(),_bv=new THREE.Vector3(),_sp=new THREE.Vector3();
+/* ---- loop flight: every bird has its own looping path. All frequencies are whole numbers per loop,
+   so the minute still repeats seamlessly, but no two birds share a centre, size, direction or height. ---- */
+var LP=[];(function(){var r=rng(41);for(var i=0;i<NB;i++)LP.push({
+  cx:(r()-0.5)*70,cz:-10+(r()-0.5)*60,R:28+r()*40,k:(r()<0.5?-1:1)*(1+Math.floor(r()*2)),
+  rk:1+Math.floor(r()*3),rA:6+r()*14,hy:52+r()*30,hk:1+Math.floor(r()*4),hA:3+r()*8,
+  ex:r()<0.35?2:1,o1:r(),o2:r(),o3:r(),flap:80+Math.floor(r()*50),gk:2+Math.floor(r()*4),go:r()});})();
+function loopPos(i,phi,out){var L=LP[i],T=Math.PI*2;
+  var a=T*(L.k*phi+L.o1),r=L.R+L.rA*Math.sin(T*(L.rk*phi+L.o2));
+  return out.set(L.cx+Math.cos(a)*r,L.hy+L.hA*Math.sin(T*(L.hk*phi+L.o3)),L.cz+Math.sin(L.ex*a)*r*(L.ex===2?0.6:1));}
 function flockLoop(phi){
-  for(var i=0;i<NB;i++){var off=hash(i,3,1)*0.16+(i%3)*0.33,r=42+(i%5)*8+hash(i,5,2)*6,hy=58+(i%7)*4;
-    var a=Math.PI*2*(2*phi+off);_bp.set(Math.cos(a)*r,hy+3*Math.sin(Math.PI*2*(3*phi+off)),Math.sin(a)*r-8);_bv.set(-Math.sin(a),0,Math.cos(a));
+  for(var i=0;i<NB;i++){var L=LP[i];
+    loopPos(i,phi,_bp);_bv.copy(loopPos(i,phi+0.0005,_sp)).sub(_bp);
     var e=Math.min(1,Math.max(0,(loopArrive-hash(i,8,3)*5)/8));
     if(e<1){e=e*e*(3-2*e);   /* still flying in: ease along a gentle arc from the spawn point */
-      _sp.copy(SPAWN[i]);_bv.lerp(_a.copy(_bp).sub(_sp).normalize(),1-e*e);_bp.lerp(_sp,1-e);_bp.y+=14*Math.sin(Math.PI*e);}
-    setBird(i,_bp,_bv,0.75*Math.sin(Math.PI*2*90*phi+i*1.7));}
+      _sp.copy(SPAWN[i]);_bv.normalize().lerp(_a.copy(_bp).sub(_sp).normalize(),1-e*e);_bp.lerp(_sp,1-e);_bp.y+=14*Math.sin(Math.PI*e);}
+    var amp=0.1+0.65*sm(-0.35,0.35,Math.sin(Math.PI*2*(L.gk*phi+L.go)));   /* glide, then flap */
+    setBird(i,_bp,_bv,amp*Math.sin(Math.PI*2*L.flap*phi+i*1.7));}
   birdMesh.instanceMatrix.needsUpdate=true;
 }
 
