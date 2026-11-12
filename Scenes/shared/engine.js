@@ -358,7 +358,7 @@ function makeMusic(M,vol0){
     g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.9,t+0.25);g.gain.exponentialRampToValueAtTime(0.0001,t+4.5);src.connect(f);f.connect(g);out(g,(Math.random()-0.5)*0.6,0.5);src.start(t,Math.random()*2);src.stop(t+5);}
   /* scheduler: generative melody, chords and nature events, scheduled 1.5 s ahead */
   var next=ctx.currentTime+0.5,idx=Math.floor(scale.length*1.0),beat=0,chordAt=0,env_={night:0,storm:0},rnd=Math.random;
-  function tick(){if(ctx.state!=='running')return;var now=ctx.currentTime;if(next<now)next=now+0.05;
+  function tick(){if(ctx.state==='suspended'&&!paused&&vol>0)ctx.resume();if(ctx.state!=='running')return;var now=ctx.currentTime;if(next<now)next=now+0.05;
     while(next<now+3){var t=next;beat++;
       if(M.pad&&t>=chordAt){padChord(t,[0,3,4,5,0,2][Math.floor(rnd()*6)]);chordAt=t+12+rnd()*6;}
       if(M.tanpura&&beat%2===0){var seq=[root-5,root,root,root-12];pluck(t,seq[(beat/2)%4|0],0.18,{bright:0.25,decay:0.998,lp:1800},0);}
