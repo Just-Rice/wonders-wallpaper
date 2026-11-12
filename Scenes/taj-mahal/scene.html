@@ -289,9 +289,9 @@ var birdMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2.6,0.28,1).translate
 var SPAWN=[];(function(){var r=rng(17);for(var i=0;i<NB;i++){var side=i%2?-1:1;SPAWN.push(new THREE.Vector3(side*(320+r()*140),48+r()*22,-80+r()*140));}})();
 var EXIT=new THREE.Vector3(-700,100,-260);
 /* How loosely the birds are spread. They circle the dome together, each wandering at random
-   inside these limits: SPREAD_ARC = how far apart around the ring (degrees), SPREAD_R / SPREAD_H =
+   inside these limits: SPREAD_ARC = how far apart around the ring (degrees; 360 = anywhere on the circle), SPREAD_R / SPREAD_H =
    how much closer/further and higher/lower than the ring (blocks). */
-var SPREAD_ARC=120,SPREAD_R=15,SPREAD_H=10,RING_R=62,RING_H=64;
+var SPREAD_ARC=360,SPREAD_R=15,SPREAD_H=10,RING_R=62,RING_H=64;
 var ARRIVE=13;              /* seconds until the last loop bird reaches its circle */
 var loopArrive=0;           /* loop mode: seconds since the birds started flying in */
 var flockState='gone',leaveT=0;  /* live mode: gone | here | leaving */
@@ -307,7 +307,7 @@ function setBird(i,p,v,ang){_f.copy(v).normalize();_r.crossVectors(_f,UP).normal
    Each bird has its own random slot (angle), radius, height and a slightly different speed, and steers to
    that moving slot; birds only keep a little space from each other (no flocking pull into a clump). ---- */
 var LIVE=[];(function(){var r=rng(29),A=SPREAD_ARC*Math.PI/180;for(var i=0;i<NB;i++)LIVE.push({
-  ph:(r()-0.5)*A*0.7,R:RING_R+(r()-0.5)*2*SPREAD_R*0.7,w:0.11,hy:RING_H+(r()-0.5)*2*SPREAD_H*0.7,bw:0.12+r()*0.2,bph:r()*6.3,
+  ph:(r()-0.5)*A,R:RING_R+(r()-0.5)*2*SPREAD_R*0.7,w:0.11,hy:RING_H+(r()-0.5)*2*SPREAD_H*0.7,bw:0.12+r()*0.2,bph:r()*6.3,
   dw:0.05+r()*0.1,dph:r()*6.3,
   flapF:7+r()*5,gw:0.15+r()*0.35,gph:r()*6.3});})();
 function flapAngle(i,t){var L=LIVE[i];var amp=0.1+0.65*sm(-0.35,0.35,Math.sin(t*L.gw+L.gph));return amp*Math.sin(t*L.flapF+i*1.7);}
@@ -344,7 +344,7 @@ var _bp=new THREE.Vector3(),_bv=new THREE.Vector3(),_sp=new THREE.Vector3();
 /* ---- loop flight: a loose group circling the dome, each bird wandering at random within the SPREAD limits; wobble in
    radius and height. Every frequency is a whole number per loop, so the minute repeats seamlessly. ---- */
 var LP=[];(function(){var r=rng(41);for(var i=0;i<NB;i++)LP.push({
-  off:(hash(i,3,1)-0.5)*SPREAD_ARC/360*0.7,R:RING_R+(hash(i,5,2)-0.5)*2*SPREAD_R*0.7,hy:RING_H+(hash(i,6,4)-0.5)*2*SPREAD_H*0.7,
+  off:(hash(i,3,1)-0.5)*SPREAD_ARC/360,R:RING_R+(hash(i,5,2)-0.5)*2*SPREAD_R*0.7,hy:RING_H+(hash(i,6,4)-0.5)*2*SPREAD_H*0.7,
   dk:1+Math.floor(r()*3),dph:r(),
   rk:2+Math.floor(r()*3),rA:2+r()*4,o2:r(),flap:80+Math.floor(r()*30),gk:2+Math.floor(r()*3),go:r()});})();
 function loopPos(i,phi,out){var L=LP[i],T=Math.PI*2;
