@@ -395,21 +395,27 @@ function setEnv(h){
 }
 
 /* ---------- wallpaper host interface ----------
-   Query string: ?mode=live|loop|still&fps=30&speed=1&build=0
-   The app calls window.WallpaperScene.setMode / setPaused / setFPS / setSpeed. */
+   Query string: ?mode=live|loop|still&fps=30&speed=1&hour=-1&build=0   (hour -1 = follow the clock)
+   The app calls window.WallpaperScene.setMode / setPaused / setFPS / setSpeed / setHour. */
 var LOOP=60,LOOP_HOUR=17.3;
 var Q=new URLSearchParams(location.search);
 var st={mode:Q.get('mode')||'live',fps:+Q.get('fps')||30,speed:+Q.get('speed')||1,paused:false,
-  loopT:0,t:0,simHour:null,build:Q.get('build')==='1',buildP:Q.get('build')==='1'?0:1,lastStill:-1};
+  loopT:0,t:0,build:Q.get('build')==='1',buildP:Q.get('build')==='1'?0:1,lastStill:-1};
 function nowHour(){var d=new Date();return d.getHours()+d.getMinutes()/60+d.getSeconds()/3600;}
-function curHour(){if(st.speed===1)return nowHour();if(st.simHour===null)st.simHour=nowHour();return st.simHour;}
+/* Scene time = base hour + real time elapsed x speed. Following the clock at speed 1 is exactly the wall clock. */
+var clk={follow:true,base:0,t0:0};
+function rebase(h,follow){clk.follow=follow;clk.base=follow?nowHour():((h%24)+24)%24;clk.t0=Date.now();}
+function curHour(){if(clk.follow&&st.speed===1)return nowHour();return(((clk.base+(Date.now()-clk.t0)/3600000*st.speed)%24)+24)%24;}
+(function(){var h=parseFloat(Q.get('hour'));if(isFinite(h)&&h>=0)rebase(h,false);else rebase(0,true);})();
 var dirty=true;
 window.WallpaperScene={
   setMode:function(m){if(m==='live'||m==='loop'||m==='still'){st.mode=m;if(m!=='live')setBuild(1);dirty=true;}},
   setPaused:function(p){st.paused=!!p;dirty=true;},
   setFPS:function(f){f=+f;if(f>0)st.fps=Math.min(60,f);},
-  setSpeed:function(s){s=+s;if(s>0){st.speed=s;st.simHour=null;}},
-  state:function(){return {mode:st.mode,fps:st.fps,speed:st.speed,paused:st.paused};}
+  /* keeps the sun where it is and changes how fast it moves; following + real time snaps back to the wall clock */
+  setSpeed:function(s){s=+s;if(!(s>0))return;var h=curHour(),f=clk.follow;st.speed=s;rebase(h,false);clk.follow=f;if(f&&s===1)rebase(0,true);dirty=true;},
+  setHour:function(h){if(h===null||h<0){rebase(0,true);}else{rebase(+h,false);}dirty=true;},
+  state:function(){return {mode:st.mode,fps:st.fps,speed:st.speed,paused:st.paused,hour:curHour(),followClock:clk.follow};}
 };
 function post(m){try{window.webkit.messageHandlers.wallpaper.postMessage(m);}catch(e){}}
 
@@ -432,7 +438,7 @@ function tick(now){
     last=now;var minute=Math.floor(Date.now()/60000);
     if(!dirty&&minute===st.lastStill)return;
     dirty=false;st.lastStill=minute;
-    placeClouds(140);birdMesh.count=0;draw(nowHour(),0,9,1.0);
+    placeClouds(140);birdMesh.count=0;draw(curHour(),0,9,1.0);
   }else{
     acc+=now-last;last=now;
     if(acc<1000/st.fps-2&&!dirty)return;
@@ -444,7 +450,6 @@ function tick(now){
       draw(LOOP_HOUR,200*Math.sin(0.05*Math.sin(w)),9+3*(0.5-0.5*Math.cos(w)),w*12);
     }else{
       st.t+=dt;
-      if(st.speed!==1)st.simHour=(curHour()+dt*st.speed/3600)%24;
       var hour=curHour();
       if(st.build&&st.buildP<1){st.buildP=Math.min(1,st.buildP+dt/45);setBuild(st.buildP);}
       placeClouds(st.t*6);setEnv(hour);

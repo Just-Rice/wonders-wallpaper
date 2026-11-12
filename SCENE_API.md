@@ -36,12 +36,19 @@ Any other id appears in the Wonder menu below them.
    - `mode` = `live` (real-time, follows the clock), `loop` (seamless fixed loop), `still` (redraw about once a minute only)
    - `fps` = frame cap, 15 / 30 / 60
    - `speed` = clock multiplier: 1 real time, 24 one day per hour, 1440 one day per minute
+   - `hour` = time of day to start at, 0–24 (decimal), or `-1` to follow the Mac's clock.
+     Scene time = start hour + real time elapsed × speed, so the sun keeps moving from a set time.
 3. Define `window.WallpaperScene` with these methods (the app calls them live):
    - `setMode(mode)`, `setPaused(bool)`, `setFPS(n)`, `setSpeed(n)`
+   - `setHour(h)`: jump to that time of day (called continuously while the user drags the slider,
+     so it must be cheap); `setHour(-1)` goes back to following the clock.
+     `setSpeed` must keep the sun where it is and only change how fast it moves.
+   - `loop` mode may ignore the hour (the Taj loop is always golden hour).
    - While paused, render nothing (keep the requestAnimationFrame loop cheap or stopped).
 4. Optional: after the first frame, call
    `window.webkit.messageHandlers.wallpaper.postMessage({ready: true})` (wrap in try/catch so it also runs in a browser).
-5. Load libraries by relative path, e.g. `<script src="../shared/three.min.js">`. Nothing loads from the internet.
+5. Optional: a `thumbnail.png` (16:9, about 640×360) in the scene folder is shown on the gallery card.
+6. Load libraries by relative path, e.g. `<script src="../shared/three.min.js">`. Nothing loads from the internet.
 
 ## Budget (this Mac mini has 8 GB and also runs the Minecraft server)
 

@@ -3,13 +3,13 @@
 set -euo pipefail
 cd "${0:A:h}"
 NAME="Wonders Wallpaper"
-VERSION="0.1.0"
+VERSION="0.2.0"
 APP="build/$NAME.app"
 rm -rf "$APP" build/dmg "build/$NAME.dmg"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 swiftc -O -target arm64-apple-macos14 -framework AppKit -framework WebKit -framework ServiceManagement \
-  Sources/main.swift -o "$APP/Contents/MacOS/WondersWallpaper"
+  Sources/*.swift -o "$APP/Contents/MacOS/WondersWallpaper"
 
 cp -R Scenes "$APP/Contents/Resources/Scenes"
 [[ -f icon/AppIcon.icns ]] && cp icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
@@ -41,3 +41,14 @@ hdiutil create -quiet -volname "$NAME" -srcfolder build/dmg -ov -format UDZO "bu
 rm -rf build/dmg
 echo "Built: $PWD/$APP"
 echo "Built: $PWD/build/$NAME.dmg"
+
+# Install over the copy in /Applications and restart it (skip with --no-install).
+if [[ "${1:-}" != "--no-install" ]]; then
+  osascript -e "quit app \"$NAME\"" >/dev/null 2>&1 || true
+  for i in {1..20}; do pgrep -x WondersWallpaper >/dev/null || break; sleep 0.25; done
+  pkill -x WondersWallpaper 2>/dev/null || true
+  rm -rf "/Applications/$NAME.app"
+  ditto "$APP" "/Applications/$NAME.app"
+  open "/Applications/$NAME.app"
+  echo "Installed and restarted: /Applications/$NAME.app"
+fi
