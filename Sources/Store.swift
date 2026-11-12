@@ -23,6 +23,7 @@ final class Store: ObservableObject {
     private let d = UserDefaults.standard
     private var windows: [WallpaperWindow] = []
     private var memTimer: Timer?
+    private var audioTimer: Timer?
 
     @Published var scenes: [String: SceneInfo] = [:]
     @Published var sceneID: String { didSet { d.set(sceneID, forKey: "scene"); rebuildWindows() } }
@@ -32,6 +33,8 @@ final class Store: ObservableObject {
     /// When true the scene follows the Mac's clock; otherwise it starts at `hour` and moves on at `speed`.
     @Published var followClock: Bool { didSet { d.set(followClock, forKey: "followClock"); pushHour() } }
     @Published var hour: Double { didSet { d.set(hour, forKey: "hour"); if !followClock { pushHour() } } }
+    /// Music volume, 0...1. Only the wallpaper on the menu-bar display plays sound.
+    @Published var volume: Double { didSet { d.set(volume, forKey: "volume"); windows.first?.call("setVolume(\(volume))") } }
     @Published var allDisplays: Bool { didSet { d.set(allDisplays, forKey: "allDisplays"); rebuildWindows() } }
     @Published var pauseWhenCovered: Bool { didSet { d.set(pauseWhenCovered, forKey: "pauseWhenCovered"); applyPause() } }
     @Published var userPaused = false { didSet { applyPause() } }
@@ -42,11 +45,12 @@ final class Store: ObservableObject {
 
     init() {
         d.register(defaults: ["scene": "taj-mahal", "mode": "live", "fps": 30, "speed": 1.0,
-                              "allDisplays": false, "pauseWhenCovered": true, "followClock": true, "hour": 17.5])
+                              "allDisplays": false, "pauseWhenCovered": true, "followClock": true, "hour": 17.5, "volume": 0.35])
         sceneID = d.string(forKey: "scene")!
         mode = Mode(rawValue: d.string(forKey: "mode")!) ?? .live
         fps = d.integer(forKey: "fps")
         speed = d.double(forKey: "speed")
+        volume = d.double(forKey: "volume")
         followClock = d.bool(forKey: "followClock")
         hour = d.double(forKey: "hour")
         allDisplays = d.bool(forKey: "allDisplays")
@@ -62,6 +66,11 @@ final class Store: ObservableObject {
             rebuildWindows()
         }
         memTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.measureMemory() }
+        // keep the music's scheduler running even when the page is hidden behind windows
+        audioTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            guard let self, self.volume > 0, !self.userPaused, !self.systemPaused else { return }
+            self.windows.first?.call("audioTick()")
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.measureMemory() }
     }
 
@@ -91,11 +100,11 @@ final class Store: ObservableObject {
         windows.removeAll()
         guard let scene = scenes[sceneID] else { return }
         let screens = allDisplays ? NSScreen.screens : [NSScreen.screens[0]]   // [0] has the menu bar
-        for s in screens {
+        for (i, s) in screens.enumerated() {
             let w = WallpaperWindow(screen: s)
             NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged),
                                                    name: NSWindow.didChangeOcclusionStateNotification, object: w)
-            w.load(scene, mode: mode.rawValue, fps: fps, speed: speed, hour: followClock ? -1 : hour)
+            w.load(scene, mode: mode.rawValue, fps: fps, speed: speed, hour: followClock ? -1 : hour, audio: i == 0, volume: volume)
             w.orderBack(nil)
             windows.append(w)
         }
@@ -114,6 +123,8 @@ final class Store: ObservableObject {
             let covered = pauseWhenCovered && !w.occlusionState.contains(.visible)
             w.call("setPaused(\(userPaused || systemPaused || covered))")
         }
+        // music keeps playing under covering windows; it stops for pause, sleep, lock and the screensaver
+        windows.first?.call("setAudioPaused(\(userPaused || systemPaused))")
     }
 
     func setLogin(_ on: Bool) {

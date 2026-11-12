@@ -88,11 +88,14 @@ final class WallpaperWindow: NSWindow, WKScriptMessageHandler {
     init(screen: NSScreen) {
         let config = WKWebViewConfiguration()
         config.suppressesIncrementalRendering = true
-        config.mediaTypesRequiringUserActionForPlayback = .all
+        config.mediaTypesRequiringUserActionForPlayback = []   // the scene's generated music may start without a click
         web = WKWebView(frame: NSRect(origin: .zero, size: screen.frame.size), configuration: config)
         web.setValue(false, forKey: "drawsBackground")
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         config.userContentController.add(WeakHandler(self), name: "wallpaper")
+        // report script errors from the scene into status.json, so a broken scene can be diagnosed
+        let catcher = "window.addEventListener('error',function(e){try{webkit.messageHandlers.wallpaper.postMessage({error:String(e.message),file:String(e.filename||''),line:e.lineno||0,col:e.colno||0});}catch(_){}});"
+        config.userContentController.addUserScript(WKUserScript(source: catcher, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
         level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
@@ -109,10 +112,11 @@ final class WallpaperWindow: NSWindow, WKScriptMessageHandler {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    func load(_ scene: SceneInfo, mode: String, fps: Int, speed: Double, hour: Double) {
+    func load(_ scene: SceneInfo, mode: String, fps: Int, speed: Double, hour: Double, audio: Bool, volume: Double) {
         var comps = URLComponents(url: scene.folder.appendingPathComponent(scene.entry), resolvingAgainstBaseURL: false)!
         comps.queryItems = [.init(name: "mode", value: mode), .init(name: "fps", value: String(fps)),
-                            .init(name: "speed", value: String(speed)), .init(name: "hour", value: String(hour))]
+                            .init(name: "speed", value: String(speed)), .init(name: "hour", value: String(hour)),
+                            .init(name: "audio", value: audio ? "1" : "0"), .init(name: "vol", value: String(volume))]
         web.loadFileURL(comps.url!, allowingReadAccessTo: scene.folder.deletingLastPathComponent())
     }
 
@@ -128,7 +132,12 @@ final class WallpaperWindow: NSWindow, WKScriptMessageHandler {
         }.filter { $0 > 0 }
     }
 
-    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {}
+    /// The scene reports its state (ready, audio running); kept in status.json for troubleshooting.
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any], JSONSerialization.isValidJSONObject(body),
+              let data = try? JSONSerialization.data(withJSONObject: body) else { return }
+        try? data.write(to: appSupportScenes.deletingLastPathComponent().appendingPathComponent("status.json"))
+    }
 }
 
 /// Breaks the retain cycle between WKUserContentController and the window.

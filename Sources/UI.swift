@@ -60,6 +60,8 @@ struct PlaybackControls: View {
 
             timeOfDay
 
+            volumeRow
+
             if !compact {
                 LabeledContent("Frame rate") {
                     Picker("Frame rate", selection: $store.fps) {
@@ -69,6 +71,21 @@ struct PlaybackControls: View {
                 }
                 .disabled(store.mode == .still)
             }
+        }
+    }
+
+    var volumeRow: some View {
+        HStack(spacing: 8) {
+            Button { store.volume = store.volume > 0 ? 0 : 0.35 } label: {
+                Image(systemName: store.volume == 0 ? "speaker.slash.fill" : (store.volume < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.3.fill"))
+                    .frame(width: 18)
+            }
+            .buttonStyle(.borderless)
+            .help(store.volume > 0 ? "Mute the music" : "Turn the music on")
+            Slider(value: $store.volume, in: 0...1) { Text("Music volume") }
+                .labelsHidden()
+            Text(store.volume == 0 ? "Off" : "\(Int((store.volume * 100).rounded()))%")
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 34, alignment: .trailing)
         }
     }
 
