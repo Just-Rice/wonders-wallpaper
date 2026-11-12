@@ -1,0 +1,55 @@
+# Wonders Wallpaper: scene contract
+
+A scene is a folder. The app renders it full-screen behind the desktop icons in a
+WebKit view (Safari engine, WebGL available, no network needed).
+
+```
+<scenes root>/
+  shared/three.min.js        three.js r128, provided by the app
+  <id>/
+    scene.json               manifest (required)
+    scene.html               entry page (name set by "entry")
+    ...                      anything else the scene needs, loaded by relative path
+```
+
+## Where scenes live
+
+- **Built in:** `Wonders Wallpaper.app/Contents/Resources/Scenes/` (from `Scenes/` in this project; rebuild with `./build.sh`).
+- **Drop-in, no rebuild:** `~/Library/Application Support/Wonders Wallpaper/Scenes/<id>/`.
+  A folder here overrides a built-in scene with the same id. The menu bar item
+  "Open scenes folder" opens it, and "Reload scene" picks up changes.
+
+## scene.json
+
+```json
+{ "id": "colosseum", "name": "Colosseum", "location": "Rome, Italy", "entry": "scene.html", "version": "1" }
+```
+
+The seven wonder ids the menu knows about (each shows "coming soon" until its folder exists):
+`taj-mahal`, `great-wall`, `petra`, `colosseum`, `chichen-itza`, `machu-picchu`, `christ-the-redeemer`.
+Any other id appears in the Wonder menu below them.
+
+## What scene.html must do
+
+1. Fill the whole window. No UI, text or cursor interaction; the window ignores the mouse.
+2. Read its starting settings from the query string:
+   - `mode` = `live` (real-time, follows the clock), `loop` (seamless fixed loop), `still` (redraw about once a minute only)
+   - `fps` = frame cap, 15 / 30 / 60
+   - `speed` = clock multiplier: 1 real time, 24 one day per hour, 1440 one day per minute
+3. Define `window.WallpaperScene` with these methods (the app calls them live):
+   - `setMode(mode)`, `setPaused(bool)`, `setFPS(n)`, `setSpeed(n)`
+   - While paused, render nothing (keep the requestAnimationFrame loop cheap or stopped).
+4. Optional: after the first frame, call
+   `window.webkit.messageHandlers.wallpaper.postMessage({ready: true})` (wrap in try/catch so it also runs in a browser).
+5. Load libraries by relative path, e.g. `<script src="../shared/three.min.js">`. Nothing loads from the internet.
+
+## Budget (this Mac mini has 8 GB and also runs the Minecraft server)
+
+The placeholder Taj measured about 237 MB in total (WebContent 169 MB, GPU 48 MB, app 20 MB) and
+about 18% of one CPU core at 30 fps on 2026-11-11. Aim to stay under roughly 400 MB.
+
+## Testing a scene without the app
+
+Open `scene.html?mode=live` in Chrome. Chrome blocks relative `file://` script loads unless
+it is started with `--allow-file-access-from-files`, or serve the folder with
+`python3 -m http.server` from the scenes root and open `http://localhost:8000/<id>/scene.html`.

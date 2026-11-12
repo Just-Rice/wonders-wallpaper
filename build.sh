@@ -1,0 +1,43 @@
+#!/bin/zsh
+# Builds "Wonders Wallpaper.app" and "Wonders Wallpaper.dmg" into ./build
+set -euo pipefail
+cd "${0:A:h}"
+NAME="Wonders Wallpaper"
+VERSION="0.1.0"
+APP="build/$NAME.app"
+rm -rf "$APP" build/dmg "build/$NAME.dmg"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+
+swiftc -O -target arm64-apple-macos14 -framework AppKit -framework WebKit -framework ServiceManagement \
+  Sources/main.swift -o "$APP/Contents/MacOS/WondersWallpaper"
+
+cp -R Scenes "$APP/Contents/Resources/Scenes"
+[[ -f icon/AppIcon.icns ]] && cp icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+
+cat > "$APP/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>$NAME</string>
+  <key>CFBundleDisplayName</key><string>$NAME</string>
+  <key>CFBundleIdentifier</key><string>local.wonders.wallpaper</string>
+  <key>CFBundleExecutable</key><string>WondersWallpaper</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+EOF
+
+codesign --force --deep --sign - "$APP"
+
+mkdir -p build/dmg
+cp -R "$APP" build/dmg/
+ln -s /Applications build/dmg/Applications
+hdiutil create -quiet -volname "$NAME" -srcfolder build/dmg -ov -format UDZO "build/$NAME.dmg"
+rm -rf build/dmg
+echo "Built: $PWD/$APP"
+echo "Built: $PWD/build/$NAME.dmg"
