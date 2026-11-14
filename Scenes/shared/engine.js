@@ -461,10 +461,16 @@ W.start=function(cfg){
 
   /* -------- clouds -------- */
   var CL=cfg.clouds===null?null:(cfg.clouds||{}),clouds=[],cloudMesh=null,SPAN=CL&&CL.span||1100,cloudParts=0;
-  if(CL){var cr=rng(CL.seed||11),cy=CL.y||[95,165],cz=CL.z||[-420,-100],sz=CL.size||1;
-    for(var ci=0;ci<(CL.n||11);ci++){var cl={x:cr()*SPAN-SPAN/2,y:cy[0]+cr()*(cy[1]-cy[0]),z:cz[0]+cr()*(cz[1]-cz[0]),parts:[]},np=5+Math.floor(cr()*5);
-      for(var pi=0;pi<np;pi++)cl.parts.push({dx:(cr()-0.5)*52*sz,dy:(cr()-0.5)*8*sz,dz:(cr()-0.5)*24*sz,sx:(14+cr()*24)*sz,sy:(5+cr()*5)*sz,sz:(10+cr()*14)*sz});
-      cloudParts+=np;clouds.push(cl);}
+  /* puffy voxel cumulus: a few lumps of blocks with a flat base, each block CELL wide. The material is lifted by an
+     emissive term in setEnv() so the undersides stay soft instead of going grey. */
+  if(CL){var cr=rng(CL.seed||11),cy=CL.y||[95,165],cz=CL.z||[-420,-100],sz=CL.size||1,CELL=(CL.cell||4.5)*sz;
+    for(var ci=0;ci<(CL.n||11);ci++){var cl={x:cr()*SPAN-SPAN/2,y:cy[0]+cr()*(cy[1]-cy[0]),z:cz[0]+cr()*(cz[1]-cz[0]),parts:[]},nl=3+Math.floor(cr()*4),lumps=[],seen={};
+      for(var li=0;li<nl;li++)lumps.push({x:(li-(nl-1)/2)*(1.5+cr()*0.9)+(cr()-0.5),z:(cr()-0.5)*1.8,r:1.5+cr()*1.6,h:1.1+cr()*1.5});
+      lumps.forEach(function(L){var R=Math.ceil(L.r)+1,H=Math.ceil(L.h)+1;
+        for(var a=-R;a<=R;a++)for(var b=0;b<=H;b++)for(var c=-R;c<=R;c++){var ix=Math.round(L.x)+a,iz=Math.round(L.z)+c,dx=ix-L.x,dz=iz-L.z,d=(dx*dx+dz*dz)/(L.r*L.r)+(b*b)/(L.h*L.h);
+          if(d<=1+0.45*(cr()-0.5))seen[ix+','+b+','+iz]=[ix,b,iz];}});
+      Object.keys(seen).forEach(function(k){var q=seen[k];cl.parts.push({dx:q[0]*CELL,dy:q[1]*CELL*0.8,dz:q[2]*CELL,sx:CELL,sy:CELL*0.8,sz:CELL});});
+      cloudParts+=cl.parts.length;clouds.push(cl);}
     cloudMesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial({color:CL.color||0xffffff}),cloudParts);cloudMesh.frustumCulled=false;scene.add(cloudMesh);}
   var _m=new T.Matrix4(),cxOff=CL&&CL.x||0;
   function placeClouds(drift){if(!cloudMesh)return;var n=0;for(var i=0;i<clouds.length;i++){var c=clouds[i],bx=((c.x+drift+SPAN/2)%SPAN+SPAN)%SPAN-SPAN/2+cxOff;
@@ -570,27 +576,36 @@ W.start=function(cfg){
     {s:1.00,zen:C('#2f7ad4'),hor:C('#d8e9f5'),sun:C('#fff8ee'),si:0.78,hi:0.58}];
   var sunDir=new T.Vector3(),moonDir=new T.Vector3(),zen=new T.Color(),hor=new T.Color(),sunC=new T.Color(),WHITE=new T.Color(1,1,1),GREY=new T.Color(0x5a616c),tmpC=new T.Color();
   var night=0,glow=0,sunYaw=camYaw+((cfg.sun&&cfg.sun.yaw)||0),storm=ST_?(ST_.level||0.85):0,lastShadow=new T.Vector3(),shadowAge=1e9,env={};
+  var SUNC=cfg.sun||{},SKYC=cfg.sky||{};
   function setEnv(h,flash){
     var th=(h-6)/12*Math.PI,s=Math.sin(th),sp=Math.max(s,0);
-    sunDir.set(Math.cos(th)*(0.35+0.45*sp),s*0.9,-0.75+1.3*sp).normalize().applyAxisAngle(UPV,sunYaw);
-    var tm=th-Math.PI;moonDir.set(Math.cos(tm)*0.4+0.12,Math.sin(tm)*0.26,-0.8).normalize().applyAxisAngle(UPV,sunYaw);
+    if(SUNC.az){ /* explicit sun azimuths (radians from the camera side, + towards +x): [at 6h, at 18h]; elevation follows the usual arc */
+      var uu=clamp((h-6)/12,0,1),az=SUNC.az[0]+(SUNC.az[1]-SUNC.az[0])*uu,el=Math.asin(clamp(s*0.9,-1,1));
+      sunDir.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).applyAxisAngle(UPV,camYaw);}
+    else sunDir.set(Math.cos(th)*(0.35+0.45*sp),s*0.9,-0.75+1.3*sp).normalize().applyAxisAngle(UPV,sunYaw);
+    var tm=th-Math.PI;moonDir.set(Math.cos(tm)*0.4+0.12,Math.sin(tm)*0.26,-0.8).normalize().applyAxisAngle(UPV,SUNC.az?camYaw:sunYaw);
     var e=sunDir.y,i=0;while(i<STOPS.length-2&&e>STOPS[i+1].s)i++;
     var A=STOPS[i],Bs=STOPS[i+1],t=clamp((e-A.s)/(Bs.s-A.s),0,1);
     zen.copy(A.zen).lerp(Bs.zen,t);hor.copy(A.hor).lerp(Bs.hor,t);sunC.copy(A.sun).lerp(Bs.sun,t);
+    /* per-scene mood: tint the low sun and the horizon (golden hour), without touching other scenes */
+    var low=1-sm(0.3,0.75,e);
+    if(SUNC.tint){tmpC.setRGB(SUNC.tint[0],SUNC.tint[1],SUNC.tint[2]);sunC.lerp(tmpC,low*(SUNC.amt!=null?SUNC.amt:0.85));}
+    if(SKYC.horizon&&e>-0.1){tmpC.set(SKYC.horizon);hor.lerp(tmpC,low*sm(-0.1,0.05,e)*(SKYC.amt!=null?SKYC.amt:0.7));}
+    if(SKYC.zenith&&e>-0.1){tmpC.set(SKYC.zenith);zen.lerp(tmpC,sm(-0.1,0.2,e)*(SKYC.zamt!=null?SKYC.zamt:0.6));}
     night=sm(0.02,-0.12,e);glow=sm(0.1,-0.06,e);
-    var si=A.si+(Bs.si-A.si)*t,hi=A.hi+(Bs.hi-A.hi)*t;
+    var si=(A.si+(Bs.si-A.si)*t)*(SUNC.boost||1),hi=A.hi+(Bs.hi-A.hi)*t;
     if(storm){var day=1-night;tmpC.copy(GREY).multiplyScalar(0.25+0.75*day);zen.lerp(tmpC,storm*0.8);hor.lerp(tmpC.multiplyScalar(1.15),storm*0.7);si*=1-0.8*storm;hi*=1-0.25*storm;glow=Math.max(glow,storm*0.6);}
     hi+=flash*0.9;
     sunL.position.copy(shC).addScaledVector(sunDir,SH.r*2.2);sunL.color.copy(sunC);sunL.intensity=si;
     moonL.position.copy(moonDir).multiplyScalar(500);moonL.intensity=0.3*night*sm(-0.05,0.08,moonDir.y)*(1-storm*0.8);
-    hemi.color.copy(zen).lerp(WHITE,0.55);hemi.groundColor.copy(hor).multiplyScalar(0.5);hemi.intensity=hi;
+    hemi.color.copy(zen).lerp(WHITE,0.55);hemi.groundColor.copy(hor).multiplyScalar(0.5);hemi.intensity=hi*(SUNC.ambient||1);
     scene.fog.color.copy(hor).lerp(zen,0.12);
     var u=skyMat.uniforms;u.uZen.value.copy(zen);u.uHor.value.copy(hor);u.uSunCol.value.copy(sunC);u.uSunDir.value.copy(sunDir);u.uMoonDir.value.copy(moonDir);u.uNight.value=night;u.uStorm.value=storm;u.uFlash.value=flash;
     glowU.value=glow;
     if(waterMat){var wu=waterMat.uniforms;wu.uSunDir.value.copy(sunDir);wu.uSunCol.value.copy(sunC);wu.uSunI.value=smoothSun(e)*(1-storm*0.9);
       wu.uLight.value=0.35+hi*0.9+si*Math.max(sunDir.y,0)*0.6+0.05;wu.uFog.value.copy(scene.fog.color);wu.uFogN.value=scene.fog.near;wu.uFogF.value=scene.fog.far;}
     if(lamps){lamps.material.opacity=Math.max(night,storm*0.8)*0.95*(LA.flicker?0.82+0.18*hash3(Math.floor(performance.now()/90),3,1):1);lamps.visible=lamps.material.opacity>0.01;}
-    if(cloudMesh)cloudMesh.material.color.setHex(storm?0x8a9099:0xffffff);
+    if(cloudMesh){var cm=cloudMesh.material,dayK=1-night;if(storm)cm.color.setHex(0x7d838c);else cm.color.setRGB(1,1,1).lerp(sunC,0.35*low);cm.emissive.copy(cm.color).multiplyScalar(0.5*dayK*(1-storm*0.45));}
     if(rain)rain.material.uniforms.uLight.value=0.4+hi;
     timeUs.forEach(function(tu){tu.uLight.value=0.35+hi+si*0.4;});
     if(si>0.05){var moved=lastShadow.angleTo(sunDir);if(moved>0.0015||shadowAge>1e8){renderer.shadowMap.needsUpdate=true;lastShadow.copy(sunDir);shadowAge=0;}}

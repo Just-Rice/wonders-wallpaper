@@ -4,7 +4,7 @@
 (function(){
 var W=Wonder;
 var P=W.pal({
-  st:[0x8f8572,0.1],st2:[0x7b7462,0.1],stD:[0x5f5a4c,0.1],moss:[0x6c7254,0.1],roof:[0x5f5a4e,0.08],roof2:[0x6d6757,0.08],dark:[0x2a2620,0.04],
+  st:[0xa49985,0.1],st2:[0x8f8672,0.1],stD:[0x6f6a5a,0.1],moss:[0x6c7254,0.1],roof:[0x5f5a4e,0.08],roof2:[0x6d6757,0.08],dark:[0x2a2620,0.04],
   later:[0xb5683c,0.1],later2:[0xa45a32,0.1],grass:[0x7f9a46,0.12],grass2:[0x6e8a3c,0.12],pad:[0x4f7c3a,0.12],pad2:[0x5f8c44,0.12],lotus:[0xe08aa8,0.06],
   trunk:[0x6a5a48,0.08],palm:[0x4a7034,0.12],palm2:[0x5e8240,0.12]});
 var CZ=-130;  /* centre of the temple */
@@ -28,6 +28,8 @@ W.start({
   birds:{n:18,center:[0,CZ],ringR:62,ringH:78,scale:0.8},
   clouds:{n:10,y:[150,210],z:[-800,-250],span:1300},
   music:{root:52,scale:[0,1,3,7,8],step:0.5,density:0.45,lead:'gamelan',drone:true,nature:['birds','crickets']},
+  sun:{az:[3.0,-0.45],tint:[1,0.72,0.42],amt:0.9,boost:1.3,ambient:1.7},
+  sky:{horizon:'#f6b98a',amt:0.8,zenith:'#3a6fb8',zamt:0.5},
   loopHour:6.3,
   build:function(B){
     B.plane(-3000,3000,-3000,3000,-0.05,0x6e8a3c);

@@ -5,7 +5,7 @@
 var W=Wonder;
 var P=W.pal({
   trav:[0xdcb898,0.08],trav2:[0xcca786,0.08],travD:[0xb38f70,0.08],brick:[0xa9694c,0.1],brick2:[0x8f573f,0.1],marble:[0xe8e2d4,0.04],
-  dirt:[0x8d7258,0.1],plank:[0x7a5838,0.08],grassT:[0x6e8a48,0.12],pave:[0xb9ab90,0.08],dark:[0x3a332c,0.04],
+  dirt:[0x8d7258,0.1],plank:[0x7a5838,0.08],grassT:[0x6e8a48,0.12],pave:[0xb9ab90,0.08],gr1:[0xd2c2a0,0.06],gr2:[0xc2b08e,0.06],gr3:[0xddd0b2,0.06],dark:[0x3a332c,0.04],
   roofT:[0xb5653f,0.1],roofT2:[0xa45736,0.1],wallC:[0xdcc9a6,0.08],wallC2:[0xcfb68e,0.08],win:[0xa8804c,0.06,1],
   pine:[0x3f5f33,0.14],pine2:[0x4d6e3a,0.14],trunk:[0x6a5038,0.08],grass:[0x6d8a4a,0.12]});
 var A=78,BZ=64,L=71,N=64,BAY=6.99,PHC=Math.atan2(165,125),PHB=-0.3;
@@ -56,7 +56,8 @@ W.start({
   camera:{pos:[104,4.5,128],target:[-6,22,0],fov:56,yawSway:0.015,riseSway:0.5},
   fog:{near:260,far:1700},
   shadow:{center:[0,20,0],r:118},
-  sun:{yaw:2.81},
+  sun:{az:[1.2,-0.55],tint:[1,0.76,0.5],amt:0.9,boost:1.35,ambient:1.3},
+  sky:{horizon:'#f4c8a2',amt:0.7},
   birds:{n:26,center:[0,0],ringR:74,ringH:62},
   lamps:{pts:LAMPS,color:0xffc070,size:4.2},
   music:{root:57,scale:[0,2,3,5,7,9,10],step:0.75,density:0.35,lead:'pluck',tone:{bright:0.5,decay:0.997},pad:true,padLp:800,nature:['birds','crickets']},
@@ -72,7 +73,7 @@ W.start({
     var g=B.grid(0.5,{floorY:-3});
     g.fill(-A-1,A+1,-3,47,-BZ-1,BZ+1,colos);
     /* the gravel square in front, as in the photograph */
-    g.fill(-110,175,-0.5,0,40,210,function(x,y,z){if(Math.hypot(x/A,z/BZ)<1.3)return -1;var n=W.fbm(x*0.08,z*0.08,2,3);return n>0.56?P.pave:(n>0.42?P.dirt:P.travD);});
+    g.fill(-130,260,-0.5,0,36,300,function(x,y,z){if(Math.hypot(x/A,z/BZ)<1.3)return -1;var n=W.fbm(x*0.07,z*0.07,3,3);return n>0.56?P.gr3:(n>0.42?P.gr1:P.gr2);});
     /* paving round the amphitheatre */
     g.fill(-A*1.32,A*1.32,0,0.5,-BZ*1.32,BZ*1.32,function(x,y,z){var r=Math.hypot(x/A,z/BZ);return r>1&&r<1.3?(W.hash(Math.floor(x),1,Math.floor(z))>0.5?P.pave:P.trav2):-1;});
     /* a few fallen blocks */

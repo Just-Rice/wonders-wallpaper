@@ -78,3 +78,15 @@ and `music` — a generated soundscape described by a few numbers (root note, sc
 
 Every scene in 2026-11 was based on the lead photograph of its Wikipedia article (named in a comment at the top
 of each `scene.js`); keep new work faithful to a real reference image, centrepiece first.
+
+### Mood and light keys (engine v2.1, 2026-11-13)
+
+- `sun: {az:[a6,a18], tint:[r,g,b], amt, boost, ambient}`: `az` sets the sun's compass bearing at 06:00 and 18:00
+  (radians from the camera's side, positive towards +x), so a monument can be lit from the front all day;
+  `tint` colours the low sun (golden hour), `boost` scales its strength, `ambient` scales the sky fill light.
+- `sky: {horizon:'#hex', amt, zenith:'#hex', zamt}`: pull the horizon and top of the sky towards a colour in daylight.
+- Clouds are puffy voxel cumulus; `clouds:{n,y:[a,b],z:[a,b],span,size,cell,seed}`.
+- Build curved or fine parts (domes, statues, finials) on their own finer grid, for example `B.grid(0.25)` or `B.grid(0.125)`.
+- Fitting a scene to a photograph: measure landmark pixels in the photo, solve the camera distance and focal length from
+  two known widths at two known depths, then convert each landmark's pixel height to units with
+  `height = (horizonY - pixelY) * depth / f`. The Taj was done this way.

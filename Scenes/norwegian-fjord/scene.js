@@ -10,28 +10,37 @@ var P=W.pal({
   hull:[0xf2f1ec,0.02],hullD:[0x2b3a52,0.04],deck:[0xd8d6d0,0.03],funnel:[0xc23a2a,0.04],lamp:[0xffd08a,0,1]});
 function xc(z){return 38*Math.sin(z*0.004)-0.00008*z*z;}
 function xcd(z){var e=0.5;return(xc(z+e)-xc(z-e))/(2*e);}
-function wd(z){return 34+30*W.sm(110,-260,z);}
+function wd(z){return 62+45*W.sm(110,-260,z);}
 var HEAD=105;   /* the fjord ends here; the village sits on the flat ground beyond */
 var MH=new Map();
 function H(x,z){var k=Math.round(x*2)*1e6+Math.round(z*2),v=MH.get(k);if(v!==undefined)return v;
-  var zc=Math.min(z,HEAD),dx=x-xc(zc),ax=Math.abs(dx),w=wd(zc),h;
-  var valley=z>HEAD?Math.max(0,(z-HEAD))*0.06+1.5:-20;
+  var zc=Math.min(z,HEAD),dx=x-xc(zc),ax=Math.abs(dx),w=wd(zc),side=dx>0?1:-1,h;
   if(z<=HEAD&&ax<w){MH.set(k,-20);return -20;}
-  var e=Math.max(0,ax-(z>HEAD?w+30:w)),sl=1.25+0.6*W.fbm(z*0.01,dx>0?3:7,2,2);
-  h=Math.max(valley,(z>HEAD?valley:0)+e*sl+(W.fbm(x*0.025,z*0.025,3,5)-0.5)*30*W.sm(0,30,e)+W.ridge(x*0.012,z*0.012,3,8)*60*W.sm(30,140,e));
+  var valley=z>HEAD?Math.max(0,(z-HEAD))*0.06+1.5:-20,e=Math.max(0,ax-(z>HEAD?w+30:w));
+  /* walls: steepness changes along the fjord; spurs and gullies run down them; crags step the upper slopes; high peaks stand behind */
+  var sl=0.5+0.55*W.fbm(z*0.012,side*3+5,3,2),spur=W.ridge(x*0.017+side,z*0.028,3,8);
+  h=e*sl+(spur-0.5)*60*W.sm(8,80,e)+(W.fbm(x*0.03,z*0.03,3,5)-0.5)*34*W.sm(0,40,e);
+  h+=Math.floor(h/28)*4*W.sm(40,150,e);
+  h+=Math.pow(W.ridge(x*0.0055+side*3,z*0.0055,4,9),2.1)*300*W.sm(90,430,e);
+  if(z>HEAD)h=Math.max(h,valley+e*0.0);
   if(z>HEAD+40)h=Math.max(h,(z-HEAD-40)*0.45+e*0.4-10);
-  var plat=250+90*W.fbm(x*0.006,z*0.006,3,9);if(h>plat)h=plat+(h-plat)*0.25;
-  MH.set(k,h);return h;}
+  var plat=300+90*W.fbm(x*0.006,z*0.006,3,9);if(h>plat)h=plat+(h-plat)*0.3;
+  h=Math.max(h,valley);MH.set(k,h);return h;}
 function forest(x,z){var n=W.noise(x*0.08,z*0.08,4);return n>0.66?P.birch:n>0.4?P.f3:n>0.18?P.f2:P.f1;}
-function topC(x,z,y){if(y>250+15*W.noise(x*0.05,z*0.05,3))return W.hash(x,1,z)>0.5?P.snow:P.snow2;
+function steep(x,z){return Math.abs(H(x+2.5,z)-H(x-2.5,z))+Math.abs(H(x,z+2.5)-H(x,z-2.5));}
+function topC(x,z,y){if(y>240+25*W.noise(x*0.05,z*0.05,3))return W.hash(x,1,z)>0.5?P.snow:P.snow2;
   if(z>HEAD&&y<14){var fx=Math.floor(x/14),fz=Math.floor(z/11);return W.hash(fx,7,fz)>0.25?(W.hash(fx,8,fz)>0.5?P.field:P.grass):P.grass2;}
-  var s=Math.abs(H(x+2.5,z)-H(x-2.5,z))+Math.abs(H(x,z+2.5)-H(x,z-2.5));if(s>15||y>210)return W.hash(x,2,z)>0.5?P.rock:P.rock2;return forest(x,z);}
-function sideC(x,y,z){if(y>250)return P.snow2;var h=H(x,z);if(y>h-2&&y<200)return forest(x,z);return(Math.floor(y/4)&1)?P.rock:(W.hash(Math.floor(x),Math.floor(y/3),Math.floor(z))>0.8?P.rockD:P.rock2);}
+  var s=steep(x,z),n=W.noise(x*0.05,z*0.05,6);
+  if(y>190||(s>14&&n>0.42))return W.noise(x*0.2,y*0.2,z*0.2)>0.55?P.rock:P.rock2;
+  if(y>110&&n>0.55)return P.grass;
+  return forest(x,z);}
+function sideC(x,y,z){if(y>240)return P.snow2;var h=H(x,z);if(y>h-2&&y<190)return forest(x,z);var n=W.noise(x*0.08,y*0.1,z*0.08);
+  return n>0.6?P.rockD:(Math.floor(y/5)&1)?P.rock:P.rock2;}
 function hTree(x,z){var h=H(x,z);if(h<15&&z>HEAD)return h;if(h<0||h>200)return h;return h+(W.hash(Math.floor(x/2),2,Math.floor(z/2))>0.5?1:0);}
 var FALLS=[-290,-302,-314,-326];
 
 W.start({
-  camera:{pos:[34,150,330],target:[-6,18,-170],fov:58,yawSway:0.012,riseSway:1},
+  camera:{pos:[40,170,300],target:[-6,12,-190],fov:58,yawSway:0.012,riseSway:1},
   fog:{near:300,far:1900},
   shadow:{center:[0,40,40],r:220},
   water:{y:0,rects:[[-2000,-2000,2000,HEAD+2]],deep:0x2a4d55,shallow:0x5a8088,refl:1,clarity:1,steep:0.03,len:7,dir:1.4,distort:0.02},

@@ -8,11 +8,11 @@ var P=W.pal({
   r1:[0xc68b72,0.08,0.14],r2:[0xd39c82,0.08,0.14],r3:[0xbb7f68,0.08,0.14],r4:[0xdcb396,0.07,0.14],r5:[0xab6c5a,0.08,0.14],
   sand:[0xd8b48c,0.08],sand2:[0xcaa37a,0.08],pebble:[0xa98a6c,0.1],
   camel:[0xb08a5c,0.06],camel2:[0x9c7748,0.06],blanketR:[0xa83228,0.05],blanketY:[0xd9a33a,0.05],candle:[0xead6ae,0.04,1]});
-function strata(x,y,z){var b=Math.floor(y*0.22+3*W.noise3(x*0.03,y*0.03,z*0.03,3)+1.2*W.noise3(x*0.12,y*0.12,z*0.12,8));
+function strata(x,y,z){var b=Math.floor(y*0.14+2.2*W.noise3(x*0.02,y*0.02,z*0.02,3)+0.5*W.noise3(x*0.12,y*0.04,z*0.12,8));
   return[P.r1,P.r2,P.r1,P.r3,P.r2,P.r4,P.r1,P.r5][((b%8)+8)%8];}
 var Z0=-15;   /* back plane of the carved facade */
-function cliffFront(x,y){var ax=Math.abs(x);return -13+5*W.noise(x*0.06,y*0.06,5)-6*W.sm(28,22,ax)*W.sm(96,72,y)-4*W.sm(40,20,ax)*W.sm(130,80,y);}
-function canyonIn(z,y){return 41+6*W.noise(z*0.05,y*0.05,7)+Math.max(0,z-35)*0.12+y*0.04;}
+function cliffFront(x,y){var ax=Math.abs(x);return -13+1.0*W.noise(x*0.015,y*0.015,5)+0.3*W.noise(x*0.06,y*0.06,9)-6*W.sm(28,22,ax)*W.sm(96,72,y)-4*W.sm(40,20,ax)*W.sm(130,80,y);}
+function canyonIn(z,y){return 41+1.4*W.noise(z*0.012,y*0.012,7)+0.3*W.noise(z*0.05,y*0.05,3)+Math.max(0,z-35)*0.12+y*0.04;}
 /* local tests return a colour or -1 */
 function capsule(px,py,pz,ax,ay,az,bx,by,bz,r){var abx=bx-ax,aby=by-ay,abz=bz-az,t=((px-ax)*abx+(py-ay)*aby+(pz-az)*abz)/(abx*abx+aby*aby+abz*abz);t=t<0?0:t>1?1:t;
   var dx=px-ax-abx*t,dy=py-ay-aby*t,dz=pz-az-abz*t;return dx*dx+dy*dy+dz*dz<=r*r;}

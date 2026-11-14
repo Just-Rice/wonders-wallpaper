@@ -1,7 +1,10 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
-<!-- Wonders Wallpaper scene: Taj Mahal, v2 (2026-11-11). Built on ../shared/engine.js.
-     Half-size blocks, reflective water, sun shadows, fountain jets. v1 is in archive/. -->
+<!-- Wonders Wallpaper scene: Taj Mahal, v3 (2026-11-13). Built on ../shared/engine.js.
+     Proportions and camera fitted to the reference photograph the user supplied (golden-hour view from the central
+     platform): plinth top is the horizon-plus-4.3 line, tomb parapet 21 above the plinth, pishtaq 26, arch 18.5,
+     dome widest 41.7 (radius 13.9), finial 62, minarets 41 with balconies at 10.5 / 21 / 32.9, roof kiosks to 36.
+     No side buildings and no lamps, as in the photograph. v1 and v2 are in archive/ and git. -->
 <title>Taj Mahal</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#0b1020}#view{position:fixed;inset:0;width:100%;height:100%;display:block}
 #nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#eee;font:16px -apple-system,sans-serif}[hidden]{display:none!important}</style>
@@ -10,164 +13,143 @@
 <script src="../shared/engine.js"></script>
 <script>
 (function(){
-var W=Wonder,PT=W.pointed;
+var W=Wonder,PT=W.pointed,Y0=9;   /* Y0 = top of the marble plinth */
 var P=W.pal({
-  marble:[0xeee9df,0.04],marble2:[0xe3ddd0,0.04],marbleSh:[0xd2cabb,0.05],inlay:[0x47413d,0.06],inlayLt:[0x9a948a,0.04],inlayRed:[0xa8483e,0.06],inlayGreen:[0x4f7a52,0.06],
-  sand:[0xa8543c,0.08],sand2:[0x95472f,0.08],gold:[0xd9a640,0.05],dark:[0x2b2724,0.04],jali:[0xc2b8a6,0.04],
-  grass:[0x5c8a40,0.12],grass2:[0x4f7b38,0.12],path:[0xb0644a,0.07],pathEdge:[0x9a573f,0.07],tile:[0x234b50,0.06],hedge:[0x3a6a36,0.15],
-  cyp1:[0x234e2e,0.12],cyp2:[0x2d5d36,0.12],trunk:[0x5e4630,0.08],leaf1:[0x3f6f35,0.14],leaf2:[0x4e8040,0.14],leaf3:[0x62924a,0.12],
-  flowerR:[0xc8424e,0.1],flowerY:[0xe3bf45,0.1],flowerW:[0xf0eee6,0.05],lamp:[0xffc070,0,1],post:[0x3a3632,0.05]});
-var leafCols={trunk:P.trunk,leaf:[P.leaf1,P.leaf2,P.leaf3]},cypCols={trunk:P.trunk,leaf:[P.cyp1,P.cyp2]};
-
-/* fill a region described in a facade's own coordinates: u = along the face, d = distance out from the centre */
+  /* marble glows faintly at night, like the moonlit tomb */
+  marble:[0xf1e9d9,0.03,0.12],marble2:[0xe7ddca,0.03,0.12],marbleSh:[0xdacfb9,0.04,0.1],trim:[0xf6efe1,0.03,0.12],
+  inlay:[0x8f8678,0.04],inlayD:[0x4c463d,0.05],inlayRed:[0x9a4b40,0.05],inlayGreen:[0x58795a,0.05],jali:[0xbdb29e,0.04],dark:[0x2c2823,0.04],lampW:[0xffcf86,0,1],
+  sand:[0xb4705a,0.07],sand2:[0xa4614b,0.07],sandL:[0xc98467,0.07],sandJ:[0x8d4f3c,0.06],gold:[0xe2b24e,0.03],tile:[0x2b4a4c,0.05],
+  grass:[0x6a9140,0.12],grass2:[0x587f36,0.12],grass3:[0x4a6f2f,0.12],path:[0xa89f8c,0.05],
+  cyp1:[0x153019,0.12],cyp2:[0x1f4425,0.12],cyp3:[0x2c5a31,0.12],trunk:[0x5e4630,0.08],
+  flowerY:[0xe6c040,0.1],flowerW:[0xf3efe4,0.05],flowerR:[0xc4424c,0.1],leaf1:[0x3f7036,0.14],leaf2:[0x50833f,0.14],leaf3:[0x659a4a,0.12]});
+var SIDES=[[0,1],[0,-1],[1,0],[-1,0]],DIAG=[[1,1],[1,-1],[-1,1],[-1,-1]];
+var HW=27,CHL=7.5,RIM=HW*2-CHL;
+function inT(x,z){var ax=Math.abs(x),az=Math.abs(z);return ax<=HW&&az<=HW&&ax+az<=RIM;}
+/* region described in a facade's own coordinates: u along the face, d out from the centre */
 function fillN(g,nx,nz,u0,u1,y0,y1,d0,d1,fn){var tx=-nz,tz=nx;
   var xs=[nx*d0+tx*u0,nx*d0+tx*u1,nx*d1+tx*u0,nx*d1+tx*u1],zs=[nz*d0+tz*u0,nz*d0+tz*u1,nz*d1+tz*u0,nz*d1+tz*u1];
   g.fill(Math.min.apply(0,xs),Math.max.apply(0,xs),y0,y1,Math.min.apply(0,zs),Math.max.apply(0,zs),function(x,y,z){
     var d=x*nx+z*nz,u=x*tx+z*tz;if(d<d0-1e-6||d>d1+1e-6||u<u0||u>u1)return -1;return fn(u,y,d);});}
-function inArch(du,y,w,base,spring,k){if(Math.abs(du)>w||y<base)return false;if(y<spring)return true;var a=PT(du,w,k);return a>=0&&y<spring+a;}
-/* a pointed niche cut into a face at dFace, depth deep, with an inlaid outline on the face */
+function inArch(du,y,w,base,spring,k){if(Math.abs(du)>w||y<base)return false;if(y<spring)return true;var a=PT(du,w,k||1.25);return a>=0&&y<spring+a;}
 function niche(g,nx,nz,uc,w,base,spring,dFace,deep,back,frame){
   fillN(g,nx,nz,uc-w-1,uc+w+1,base-1,spring+w*1.5+1.5,dFace-deep-0.5,dFace,function(u,y,d){var du=u-uc;
     if(inArch(du,y,w,base,spring)){return d<dFace-deep?back:0;}
-    if(frame&&d>dFace-0.5&&inArch(du,y,w+0.6,base-0.6,spring))return frame;return -1;});}
-
-var SIDES=[[0,1],[0,-1],[1,0],[-1,0]],DIAG=[[1,1],[1,-1],[-1,1],[-1,-1]];
-function isPool(x,z){return(Math.abs(x)<=3&&z>=68&&z<=186)||(Math.abs(x)<=9&&z>=120&&z<=134);}
-function nearPool(x,z){if(isPool(x,z))return false;for(var a=-1;a<=1;a++)for(var b=-1;b<=1;b++)if(isPool(x+a,z+b))return true;return false;}
-var NOZ=[];for(var nz=71;nz<=183;nz+=6){if(nz>116&&nz<138)continue;NOZ.push(nz);}
-var LAMPS=[];[72,88,104,116,138,152,168,182].forEach(function(z){LAMPS.push([-4.6,3.1,z],[4.6,3.1,z]);});
+    if(frame&&d>dFace-0.5&&inArch(du,y,w+0.55,base-0.55,spring))return frame;return -1;});}
+function slab(x,y,z){return(((Math.floor(x*0.7)+Math.floor(y*0.8)+Math.floor(z*0.7))&1)?P.marble:P.marble2);}
+/* decoration on the front of a pishtaq: calligraphy band round the arch, alfiz frame, lace in the spandrels */
+function deco(u,h,k){var au=Math.abs(u);
+  if(inArch(u,h,7.8,0,11.2)&&!inArch(u,h,6.6,0,11)){return((Math.floor(u*2.4)+Math.floor(h*2.4))%3===0)?P.inlay:P.trim;}
+  if((au>9.3&&au<9.95&&h<24.3)||(h>23.4&&h<24.1&&au<9.95))return P.inlay;
+  if(au<9.2&&h>12&&h<23.4&&W.hash(Math.floor(au*2.4),Math.floor(h*2.4),k)>0.68)return(W.hash(Math.floor(au),Math.floor(h),k+7)>0.95)?P.inlayRed:P.jali;
+  if(au>=9.95&&(Math.floor(h*1.5)%5===0))return P.marbleSh;
+  return slab(u,h,k);}
+function cypress(g,x,z,h,R,seed){
+  g.fill(x-R*1.5,x+R*1.5,1,1+h,z-R*1.5,z+R*1.5,function(px,py,pz){var t=(py-1)/h;if(t<0)return -1;
+    var prof=t<0.1?0.55+t*4:(t<0.62?1.0:Math.sqrt(Math.max(0,1-Math.pow((t-0.62)/0.38,2))));
+    var rr=R*prof*(0.78+0.5*W.noise3(px*1.1,py*0.9,pz*1.1,seed));var dx=px-x,dz=pz-z;if(dx*dx+dz*dz>rr*rr)return -1;
+    var n=W.noise3(px*1.3,py*1.3,pz*1.3,seed+3);return n>0.58?P.cyp3:(n>0.3?P.cyp2:P.cyp1);});}
+var POOL_Z0=68,POOL_Z1=166;
+function isPool(x,z){return Math.abs(x)<3&&z>=POOL_Z0&&z<=POOL_Z1;}
 
 W.start({
-  camera:{pos:[0,9,200],target:[0,5.5,0],fov:46},
-  fog:{near:160,far:1700},
-  shadow:{center:[0,30,45],r:150},
-  water:{y:0.8,rects:[[-3,68,3,186],[-9,120,9,134],[-3000,-330,3000,-64]],deep:0x123c44,shallow:0x2f6f6c,refl:1,clarity:0.82,steep:0.05,len:5,dir:0.5,distort:0.022},
-  birds:{n:34,center:[0,0],ringR:62,ringH:64},
-  lamps:{pts:LAMPS.concat([[0,14,31.5],[0,14,-31.5],[31.5,14,0],[-31.5,14,0],[78.5,7,0],[-78.5,7,0],
-    [43,46.6,43],[43,46.6,-43],[-43,46.6,43],[-43,46.6,-43],[19,45,19],[19,45,-19],[-19,45,19],[-19,45,-19]]),color:0xffb45a,size:4.5},
+  camera:{pos:[0,4.66,172],target:[0,19.6,0],fov:38,yawSway:0.01,riseSway:0.4},
+  fog:{near:340,far:2600},
+  shadow:{center:[0,30,70],r:150},
+  sun:{az:[1.05,-0.62],tint:[1,0.72,0.4],amt:0.95,boost:1.5,ambient:1.25},
+  sky:{horizon:'#f6c9a0',amt:0.8,zenith:'#2f7ccc',zamt:0.85},
+  water:{y:0.8,rects:[[-3,POOL_Z0,3,POOL_Z1],[-3000,-330,3000,-64]],deep:0x1d2b2c,shallow:0x4e5f56,refl:1.15,clarity:0.97,steep:0.012,len:3,dir:0.5,distort:0.012},
+  birds:{n:34,center:[0,0],ringR:64,ringH:62},
+  clouds:{n:8,y:[70,135],z:[-900,-260],span:1500,size:1.3,seed:6},
   music:{root:50,scale:[0,2,4,6,7,9,11],step:0.55,density:0.42,lead:'pluck',tone:{bright:0.65,decay:0.997},tanpura:true,drone:true,nature:['birds','fountain']},
-  loopHour:17.3,
+  loopHour:16.6,
   build:function(B){
-    var g=B.grid(0.5,{floorY:0}),x,z,i,f;
-    B.plane(-3000,3000,192,3000,1.0,0x56803e);B.plane(-3000,-110,-64,192,1.0,0x56803e);B.plane(110,3000,-64,192,1.0,0x56803e);
+    var g=B.grid(0.5,{floorY:0}),dg=B.grid(0.25),x,z,i,f;
+    B.plane(-3000,3000,192,3000,1.0,0x56803e);B.plane(-3000,-150,-64,192,1.0,0x56803e);B.plane(150,3000,-64,192,1.0,0x56803e);
     B.plane(-3000,3000,-3000,-330,1.6,0x6c7a48);B.plane(-3000,3000,-330,-64,-3,0x26302a);
 
-    /* red sandstone terrace above the river, chequered top, marble lip */
-    g.box(-110,110,0,3,-64,62,function(x,y,z){if(y>2.5){if(z>61||Math.abs(x)>109)return P.marbleSh;return((Math.floor((x+110)/2)+Math.floor((z+64)/2))&1)?P.sand:P.sand2;}return P.sand;});
-    g.fill(-8,8,1,3,62,66,function(x,y,z){return y<=1+(66-z)*0.55?P.sand:-1;});
+    /* ---- terrace: red sandstone with a chequer of tiles and a marble lip ---- */
+    g.box(-110,110,0,3,-64,62,function(x,y,z){if(y>2.5){if(z>61.4||Math.abs(x)>109.4)return P.marbleSh;return((Math.floor((x+110)/3)+Math.floor((z+64)/3))&1)?P.sand:P.sand2;}return y<1?P.sandJ:P.sand;});
+    g.fill(-9,9,1,3,62,66.5,function(x,y,z){return y<=1+(66.5-z)*0.45?P.sandL:-1;});
 
-    /* marble plinth with a blind arcade round all four sides and a chequered floor */
-    g.fill(-48.5,48.5,3,9,-48.5,48.5,function(x,y,z){var ax=Math.abs(x),az=Math.abs(z),m=Math.max(ax,az),d=48.5-m;
-      if(y>8.5){if(m>46.5)return m>47.5?P.marbleSh:P.inlay;return((Math.floor((x+48.5)/2)+Math.floor((z+48.5)/2))&1)?P.marble:P.marble2;}
-      if(y<3.5||(y>8&&y<8.5))return P.marbleSh;
-      var u=ax>az?z:x,mm=((u+48.5)%6+6)%6-3;
-      if(d<1.5&&inArch(mm,y,1.7,3.6,5.6)){return d<1?0:P.marbleSh;}
-      return P.marble;});
+    /* ---- plinth: pale marble platform, blind arcade round the wall, chequered border on top ---- */
+    g.fill(-47.5,47.5,3,Y0,-47.5,47.5,function(x,y,z){var ax=Math.abs(x),az=Math.abs(z),m=Math.max(ax,az),d=47.5-m,h=y-3;
+      if(h>5.5){if(m>45.8)return m>46.8?P.marbleSh:P.inlay;if(m>43.9&&m<44.5)return P.inlay;return((Math.floor((x+47.5)/2.5)+Math.floor((z+47.5)/2.5))&1)?P.marble:P.marble2;}
+      var u=ax>az?z:x,mm=((u+47.5)%6.2+6.2)%6.2-3.1;
+      if(d<1.2&&inArch(mm,h,1.5,0.7,3.7)){return d<0.7?0:P.marbleSh;}
+      if(h<0.8||(h>5&&h<5.5))return P.marbleSh;return P.marble;});
+    DIAG.forEach(function(q){var cx=q[0]*45,cz=q[1]*45;g.box(cx-3.9,cx+3.9,3,Y0+0.9,cz-3.9,cz+3.9,function(x,y,z){return y>Y0+0.3?P.trim:slab(x,y,z);});});
 
-    /* the tomb: chamfered square, dado, cornice and a crenellated parapet */
-    g.fill(-30,30,9,41.5,-30,30,function(x,y,z){var ax=Math.abs(x),az=Math.abs(z);if(ax+az>49)return -1;
-      var rim=ax>29.5||az>29.5||ax+az>48.3;
-      if(y>39){if(!rim)return -1;if(y>40.5){var u=ax>az?z:x;return(Math.floor(u+100)&1)?P.marble:-1;}return P.marble;}
-      if(y<10.5)return rim&&y>10?P.marbleSh:(y<9.5?P.marbleSh:P.marble);
-      if(Math.abs(y-38.25)<0.26||Math.abs(y-21.25)<0.26)return rim?P.inlay:P.marble;
-      return P.marble;});
-    for(f=0;f<4;f++){var nx=SIDES[f][0],nz=SIDES[f][1];
-      /* pishtaq: raised frame, calligraphy band round the arch, inlaid alfiz, floral spandrels, crenellated top */
-      fillN(g,nx,nz,-10.5,10.5,9,44.5,28.5,31,function(u,y,d){var au=Math.abs(u);
-        if(y>43){if(d<30.5)return -1;return(Math.floor(u+100)&1)?P.marble:-1;}
-        if(inArch(u,y,7,9,26))return 0;
-        if(d>30.5){
-          if(inArch(u,y,8.4,9,26)){var ins=inArch(u,y,7.6,9,26);return(!ins&&W.hash(u*2,y*2,f)>0.28)||(ins&&W.hash(u*2,y*2,f)>0.75)?P.inlay:P.marble;}
-          if((au>8.9&&au<9.5&&y<41)||(y>40.4&&y<41&&au<9.5))return P.inlay;
-          if(au<8.9&&y>27&&y<40&&(Math.floor(u*2)%4===0)&&(Math.floor(y*2)%5===0)&&W.hash(u*2,y*2,f+9)>0.35)return W.hash(u,y,f)>0.5?P.inlayRed:P.inlayGreen;
-          if(y<10.5)return P.marbleSh;}
-        return P.marble;});
-      /* the iwan: a deep arch whose vault steps back in tiers (muqarnas), door and jali screen at the back */
-      fillN(g,nx,nz,-7,7,9,40,25.5,31,function(u,y,d){var L=Math.floor((31-d)/1),a=PT(u,7);
-        var top=a<0?-1:26+Math.max(0,a-L*0.55);
-        if(Math.abs(u)<=7&&(y<26||(a>=0&&y<top))){
-          if(d<26){if(inArch(u,y,2.4,9,14))return P.dark;if(inArch(u,y,3.6,18.5,24))return((Math.floor(u*2)+Math.floor(y*2))&1)?P.jali:P.dark;
-            if(inArch(u,y,4.2,18,24))return P.inlay;return P.marbleSh;}
-          return 0;}
-        return -1;});
-      /* two tiers of side niches */
-      [-15.5,15.5].forEach(function(uc){niche(g,nx,nz,uc,3,10.5,16.5,30,1.5,P.marbleSh,P.inlay);niche(g,nx,nz,uc,3,24.5,30.5,30,1.5,P.marbleSh,P.inlay);});
-      /* slim guldasta pinnacles either side of the pishtaq */
-      [-10.75,10.75].forEach(function(uc){var px=nx*30.9-nz*uc,pz=nz*30.9+nx*uc;g.cyl(px,pz,0.62,9,46,P.marble);g.cyl(px,pz,0.9,46,46.5,P.marbleSh);
-        g.onion(px,pz,46.5,0.95,2,P.marble);g.cyl(px,pz,0.2,48,49.2,P.gold);});
-    }
-    /* niches on the chamfered corners, and pinnacles where the chamfers meet the main faces */
-    DIAG.forEach(function(q){var r=Math.SQRT1_2,nx=q[0]*r,nz=q[1]*r;
-      niche(g,nx,nz,0,3.2,10.5,16.5,34.65,1.5,P.marbleSh,P.inlay);niche(g,nx,nz,0,3.2,24.5,30.5,34.65,1.5,P.marbleSh,P.inlay);
-      [[30,19],[19,30]].forEach(function(c){var px=q[0]*c[0],pz=q[1]*c[1];g.cyl(px,pz,0.55,9,42.5,P.marble);g.onion(px,pz,42.5,0.85,1.8,P.marble);g.cyl(px,pz,0.18,44,45,P.gold);});});
+    /* ---- the tomb: chamfered square, dado, cornice band, plain parapet ---- */
+    g.fill(-HW,HW,Y0,Y0+21.9,-HW,HW,function(x,y,z){if(!inT(x,z))return -1;var h=y-Y0,edge=!(inT(x+0.5,z)&&inT(x-0.5,z)&&inT(x,z+0.5)&&inT(x,z-0.5));
+      if(h>21)return edge?P.trim:-1;if(edge&&h>19.8)return P.trim;if(edge&&h<1.3)return P.marbleSh;return slab(x,y,z);});
+    SIDES.forEach(function(sd,fi){var nx=sd[0],nz=sd[1];
+      /* pishtaq: the raised frame round the great arch */
+      fillN(g,nx,nz,-10.8,10.8,Y0,Y0+26,26.2,28.4,function(u,y,d){var h=y-Y0;
+        if(h>25)return d<27.2?-1:((Math.floor(u*1.2+50)&1)?P.trim:-1);return deco(u,h,fi);});
+      /* the iwan: a deep pointed arch whose vault steps back, with a door and a lattice window at the back */
+      fillN(g,nx,nz,-7.2,7.2,Y0,Y0+20,20.8,28.6,function(u,y,d){var h=y-Y0,k=Math.max(0,27.5-d);return inArch(u,h,6.5-k*0.26,0,11-k*0.3)?0:-1;});
+      fillN(g,nx,nz,-6.8,6.8,Y0,Y0+19,19.9,20.8,function(u,y,d){var h=y-Y0;
+        if(inArch(u,h,1.9,0,5))return P.dark;
+        if(inArch(u,h,2.9,7.2,10.6)){var c=(Math.floor(u*2.2)+Math.floor(h*2.2));return(c&1)?P.jali:(W.hash(Math.floor(u*2.2),Math.floor(h*2.2),fi)>0.75?P.lampW:P.inlay);}
+        return P.marbleSh;});
+      /* two tiers of pointed recesses in each wing, tall and slim, each in its own panel */
+      [-15.2,15.2].forEach(function(uc){niche(g,nx,nz,uc,2.7,Y0+0.5,Y0+3.5,27,1.4,P.marbleSh,P.inlay);niche(g,nx,nz,uc,2.7,Y0+9.2,Y0+13.5,27,1.4,P.marbleSh,P.inlay);});
+      /* slim guldasta spires beside the pishtaq and at the ends of the wing */
+      [-1,1].forEach(function(s){var px=nx*27.6-nz*11.2*s,pz=nz*27.6+nx*11.2*s;spire(px,pz,30.8);
+        var qx=nx*27-nz*19.5*s,qz=nz*27+nx*19.5*s;spire(qx,qz,26.7);});});
+    /* niches on the four chamfered corners */
+    DIAG.forEach(function(q){var r=Math.SQRT1_2,nx=q[0]*r,nz=q[1]*r,dF=RIM*r;
+      niche(g,nx,nz,0,2.4,Y0+0.5,Y0+3.2,dF,1.3,P.marbleSh,P.inlay);niche(g,nx,nz,0,2.4,Y0+9.2,Y0+13.2,dF,1.3,P.marbleSh,P.inlay);});
+    function spire(px,pz,top){dg.cyl(px,pz,0.5,Y0,Y0+top-2.6,P.marble);dg.cyl(px,pz,0.72,Y0+top-6.2,Y0+top-5.6,P.trim);dg.cyl(px,pz,0.72,Y0+top-3.2,Y0+top-2.6,P.trim);
+      g.onion(px,pz,Y0+top-2.6,0.95,2.2,P.marble);g.cyl(px,pz,0.12,Y0+top-0.5,Y0+top+1.4,P.gold);}
 
-    /* drum, great onion dome, lotus crown and finial with crescent */
-    g.cyl(0,0,12.6,39,47,function(x,y,z){return(y>44.5&&y<45)?P.inlay:(y>46.5?P.marbleSh:P.marble);});
-    g.lathe(0,0,46.5,48.5,function(y){return 13.3-(y-46.5)*0.5;},function(x,y,z){return Math.cos(Math.atan2(z,x)*24)>0?P.marble:P.marbleSh;});
-    g.onion(0,0,47,14.6,28,P.marble);
-    g.lathe(0,0,73.6,76.5,function(y){return 3.6-(y-73.6)*0.95;},function(x,y,z){return Math.cos(Math.atan2(z,x)*16)>0.15?P.marble:P.marbleSh;});
-    g.cyl(0,0,0.45,76,86,P.gold);g.sphere(0,78.2,0,1.3,P.gold);g.sphere(0,80.9,0,1.0,P.gold);g.sphere(0,82.9,0,0.75,P.gold);
-    g.fill(-1.4,1.4,84.4,87.2,-0.3,0.3,function(x,y,z){var r=Math.hypot(x,y-85.7);return(r<1.25&&r>0.65&&y>85.2)?P.gold:-1;});
+    /* the curved crowning parts (dome, kiosks, minarets, spires) are built in quarter-unit blocks so they read smooth */
+    /* ---- the dome: a plain drum, a lotus-petal band, the great onion dome, lotus crown and a golden finial ---- */
+    dg.lathe(0,0,Y0+21,Y0+38.8,function(y){return 12.5;},function(x,y,z){var h=y-Y0,a=Math.atan2(z,x);
+      if(h>32.3){if(h<32.8||h>38.3)return P.inlay;var row=Math.floor((h-32.8)/1.4);return Math.cos(a*26+row*0.8)>0.05?P.trim:P.marbleSh;}
+      return((Math.floor(h*0.9)+Math.floor(a*3.2))&1)?P.marble:P.marble2;});
+    dg.lathe(0,0,Y0+38.8,Y0+54.2,function(y){var h=y-Y0;if(h<41.7)return 12.5+1.4*Math.sin(Math.PI/2*(h-38.8)/2.9);var u=(h-41.7)/12.5;return u>=1?0:13.9*Math.pow(Math.max(0,1-Math.pow(u,2.1)),0.6);},
+      function(x,y,z){var h=y-Y0,a=Math.atan2(z,x);return((Math.floor(h*0.85)+Math.floor(a*4.5))&1)?P.marble:P.marble2;});
+    dg.lathe(0,0,Y0+54.2,Y0+56.4,function(y){return 1.9-(y-Y0-54.2)*0.5;},function(x,y,z){return Math.cos(Math.atan2(z,x)*10)>0?P.marble:P.marbleSh;});
+    dg.lathe(0,0,Y0+56.4,Y0+62.8,function(y){var h=y-Y0,r=0.26;[[57.5,1.1],[59.4,0.85],[61.0,0.6]].forEach(function(b){var dd=h-b[0];if(Math.abs(dd)<b[1])r=Math.max(r,Math.sqrt(b[1]*b[1]-dd*dd));});if(h>62.0)r=Math.max(0.12,0.26-(h-62)*0.18);return r;},P.gold);
 
-    /* four chhatris on the roof */
-    function chhatri(cx,cz,y0,R,cols,h){g.cyl(cx,cz,R+1,y0,y0+0.5,P.marbleSh);
-      for(var k=0;k<8;k++){var a=k*Math.PI/4+Math.PI/8;g.cyl(cx+Math.cos(a)*cols,cz+Math.sin(a)*cols,0.45,y0+0.5,y0+5,P.marble);}
-      g.cyl(cx,cz,R+1.6,y0+5,y0+5.5,P.marbleSh);g.cyl(cx,cz,R-0.3,y0+5.5,y0+6.5,P.marble);g.onion(cx,cz,y0+6.5,R,h,P.marble);
-      g.cyl(cx,cz,0.28,y0+6+h,y0+8.2+h,P.gold);g.sphere(cx,y0+7+h,cz,0.55,P.gold);}
-    DIAG.forEach(function(q){chhatri(q[0]*19,q[1]*19,39,5.5,5,9.5);});
+    /* ---- four roof kiosks (chhatris): square pedestal, eight slim piers with pointed arches, small onion dome ---- */
+    DIAG.forEach(function(q){var cx=q[0]*17,cz=q[1]*17,y0=Y0+21;
+      dg.box(cx-4.6,cx+4.6,y0,y0+2.3,cz-4.6,cz+4.6,function(x,y,z){return(y>y0+1.8&&y<y0+2.1)?P.inlay:slab(x,y,z);});
+      dg.fill(cx-4.4,cx+4.4,y0+2.3,y0+9.3,cz-4.4,cz+4.4,function(x,y,z){var dx=x-cx,dz=z-cz,r=Math.hypot(dx,dz);if(r>4.1||r<3.2)return -1;var h=y-(y0+2.3);
+        if(h>6.2)return P.trim;var a=Math.atan2(dz,dx)/(Math.PI/4),sec=a-Math.floor(a),s=(sec-0.5)*(Math.PI/4)*r;
+        return inArch(s,h,1.15,0,3.6)?-1:P.marble;});
+      dg.onion(cx,cz,y0+9.3,4.0,4.2,function(x,y,z){return((Math.floor(y*1.1)+Math.floor(Math.atan2(z-cz,x-cx)*2.4))&1)?P.marble:P.marble2;});
+      dg.cyl(cx,cz,0.18,y0+13.4,y0+15.2,P.gold);dg.sphere(cx,y0+14,cz,0.4,P.gold);});
 
-    /* minarets with inlaid courses, three balconies with railings and a chhatri on top */
-    DIAG.forEach(function(q){var cx=q[0]*43,cz=q[1]*43;g.cyl(cx,cz,5.2,9,10,P.marbleSh);
-      g.lathe(cx,cz,10,46,function(y){return 3.6-(y-10)/36*0.8;},function(x,y,z){return((y-10)%4<0.5)?P.inlayLt:P.marble;});
-      [21,33,45].forEach(function(b){g.cone(cx,cz,b-1.6,3.2,b,4.6,P.marbleSh);g.cyl(cx,cz,5.3,b,b+0.5,P.marble);
-        g.ring(cx,cz,4.85,5.3,b+0.5,b+1.6,function(x,y,z){return(y>b+1.3||Math.cos(Math.atan2(z-cz,x-cx)*26)>0.35)?P.marble:-1;});});
-      for(var k=0;k<8;k++){var a=k*Math.PI/4;g.cyl(cx+Math.cos(a)*2.9,cz+Math.sin(a)*2.9,0.38,46,51.5,P.marble);}
-      g.cyl(cx,cz,4.8,51.5,52,P.marbleSh);g.onion(cx,cz,52,3.9,6.5,P.marble);g.cyl(cx,cz,0.26,58,60.8,P.gold);g.sphere(cx,59.3,cz,0.5,P.gold);});
+    /* ---- four minarets: tapering shaft of marble slabs, three corbelled balconies, a pillared cupola ---- */
+    DIAG.forEach(function(q){var cx=q[0]*45,cz=q[1]*45;
+      function rs(y){return 2.75-(y-Y0)/33*0.8;}
+      dg.lathe(cx,cz,Y0+0.8,Y0+33,rs,function(x,y,z){var h=y-Y0,a=Math.atan2(z-cz,x-cx);if(Math.abs((h%3.5)-3.4)<0.2)return P.inlay;return((Math.floor(h*1.1)+Math.floor(a*6.5))&1)?P.marble:P.marble2;});
+      [10.5,21,32.9].forEach(function(b){var yb=Y0+b,rr=rs(yb);dg.cone(cx,cz,yb-1.5,rr+0.1,yb,rr+0.85,P.marbleSh);dg.cyl(cx,cz,rr+0.85,yb,yb+0.7,P.marble);
+        dg.ring(cx,cz,rr+0.45,rr+0.85,yb+0.7,yb+1.4,function(x,y,z){return Math.cos(Math.atan2(z-cz,x-cx)*18)>-0.2?P.trim:-1;});});
+      for(var k=0;k<8;k++){var a=k*Math.PI/4;dg.cyl(cx+Math.cos(a)*1.6,cz+Math.sin(a)*1.6,0.24,Y0+34.3,Y0+37.1,P.marble);}
+      dg.cyl(cx,cz,2.5,Y0+37.1,Y0+37.6,P.marbleSh);dg.onion(cx,cz,Y0+37.6,2.3,3.0,P.marble);dg.cyl(cx,cz,0.14,Y0+40.4,Y0+41.6,P.gold);dg.sphere(cx,Y0+40.9,cz,0.3,P.gold);});
 
-    /* the mosque and its mirror (jawab): red sandstone, marble trims, three marble domes */
-    [1,-1].forEach(function(sx){
-      g.fill(sx>0?80:-104,sx>0?104:-80,3,18.75,-30,30,function(x,y,z){var ax=Math.abs(x),az=Math.abs(z),rim=ax<80.5||ax>103.5||az>29.5;
-        if(y>18){return rim&&(Math.floor(z+100)&1)?P.marble:-1;}
-        if(y>17.5)return rim?P.marble:P.sand;
-        if(rim&&(Math.abs(az-9.75)<0.26||az>29.5||y<3.5))return P.marbleSh;
-        return P.sand;});
-      g.fill(sx>0?79:-82,sx>0?82:-79,3,23.75,-9.5,9.5,function(x,y,z){var ax=Math.abs(x),az=Math.abs(z);
-        if(y>23){return(Math.floor(z+100)&1)?P.marble:-1;}
-        if(inArch(z,y,6,3,13)){if(ax>81.5)return inArch(z,y,1.8,3,8)?P.dark:P.marbleSh;return 0;}
-        if(ax<79.5&&(az>8.9||(y>22&&y<22.5)||(inArch(z,y,6.7,3,13)&&!inArch(z,y,6.1,3,13))))return P.marble;
-        return P.sand;});
-      [-20,20].forEach(function(zc){g.fill(sx>0?80:-82,sx>0?82:-80,3,16,zc-4.5,zc+4.5,function(x,y,z){var ax=Math.abs(x);
-        if(inArch(z-zc,y,4,3,9))return ax<81.5?0:P.sand2;if(ax<80.5&&inArch(z-zc,y,4.6,3,9))return P.marble;return -1;});});
-      var cx=sx*92;g.cyl(cx,0,7.5,18.5,21.5,P.marble);g.onion(cx,0,21.5,8.5,15,P.marble);g.cyl(cx,0,0.25,36,38.5,P.gold);g.sphere(cx,37,0,0.5,P.gold);
-      [-20,20].forEach(function(zc){g.cyl(cx,zc,5.5,18.5,20.5,P.marble);g.onion(cx,zc,20.5,6.2,11,P.marble);g.cyl(cx,zc,0.22,31,33,P.gold);});
-      [[80,30],[80,-30],[104,30],[104,-30]].forEach(function(c){var tx=sx*c[0],tz=c[1];g.cyl(tx,tz,1.5,3,24,function(x,y,z){return(y%4<0.5)?P.marble:P.sand;});
-        for(var k=0;k<6;k++){var a=k/6*6.283;g.cyl(tx+Math.cos(a)*1.2,tz+Math.sin(a)*1.2,0.25,24,26.5,P.sand);}g.cyl(tx,tz,2,26.5,27,P.marble);g.onion(tx,tz,27,1.6,3,P.marble);});
-    });
-
-    /* the char-bagh garden: lawns, paths, flower beds, hedges, the long pool with kerbs and fountain nozzles */
-    g.fill(-110,110,0,1,62,192,function(x,y,z){
-      if(isPool(x,z))return y<0.5?P.tile:0;
-      if(nearPool(x,z))return P.marble;
-      var ax=Math.abs(x),cross=(ax<=16&&z>=118&&z<=136)||(z>=124&&z<=130),path=(ax<=10&&ax>=4)||cross||z<=66||ax>=106||z>=188||Math.abs(ax-58)<=1.5||Math.abs(z-95)<=1.5||Math.abs(z-158)<=1.5;
-      if(path){if(y>0.5&&((ax>9.5&&ax<=10)||(ax>=4&&ax<4.5)))return P.pathEdge;return P.path;}
-      if(y>0.5&&ax>=11.5&&ax<=12.5&&!cross&&z>67&&z<187){var hh=W.hash(x*2,0,z*2);return hh>0.6?P.flowerR:hh>0.3?P.flowerY:P.flowerW;}
-      return W.fbm(x*0.06,z*0.06,2,5)>0.5?P.grass:P.grass2;});
-    g.fill(-10,10,1,1.5,66,188,function(x,y,z){return nearPool(x,z)?P.marble:-1;});
-    g.box(-2.5,2.5,0,1.5,124.5,129.5,P.marble);
-    NOZ.forEach(function(nz){g.box(-0.25,0.25,0.5,1.0,nz-0.25,nz+0.25,P.marbleSh);});
-    for(z=68;z<=186;z+=0.5){if(z>=117&&z<=137)continue;[-11,11].forEach(function(hx){g.box(hx-0.5,hx+0.5,1,1.75,z,z+0.5,P.hedge);});}
-    LAMPS.forEach(function(l){g.box(l[0]-0.25,l[0]+0.25,1,2.5,l[2]-0.25,l[2]+0.25,P.post);g.box(l[0]-0.3,l[0]+0.3,2.5,3.1,l[2]-0.3,l[2]+0.3,P.lamp);});
-    for(z=72;z<=184;z+=8){if(z>=116&&z<=138)continue;[-13.5,13.5].forEach(function(cx){W.tree(g,'cypress',cx,1,z,1,cx*7+z,cypCols);});}
-    [24,38,50,66,80,94].forEach(function(gx){[1,-1].forEach(function(sx){for(var tz=76;tz<=186;tz+=16){if(tz>=116&&tz<=138)continue;
-      var h1=W.hash(gx*sx,7,tz),h2=W.hash(gx*sx,9,tz);if(h1<0.14)continue;
-      W.tree(g,'round',sx*gx+Math.floor(h2*5)-2,1,tz+Math.floor(h1*5)-2,0.95+h2*0.3,gx*31+tz*7+sx,leafCols);}});});
-  },
-  extras:function(E){
-    var per=10,pts=E.points(NOZ.length*per,{size:0.32,color:0xeaf4ff,opacity:0.75});
-    return function(env){var a=pts.pos,n=0;
-      for(var i=0;i<NOZ.length;i++)for(var j=0;j<per;j++){var t=((env.tt/0.75+j/per)%1+1)%1;
-        a[n*3]=(W.hash(i,j,1)-0.5)*0.3*t;a[n*3+1]=1.0+6.4*t*(1-t);a[n*3+2]=NOZ[i]+(W.hash(i,j,2)-0.5)*0.3*t;n++;}
-      pts.done();pts.mat.opacity=0.35+0.4*Math.min(1,env.light);};
+    /* ---- the char-bagh garden: lawns, red sandstone walkways each side of the still pool, stepping stones ---- */
+    g.fill(-150,150,0,1.5,62,196,function(x,y,z){var ax=Math.abs(x);
+      if(ax<3&&z>=POOL_Z0&&z<=POOL_Z1)return y<0.5?P.tile:0;
+      if(ax<3.5&&z>=POOL_Z0-0.5&&z<=POOL_Z1+0.5)return P.marbleSh;
+      if(ax<7.9&&z>=64&&z<=POOL_Z1+4){var j=((Math.floor((z+200)/2.6)+Math.floor(ax/2.0))&1)?P.sandL:P.sand;if(ax<4.1)return P.sandJ;if(ax>7.4)return P.sandJ;return y<1.5?j:-1;}
+      if(z>POOL_Z1+3&&z<POOL_Z1+16&&ax<12){return y<1.8?P.marble:-1;}
+      if(y>=1)return -1;
+      var pad=Math.abs(((z+200)%3.7)-1.85)<0.8&&Math.abs(ax-(17+2.8*Math.sin(z*0.3)))<1.05&&y>=0.5;if(pad)return P.path;
+      if(y>=0.5&&ax>10.8&&ax<11.9&&z>70&&z<160&&W.hash(Math.floor(x*2),3,Math.floor(z*2))>0.8)return W.hash(x*2,7,z*2)>0.5?P.flowerY:P.flowerW;
+      var n=W.fbm(x*0.06,z*0.06,3,5);return n>0.58?P.grass:(n>0.42?P.grass2:P.grass3);});
+    /* the line of fountain finials down the middle of the pool: small stone lotus-bud vases */
+    var fg=B.grid(0.125,{shadow:false});
+    for(z=POOL_Z0+4;z<=POOL_Z1-18;z+=5.6){fg.lathe(0,z,0.5,2.7,function(y){var t=(y-0.5)/2.2;return 0.12+0.34*Math.pow(Math.sin(Math.PI*Math.min(1,t*1.15)),0.7)*(1-0.4*t);},P.marbleSh);fg.sphere(0,2.85,z,0.15,P.marbleSh);}
+    /* cypress trees in the lawns: clipped, rounded, about the height of the photo (fine blocks, so the silhouettes read smooth) */
+    var tg=B.grid(0.25);
+    [[12.6,0,9],[24,4.5,9.5],[38,2,11]].forEach(function(row,ri){for(z=72+row[1];z<=156;z+=row[2]){[1,-1].forEach(function(s){var h=5.2+W.hash(ri,Math.floor(z),s)*1.4;cypress(tg,s*row[0]+(W.hash(ri,Math.floor(z),s+4)-0.5)*1.2,z+(W.hash(ri,Math.floor(z),s+2)-0.5)*1.6,h,0.9+W.hash(ri,Math.floor(z),s+9)*0.2,Math.floor(z)*3+ri+s);});}});
+    /* a few round trees and flowering shrubs beyond the cypresses, and bushes at the foot of the plinth terrace */
+    for(i=0;i<22;i++){var tx=(i%2?1:-1)*(52+W.hash(i,1,2)*60),tz=72+W.hash(i,3,2)*100;W.tree(g,'round',tx,1,tz,1.1+W.hash(i,4,2)*0.5,i*13+2,{trunk:P.trunk,leaf:[P.leaf1,P.leaf2,P.leaf3]});}
+    for(i=0;i<16;i++){var bx=(i%2?1:-1)*(9+W.hash(i,5,2)*18),bz=63.5+W.hash(i,6,2)*2;g.ellipsoid(bx,1.8,bz,1.3,0.8,1.0,function(){return W.hash(bx,i,4)>0.5?P.leaf1:P.leaf2;});}
   }
 });
 })();

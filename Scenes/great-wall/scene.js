@@ -3,7 +3,7 @@
 var W=Wonder;
 var P=W.pal({
   wall:[0xb1a48e,0.1],wall2:[0x9f937e,0.1],walk:[0x958c7c,0.08],cap:[0xc2b6a0,0.06],tower:[0xa69882,0.1],dark:[0x2e2a26,0.04],roof:[0x4a4d50,0.08],roofR:[0x8a3a2c,0.06],
-  rock:[0x77736b,0.12],rock2:[0x8b857a,0.12],f1:[0x355e2a,0.16],f2:[0x426d30,0.16],f3:[0x4f7c36,0.15],f4:[0x5d8a3c,0.15],f5:[0x6b9442,0.14],grass:[0x7a9a4a,0.14]});
+  rock:[0x77736b,0.12],rock2:[0x8b857a,0.12],f1:[0x3f7430,0.15],f2:[0x4f8736,0.15],f3:[0x609a3c,0.14],f4:[0x74ad45,0.14],f5:[0x86bb52,0.13],grass:[0x8fb454,0.14]});
 /* path of the wall: control points [x, z, crest height] joined by a Catmull-Rom spline */
 var CP=[[-60,140,26],[-55,80,32],[-75,25,42],[-30,-40,58],[40,-95,46],[105,-150,62],[60,-235,54],[140,-320,86],[260,-395,68],[380,-440,60],[520,-470,72]];
 function cr(a,b,c,d,t){var t2=t*t,t3=t2*t;return 0.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);}
@@ -36,6 +36,7 @@ W.start({
   birds:{n:20,center:[-30,-40],ringR:48,ringH:96,scale:0.9},
   clouds:{n:26,y:[150,215],z:[-900,-120],span:1800,size:1.6,color:0xe8eaee},
   music:{root:62,scale:[0,2,4,7,9],step:0.65,density:0.4,lead:'pluck',tone:{bright:0.7,decay:0.996},pad:true,padLp:600,nature:['wind','birds']},
+  sun:{az:[1.1,-0.6],tint:[1,0.88,0.7],amt:0.6,boost:1.25,ambient:1.25},
   loopHour:17.0,
   build:function(B){
     B.heightfield({x0:-330,z0:-520,nx:330,nz:353,cell:2,step:1,h:hTree,top:topCol,side:sideCol,floor:-25,shadow:true});
