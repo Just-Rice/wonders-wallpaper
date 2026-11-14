@@ -6,18 +6,23 @@
      upper order, set back: central tholos (radius 7.3, six columns, cone roof, urn) between two pavilions whose
        broken half-pediments rise towards the centre; urn top at about 63. The whole thing sits in a niche cut
        into the cliff, under a rock overhang, with a platform and three steps in front.
-   Fine details (capitals, urn, reliefs, dentils) are on 1/8-unit blocks, the facade on 1/4, the rock on 1/2. */
+   Fine details (capitals, urn, reliefs, dentils) are on 1/8-unit blocks, the facade on 1/4, the rock on 1/2.
+   Second pass (0.4.2): the cliff is bedded sandstone (soft tilted layers of rose, salmon and cream with grooves eroded
+   along the bedding and dark desert varnish in streaks), the two uncarved attic blocks stand above the half-pediments,
+   camels and candle bags are built in 1/4-unit blocks. */
 (function(){
 var W=Wonder;
 var P=W.pal({
   /* the carved stone glows faintly after dark, like the facade under the floodlights and candles of Petra by Night */
   face:[0xe0ac8e,0.05,0.3],faceL:[0xeabf9f,0.05,0.34],faceS:[0xc98f74,0.05,0.28],faceD:[0xa9725a,0.06,0.2],dark:[0x2a1c16,0.04],relief:[0xf0c8aa,0.04,0.36],
-  r1:[0xc98b70,0.07,0.1],r2:[0xd9a086,0.07,0.1],r3:[0xb97960,0.07,0.1],r4:[0xe0b394,0.06,0.1],r5:[0xab6b56,0.07,0.1],v1:[0x7d6a63,0.08,0.05],v2:[0x927c70,0.08,0.05],v3:[0xa28b7c,0.08,0.05],
+  r1:[0xcd9479,0.05,0.1],r2:[0xd5a085,0.05,0.1],r3:[0xc48a70,0.05,0.1],r4:[0xdcab8f,0.05,0.1],r5:[0xbb7f67,0.05,0.1],v1:[0x94786c,0.06,0.05],v2:[0xa38577,0.06,0.05],v3:[0xa0897b,0.07,0.05],
   sand:[0xd8b48c,0.07],sand2:[0xcaa37a,0.07],pebble:[0xa98a6c,0.1],
-  camel:[0xb08a5c,0.06],camel2:[0x9c7748,0.06],blanketR:[0xa83228,0.05],blanketY:[0xd9a33a,0.05],candle:[0xd6c3a0,0.04,1]});
-function rockCol(x,y,z){var n=W.noise3(x*0.025,y*0.03,z*0.025,4),s=W.noise(x*0.32+y*0.02,z*0.2,6),v=W.sm(-16,-46,x);
-  if(v>0.2&&s>0.55-v*0.3)return[P.v1,P.v2,P.v3][Math.min(2,Math.floor(W.noise(x*0.12,y*0.05,2)*3))];
-  var m=n*0.5+W.noise3(x*0.11,y*0.09,z*0.11,7)*0.32+W.noise(x*0.7+y*0.05,z*0.6,3)*0.18;  return[P.r1,P.r2,P.r3,P.r4,P.r2,P.r5][Math.min(5,Math.max(0,Math.floor((m*1.2-0.1)*6+(W.hash(Math.floor(x*2),Math.floor(y*2),Math.floor(z*2))-0.5)*1.1)))];}
+  camel:[0xb08a5c,0.06],camel2:[0x9c7748,0.06],blanketR:[0xa83228,0.05],blanketY:[0xd9a33a,0.05],candle:[0xc9ad84,0.04,1]});
+function bed(x,y,z){return(y*0.2+x*0.03+1.2*W.noise3(x*0.018,y*0.02,z*0.018,4)+0.4*W.noise3(x*0.07,y*0.05,z*0.07,7))*2.2;}
+function rockCol(x,y,z){var k=Math.floor(bed(x,y,z)),v=W.sm(-14,-44,x)+0.6*W.sm(75,115,y);
+  if(v>0.1&&W.noise(x*0.45+z*0.4,y*0.025,6)>0.72-0.2*Math.min(1,v))return W.hash(Math.floor(x*0.7),1,Math.floor(z*0.7))>0.5?P.v1:P.v2;   // desert varnish in streaks
+  return[P.r1,P.r2,P.r3,P.r4,P.r2,P.r1,P.r5,P.r2][Math.floor(W.hash(k,5,1)*8)];}
+function groove(x,y,z){var b=bed(x,y,z),k=Math.floor(b);return((k%3===0&&b-k<0.3)?1:0)+(y>78&&W.noise3(x*0.16,y*0.16,z*0.16,3)>0.72?1.5:0);}
 function canyonIn(z,y){return 41+1.4*W.noise(z*0.012,y*0.012,7)+0.3*W.noise(z*0.05,y*0.05,3)+Math.max(0,z-35)*0.12+y*0.04;}
 function ell(px,py,pz,cx,cy,cz,rx,ry,rz){var a=(px-cx)/rx,b=(py-cy)/ry,c=(pz-cz)/rz;return a*a+b*b+c*c<=1;}
 function capsule(px,py,pz,ax,ay,az,bx,by,bz,r){var abx=bx-ax,aby=by-ay,abz=bz-az,t=((px-ax)*abx+(py-ay)*aby+(pz-az)*abz)/(abx*abx+aby*aby+abz*abz);t=t<0?0:t>1?1:t;
@@ -50,10 +55,12 @@ W.start({
     /* sandy plaza at the end of the Siq */
     g.box(-60,60,-1,0,-20,140,function(x,y,z){var n=W.fbm(x*0.08,z*0.08,2,3);return W.hash(x*2,0,z*2)>0.97?P.pebble:(n>0.52?P.sand:P.sand2);});
     /* the cliff, with the niche for the facade cut into it and an overhang above */
-    g.fill(-110,110,0,130,-46,-3.5,function(x,y,z){var front=ZF+(y>74?5*W.sm(74,86,y):0)+0.7*W.noise(x*0.03,y*0.03,5);if(z>front)return -1;
+    g.fill(-110,110,0,130,-46,0.5,function(x,y,z){var f0=ZF+(y>74?5*W.sm(74,86,y):0)+2.4*(W.noise(x*0.035,y*0.035,5)-0.5);if(z>f0)return -1;
+      if(z<f0-3&&!(Math.abs(x)<25&&z>ZB-2&&y<76))return P.r2;                       // hidden interior: no need to texture it
+      if(z>f0-groove(x,y,z)*0.5)return -1;
       if(Math.abs(x)<23&&y<72+1.5*W.noise(x*0.2,1,3)&&z>ZB-0.2)return 0;return rockCol(x,y,z);});
     [-1,1].forEach(function(sx){g.fill(sx>0?36:-90,sx>0?90:-36,0,150,-18,140,function(x,y,z){var ax=Math.abs(x),xi=canyonIn(z,y),top=118+22*W.noise(z*0.03,x*0.03,9);
-      if(ax<xi||ax>xi+11||y>top)return -1;return rockCol(x,y,z);});});
+      if(y>top||ax>xi+11)return -1;var x1=xi+1.6*(W.noise(z*0.04,y*0.04,11)-0.5);if(ax<x1-0.5)return -1;if(ax>x1+3)return P.r2;if(ax<x1-groove(x,y,z)*0.5)return -1;return rockCol(x,y,z);});});
     /* platform and steps */
     fg.box(-23,23,0,1.2,ZB,-2.4,P.faceS);for(k=0;k<3;k++)fg.box(-8-k*0.6,8+k*0.6,0,1.2-k*0.4,-2.4,-2.4+(k+1)*0.9,P.faceL);
     /* the back wall of the portico: door with moulded frame, panels with relief figures, pilasters at the niche edges */
@@ -98,9 +105,11 @@ W.start({
       xg.fill(s*21.1-0.9,s*21.1+0.9,50.4,53.2,-16,-12,function(){return P.faceL;});
       fg.fill(Math.min(s*9.4,s*20),Math.max(s*9.4,s*20),34.4,47.6,ZB+2.2,ZB+2.9,function(x,y,z){var dx=Math.abs(x)-14.7,h=y-34.4;
         if(ell(dx,h,0,0,6.2,0,0.9,2.6,1)||ell(dx,h,0,0,9.4,0,0.6,0.7,1)||ell(dx,h,0,-1.6,5.8,0,0.5,2.0,1))return P.relief;return P.faceS;});});
+    /* the two uncarved attic blocks above the half-pediments */
+    [-1,1].forEach(function(s){fg.fill(Math.min(s*10.6,s*19.4),Math.max(s*10.6,s*19.4),56.2,72.5,ZB,ZB+3.6,function(x,y,z){return(Math.floor(y*0.8)%6===0)?P.faceS:P.face;});});
     /* camels resting in the plaza, and the candles of Petra by Night */
-    camelAt(g,-15,22,0.6,true,P.blanketR);camelAt(g,-23,31,2.3,true,0);camelAt(g,14,27,-0.4,false,P.blanketY);camelAt(g,24,36,2.9,true,P.blanketR);
-    CANDLES.forEach(function(c){g.box(c[0]-0.25,c[0]+0.25,0,0.5,c[2]-0.25,c[2]+0.25,P.candle);});
+    camelAt(fg,-15,22,0.6,true,P.blanketR);camelAt(fg,-23,31,2.3,true,0);camelAt(fg,14,27,-0.4,false,P.blanketY);camelAt(fg,24,36,2.9,true,P.blanketR);
+    CANDLES.forEach(function(c){fg.box(c[0]-0.25,c[0]+0.25,0,0.5,c[2]-0.25,c[2]+0.25,P.candle);});
   }
 });
 })();

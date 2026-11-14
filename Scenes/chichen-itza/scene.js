@@ -2,13 +2,15 @@
    / Pyramid of Kukulkan Chichen Itza 2012" (an oblique view of the north stairway). Measured from the photo: base about 2.4x the
    apparent height at that angle; nine terraces with a sloping talud and a recessed tablero band; temple 12 wide on the summit
    (about a fifth of the base); stair at about 40 degrees with balustrades; serpent heads at the foot. Pyramid, temple and
-   serpent heads are built in 1/4-unit blocks so the steps and mouldings read. */
+   serpent heads are built in 1/4-unit blocks so the steps and mouldings read.
+   Second pass (0.4.2): the limestone is laid in courses with soft lichen staining instead of speckle, each terrace has
+   its row of rectangular sunk panels, and the temple has the flat roof and banded upper wall of the real one. */
 (function(){
 var W=Wonder;
 var P=W.pal({
-  lime:[0xbdb5a2,0.09],lime2:[0xaba390,0.09],limeD:[0x8f887a,0.09],lichen:[0x5c584e,0.08],stair:[0xc9c1ad,0.07],dark:[0x2b2723,0.04],
-  red:[0x9c3d2c,0.06],grass:[0x8a9c4a,0.12],grass2:[0x7a8f42,0.12],path:[0xc2b294,0.08],trunk:[0x5a4430,0.08],
-  lime3:[0xd3cbb8,0.07],lichen2:[0x7a7466,0.1],tongue:[0xb04a3c,0.06],j1:[0x2e5a2a,0.14],j2:[0x3f7034,0.14],j3:[0x55823c,0.12],j4:[0x26492a,0.14]});
+  lime:[0xc2baa7,0.06,0.1],lime2:[0xb3ab98,0.06,0.1],limeD:[0x9c9585,0.07,0.08],lichen:[0x6e6a5e,0.07],stair:[0xc9c1ad,0.07],dark:[0x2b2723,0.04],
+  red:[0x9c3d2c,0.06],grass:[0x76864a,0.1],grass2:[0x6b7b42,0.1],path:[0xc2b294,0.08],trunk:[0x5a4430,0.08],
+  lime3:[0xd6cebb,0.05,0.12],lichen2:[0x8c8677,0.07],tongue:[0xb04a3c,0.06],j1:[0x2e5a2a,0.14],j2:[0x3f7034,0.14],j3:[0x55823c,0.12],j4:[0x26492a,0.14]});
 var LV=2.6,TOP=9*LV,TS=27-9*2.2;
 function pyramid(x,y,z){var ax=Math.abs(x),az=Math.abs(z),k=Math.min(8,Math.floor(y/LV)),yk=k*LV,s=27-k*2.2-(y-yk)*0.32,m=Math.max(ax,az);
   /* stairways on all four sides */
@@ -17,14 +19,16 @@ function pyramid(x,y,z){var ax=Math.abs(x),az=Math.abs(z),k=Math.min(8,Math.floo
   if(u>4.6&&u<=5.7&&d>=TS-0.5&&y<=TOP-(d-TS)+1.0&&d<=TS+TOP+0.5)return(y>TOP-(d-TS)+0.6)?P.lime3:P.limeD;
   if(m>s)return -1;
   if(ax>s-0.5&&az>s-0.5)return -1;
-  var corner=ax>s-2.4&&az>s-2.4,panel=y>yk+0.9&&y<yk+2.1&&!corner&&u>5.7;
+  var corner=ax>s-2.4&&az>s-2.4,wf=ax>az?z:x,panel=y>yk+0.8&&y<yk+2.0&&!corner&&u>6.4&&(((wf+200)%4.4)<3.4);
   if(panel&&m>s-0.5)return -1;
-  if(y>yk+2.3)return P.lime3;
-  if(y<yk+1.1&&W.noise(x*1.3+z*1.1,y*0.4,3)>0.66)return P.lichen2;
-  var w=W.hash(Math.floor(x*2.5),Math.floor(y*2.5),Math.floor(z*2.5));return w>0.93?P.lichen:(w>0.5?P.lime:P.limeD);}
+  if(y>yk+2.2)return P.lime3;
+  var row=Math.floor(y/0.5),w=W.hash(Math.floor((wf+(row&1)*0.6)/1.2),row,ax>az?1:2),st=W.noise(wf*0.16,y*0.22,ax>az?(x>0?3:4):(z>0?5:6));
+  if(st>0.7)return st>0.8?P.lichen:P.lichen2;                                    // weather staining in soft patches
+  return w>0.9?P.limeD:(w>0.45?P.lime:P.lime2);}
 function temple(x,y,z){var ax=Math.abs(x),az=Math.abs(z),m=Math.max(ax,az);if(m>6.4)return -1;
-  if(y>30.2){if(m<5.6)return -1;var u=ax>az?z:x;return(Math.floor(u+20)&1)?P.lime:-1;}
-  if(y>29.6)return P.lime2;
+  if(y>30.6)return -1;
+  if(y>30.0)return m<6.4?P.lime3:-1;                                                // the flat roof slab
+  if(y>29.6)return m<6.1?P.lime2:-1;
   if(m<5.2&&y<29.6)return y<TOP+0.01?P.lime:0;
   if(y>27.2&&y<28.4)return((Math.floor((x+z)*2)&1)?P.limeD:P.lime);
   /* doorways: three on the north (+z) side split by serpent columns, one on each other side */
@@ -51,7 +55,7 @@ W.start({
   sun:{az:[1.15,-0.7],tint:[1,0.86,0.66],amt:0.6,boost:1.25,ambient:1.2},
   loopHour:9.0,
   build:function(B){
-    B.plane(-3000,3000,-3000,3000,-0.02,0x5d7f3a);
+    B.plane(-3000,3000,-3000,3000,-0.02,0x5f7a3c);
     /* jungle canopy all round */
     B.heightfield({x0:-1200,z0:-1200,nx:400,nz:400,cell:6,step:1.5,mask:function(x,z){return Math.hypot(x,z)>150;},
       h:function(x,z){return 9+W.fbm(x*0.02,z*0.02,3,4)*12+(W.hash(Math.floor(x/6),1,Math.floor(z/6))>0.5?1.5:0);},

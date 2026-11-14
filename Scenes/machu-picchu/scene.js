@@ -1,95 +1,153 @@
-/* Machu Picchu, reworked in 0.4.1 after the Wikimedia photograph "Machu Picchu1.jpg" (the classic 16:9 view). Measured from the
-   photo (fractions of the frame): Huayna Picchu apex at (0.515, 0.11), its steep rock face falling left to (0.38, 0.42) and a long
-   cliffed shoulder to the right to (0.95, 0.58); the rocky Huchuy Picchu knob at (0.22, 0.40); the green plaza at (0.38, 0.75);
-   ruins in long diagonal rows of roofless gabled stone houses on the left, a dense cluster on the right, terraces stepping
-   down the right slope. Houses are built rotated, in 1/4-unit blocks. */
+/* Machu Picchu, rebuilt in 0.4.2 from the Wikimedia photograph "Machu Picchu1.jpg" (the classic view from the guardhouse).
+   Everything is placed from positions measured in the photo (fractions of the 16:9 frame), turned into world units with a
+   pinhole camera: eye 25.5 above the main plaza, pitched 3 degrees down, 42 degree lens (1 unit is about 3 m).
+     Huayna Picchu apex (0.515, 0.11)        -> (5, 92, -270): a dark fang, steep on the left, gentler on the right
+     the cliffed shoulder (0.66..0.86, 0.31..0.40) -> a ridge from (61, 52, -280) to (137, 33, -280)
+     Huchuy Picchu apex (0.235, 0.39)        -> (-69, 32, -190), with two small knobs towards Huayna Picchu
+     main plaza from (0.52, 0.92) to (0.31, 0.62) -> ground from (2, 0, -68) to (-46, 0, -179): the citadel's long axis
+   The citadel is laid out along that axis (s along it, t across, + towards the east): the upper town in rows on the west
+   terraces, the Intihuatana pyramid, the lawns of the plaza, the dense eastern quarter stepping down, then farming
+   terraces dropping to the gorge. Buildings are roofless gabled stone houses in 1/4-unit blocks. */
 (function(){
 var W=Wonder;
 var P=W.pal({
-  grass:[0x8bb050,0.1],grass2:[0x7ba043,0.1],terr:[0x86ab4a,0.1],stone:[0x9a968a,0.1],stone2:[0x848177,0.1],stone3:[0xaaa597,0.08],granite:[0x6f6d66,0.12],rockB:[0x7d7a69,0.12],rockC:[0x938f7c,0.1],
-  f1:[0x2c5629,0.14],f2:[0x3b6a33,0.14],f3:[0x4c7c3b,0.12],moss:[0x5d7a44,0.12],thatch:[0x8f6c3a,0.1],thatch2:[0x7a5a2e,0.1],dark:[0x2a2622,0.04],
-  llama:[0xe8e0d0,0.05],llamaB:[0x7a5a3c,0.05],path:[0xa89a7e,0.08]});
-var MN=new Map();function key(x,z){return Math.round(x*2)*1e6+Math.round(z*2);}
-function Hraw(x,z){
-  var xc=12*Math.sin(z*0.008),ax=Math.abs(x-xc),ridge=8+18*W.fbm(z*0.006,3.3,2,4);
-  var h=ridge-Math.max(0,ax-55)*1.25-Math.max(0,ax-150)*0.6+(W.fbm(x*0.02,z*0.02,3,7)-0.5)*26*W.sm(50,120,ax);
-  h-=Math.max(0,-z-120)*0.35*W.sm(40,0,Math.hypot(x+15,z+175)>70?40:0);
-  /* Huayna Picchu: an irregular, steep peak (only raises the ground near itself) */
-  /* Huayna Picchu: a tall, steep, rounded peak with sheer sides; Huchuy Picchu, a smaller knob in front of it */
-  var dH=Math.hypot((x+18-(z+200)*0.25)/1.0,(z+200)/1.2)*(0.8+0.4*W.fbm(x*0.03,z*0.03,3,11));
-  if(dH<100)h=Math.max(h,-170+300*Math.sqrt(Math.max(0,1-Math.pow(dH/100,2)))*(0.9+0.1*Math.pow(1-dH/100,0.3))+(W.ridge(x*0.04,z*0.04,3,9)-0.5)*26*W.sm(100,20,dH));
-  var dU=Math.hypot(x+56,z+128)*(0.85+0.3*W.noise(x*0.06,z*0.06,13));if(dU<34)h=Math.max(h,-40+88*Math.sqrt(1-Math.pow(dU/34,2)));
-  var dm=Math.hypot(x-62,z+150)*(0.85+0.3*W.noise(x*0.05,z*0.05,4));if(dm<48)h=Math.max(h,-60+95*Math.pow(1-dm/48,1.2));
-  if(z>140)h+= (z-140)*0.9;
-  return Math.max(-236,h);}
-/* the citadel: broad stepped platforms */
-function plat(x,z){var e=Math.hypot(x/66,z/48);return e;}
-function H(x,z){var k=key(x,z),v=MN.get(k);if(v!==undefined)return v;var h=Hraw(x,z),e=plat(x,z);
-  if(e<1.0){var hp=2+0.12*Math.max(0,-x-15)+0.05*Math.max(0,x-25)-0.02*z;hp=Math.round(hp/2)*2;h=W.lerp(hp,h,W.sm(0.85,1.0,e));h=e<0.85?hp:Math.round(h/2)*2;}
-  else if(e<2.6&&h>-70){h=Math.floor(h/3)*3;}
-  MN.set(k,h);return h;}
-function terrZone(x,z){var e=plat(x,z);return e>=1.0&&e<2.6&&H(x,z)>-70;}
-function topC(x,z,y){var e=plat(x,z);if(e<1)return Math.abs(x)<14&&Math.abs(z)<30?P.grass:(W.hash(x,1,z)>0.5?P.grass:P.grass2);
-  if(terrZone(x,z))return P.terr;
-  var s=Math.abs(H(x+1.5,z)-H(x-1.5,z))+Math.abs(H(x,z+1.5)-H(x,z-1.5));if(s>7)return W.hash(x,2,z)>0.5?P.granite:P.stone2;
-  var n=W.noise(x*0.08,z*0.08,5);return n>0.6?P.f3:n>0.3?P.f2:P.f1;}
-function sideC(x,y,z){if(terrZone(x,z)||plat(x,z)<1){var c=W.hash(Math.floor(x*1.5)+Math.floor(y*2)*7,Math.floor(y*2),Math.floor(z*1.5));return c>0.66?P.stone3:(c>0.3?P.stone:P.stone2);}
-  var h=H(x,z);if(y>h-2.5&&y<90)return W.noise(x*0.1,z*0.1,3)>0.5?P.f3:P.f2;
-  var n=W.noise(x*0.05+z*0.02,y*0.12,z*0.05);return n>0.62?P.rockC:(n>0.38?P.rockB:(W.hash(Math.floor(x),Math.floor(y/3),Math.floor(z))>0.7?P.moss:P.granite));}
-function llama(g,x,z,rot,col){var y=H(x,z),ca=Math.cos(rot),sa=Math.sin(rot);
-  g.fill(x-3,x+3,y,y+4.5,z-3,z+3,function(wx,wy,wz){var lx=(wx-x)*ca+(wz-z)*sa,lz=-(wx-x)*sa+(wz-z)*ca,ly=wy-y;
+  plaza:[0x86ad4c,0.07],plaza2:[0x79a144,0.07],terr:[0x73994a,0.09],terr2:[0x668b40,0.09],dry:[0x98a058,0.08],path:[0xb3a482,0.06],
+  stone:[0x9c9484,0.07,0.07],stone2:[0x857e70,0.07,0.07],stone3:[0xb1a998,0.06,0.08],stoneD:[0x6b665b,0.08],floor:[0x5f5749,0.07],
+  fD:[0x1c3221,0.12],f1:[0x264229,0.12],f2:[0x32562f,0.12],f3:[0x446a37,0.11],
+  rkA:[0x4a4640,0.09],rkB:[0x5c574c,0.09],rkC:[0x716a5c,0.08],hz1:[0x35503a,0.08],hz2:[0x2a4331,0.08],hzR:[0x5a5a55,0.08],
+  thatch:[0x9a7a45,0.1],thatch2:[0x83652f,0.1],trunk:[0x4f3d2a,0.06],
+  llama:[0xe8e0d0,0.05],llamaB:[0x7a5a3c,0.05],dark:[0x2a2622,0.04]});
+var AX=2,AZ=-68,UX=-0.3967,UZ=-0.9174,VX=0.9174,VZ=-0.3967;
+function S(x,z){return(x-AX)*UX+(z-AZ)*UZ;}
+function Tt(x,z){return(x-AX)*VX+(z-AZ)*VZ;}
+function q(v,st){return Math.round(v/st)*st;}
+/* the terraced ground of the citadel, in site coordinates */
+function siteLevel(s,t){var rise=s<0?Math.floor(-s/5)*1.5:0,y;
+  if(t<-9)y=Math.min(9,Math.floor((-t-9)/7)*1.5+1.5);                  // west: terraces climbing to the upper town
+  else if(t<=9)y=s>62?-1.5:0;                                           // the main plaza, two lawns
+  else if(t<45)y=-Math.floor((t-9)/7)*1.5;                              // east: the lower town stepping down
+  else y=-7.5-Math.floor((t-45)/3.2)*3;                                 // farming terraces dropping to the gorge
+  var d=Math.max(Math.abs(s-80)/1.25,Math.abs(t+28)),hh=Math.min(13.5,q(16.5-d*0.75,1.5));if(hh>y)y=hh;   // the Intihuatana pyramid
+  return y+rise;}
+function inSite(s,t){return s>-85&&s<150&&t>-44&&t<85;}
+function ridgeH(x,z){var s=S(x,z),t=Tt(x,z),sc=W.clamp(s,-85,150),tc=W.clamp(t,-44,85);
+  var dW=Math.max(0,-44-t),dE=Math.max(0,t-85),dN=Math.max(0,s-150),dS=Math.max(0,-85-s),o=dW+dE+dN;
+  return siteLevel(sc,tc)-1.5*dW-1.4*dE-1.3*dN+0.4*dS+(W.fbm(x*0.045,z*0.045,3,7)-0.5)*14*W.sm(0,30,o);}
+function seg(x,z,ax,az,bx,bz){var dx=bx-ax,dz=bz-az,k=W.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);return[Math.hypot(x-ax-dx*k,z-az-dz*k),k];}
+function huayna(x,z){var dx=x-5,dz=z+270,d=Math.hypot(dx*(dx<0?1.75:0.95),dz*(dz>0?1.55:1.3)),a=Math.atan2(dz,dx);
+  return 92-d+((W.ridge(x*0.03,z*0.03,3,41)-0.4)*26+8*Math.sin(a*5+1.3)+4*Math.sin(a*11))*W.sm(3,45,d);}
+function shoulder(x,z){if(x<25)return -999;var c=x<55?54-(55-x)*1.0:(x<140?54-(x-55)*0.25:32.75-(x-140)*1.7),dz=z+285;
+  var f=dz>0?(dz<18?dz*2.9:52.2+(dz-18)*1.0):-dz*0.9;return c-f+(W.ridge(x*0.035,z*0.035,3,23)-0.4)*14;}
+function cone(x,z,cx,cz,top,k,sd){var d=Math.hypot(x-cx,z-cz);return top-d*k*(0.85+0.3*W.noise(x*0.07,z*0.07,sd))+(W.ridge(x*0.06,z*0.06,2,sd)-0.4)*10*W.sm(2,16,d);}
+var MH=new Map(),MK=new Map();
+function key(x,z){return Math.round(x*8)*400009+Math.round(z*8);}
+function H(x,z){var k=key(x,z),v=MH.get(k);if(v!==undefined)return v;
+  var r=ridgeH(x,z),sd=seg(x,z,-47,-194,-25,-238),m=Math.max(Math.max(huayna(x,z),shoulder(x,z))-11*Math.exp(-Math.pow((x-51)/5,2))*W.sm(-300,-284,z),cone(x,z,-69,-190,32,1.25,3),cone(x,z,-47,-230,24.5,1.3,5),cone(x,z,-28,-235,21,1.3,8),
+    7+2*sd[1]-Math.max(0,sd[0]-7)*1.5,-150+6*W.fbm(x*0.02,z*0.02,2,9));
+  var s=S(x,z),t=Tt(x,z),site=r>=m&&inSite(s,t);MK.set(k,site?1:0);v=Math.max(r,m);MH.set(k,v);return v;}
+function isSite(x,z){H(x,z);return MK.get(key(x,z))===1;}
+/* forest and rock on the mountains: tall exposed faces are rock in vertical streaks, ledges and gentle slopes hold forest */
+function veg(x,y,z){var g=W.noise(x*0.07,z*0.07,4)*0.6+W.noise3(x*0.028,y*0.028,z*0.028,17)*0.4;return g>0.62?P.f3:(g>0.47?P.f2:(g>0.33?P.f1:P.fD));}
+function rock(x,z){var r=Math.floor(W.noise(x*0.31+z*0.11,z*0.31-x*0.11,5)*17)%3;return r===0?P.rkA:(r===1?P.rkB:P.rkC);}
+var DX=[1,-1,0,0],DZ=[0,0,1,-1];
+function mkTop(cell){return function(x,z,y){if(isSite(x,z))return siteTop(x,z);
+  var h=H(x,z),dr=h-Math.min(H(x+cell,z),H(x-cell,z),H(x,z+cell),H(x,z-cell)),st=W.noise(x*0.2+z*0.08,z*0.2-x*0.08,31);
+  return(0.5*W.sm(1.2,2.6,dr/cell)+0.6*st+Math.max(0,y-76)*0.03>0.9)?rock(x,z):veg(x,y,z);};}
+function mkSide(cell){return function(x,y,z,f){if(isSite(x,z)){var c=W.hash(Math.floor(x/1.5),Math.floor(y/0.75),Math.floor(z/1.5));return c>0.72?P.stone3:(c>0.3?P.stone:P.stone2);}
+  var dr=H(x,z)-H(x+DX[f]*cell,z+DZ[f]*cell),st=W.noise(x*0.2+z*0.08,z*0.2-x*0.08,31);
+  return(0.7*W.sm(0.9,1.9,dr/cell)+0.6*st>0.8)?rock(x,z):veg(x,y,z);};}
+function siteTop(x,z){var s=S(x,z),t=Tt(x,z),n=W.fbm(x*0.09,z*0.09,2,5);
+  if(Math.abs(t)<=9&&s>=0&&s<=124)return n>0.5?P.plaza:P.plaza2;
+  if(Math.abs(s-8)<1.2&&t<-9&&t>-44)return P.path;                                              // the long stairway
+  if(t>-44&&t<45&&s>-4&&s<120&&Math.abs(t)>9){var b=((t-9)%7+7)%7;if((t<0?b<1.6:b>5.2)&&b>0.2&&(t<0||s>12))return W.hash(Math.floor(x/1.5),7,Math.floor(z/1.5))>0.35?P.dry:P.path;}   // lanes along the house rows
+  return n>0.5?P.terr:P.terr2;}
+/* the ranges beyond the gorge, shaped after the photo: a dark range on the left, a far peak behind it, a great hazy massif on the right */
+function band(r,a,b){return W.sm(a-150,a+100,r)*(1-W.sm(b,b+400,r));}
+function farH(x,z){var r=Math.hypot(x,z),th=Math.atan2(x,-z);
+  var amp=275*W.sm(-0.1,-0.32,th)*band(r,520,1000)+560*W.sm(0.02,0.25,th)*band(r,820,1750)+400*Math.exp(-Math.pow((th+0.2)/0.22,2))*band(r,1250,1900)+170*W.sm(900,1300,r);
+  return Math.max(H(x,z),-150+amp*(0.45+0.55*Math.pow(W.ridge(x*0.003+3,z*0.003,4,12),1.2)));}
+function farTop(x,z,y){var n=W.noise(x*0.012,z*0.012,6);if(y>170&&W.noise(x*0.02,z*0.02,2)>0.66)return P.hzR;return n>0.5?P.hz1:P.hz2;}
+function farSide(x,y,z){var st=W.noise(x*0.04,z*0.04,31);return st>0.7?P.hzR:(st>0.4?P.hz1:P.hz2);}
+function llama(g,x,z,rot,col,sc){var y=H(x,z),ca=Math.cos(rot),sa=Math.sin(rot);
+  g.fill(x-2,x+2,y,y+2.6,z-2,z+2,function(wx,wy,wz){var lx=((wx-x)*ca+(wz-z)*sa)/sc,lz=(-(wx-x)*sa+(wz-z)*ca)/sc,ly=(wy-y)/sc;
     function e(cx,cy,cz,rx,ry,rz){var a=(lx-cx)/rx,b=(ly-cy)/ry,c=(lz-cz)/rz;return a*a+b*b+c*c<=1;}
-    if(e(0,1.9,0,1.3,0.6,0.55)||e(1.1,2.9,0,0.3,0.9,0.3)||e(1.35,3.7,0,0.5,0.3,0.28))return col;
-    if(ly>3.9&&ly<4.3&&Math.abs(lx-1.2)<0.15&&Math.abs(Math.abs(lz)-0.15)<0.1)return col;
-    for(var i=0;i<4;i++){var fx=i<2?0.8:-0.8,fz=(i%2)?0.3:-0.3;if(Math.abs(lx-fx)<0.18&&Math.abs(lz-fz)<0.18&&ly<1.5)return col;}
+    if(e(0,1.9,0,1.3,0.62,0.55)||e(1.1,2.9,0,0.32,0.95,0.3)||e(1.38,3.7,0,0.5,0.3,0.28))return col;
+    if(ly>3.9&&ly<4.35&&Math.abs(lx-1.2)<0.16&&Math.abs(Math.abs(lz)-0.16)<0.12)return col;
+    for(var i=0;i<4;i++){var fx=i<2?0.8:-0.8,fz=(i%2)?0.3:-0.3;if(Math.abs(lx-fx)<0.2&&Math.abs(lz-fz)<0.2&&ly<1.5)return col;}
     return -1;});}
 
 W.start({
-  camera:{pos:[54,44,76],target:[-24,30,-96],fov:56,yawSway:0.012,riseSway:0.8},
-  sun:{az:[1.0,-0.9],tint:[1,0.88,0.7],amt:0.55,boost:1.25,ambient:1.3},
-  fog:{near:300,far:2100},
-  shadow:{center:[-10,10,-60],r:175},
-  water:{y:-232,rects:[[-2000,-2000,2000,2000]],deep:0x2b3d33,shallow:0x5a6f52,refl:0.7,clarity:1,steep:0.06,len:10},
-  birds:{n:8,center:[0,-70],ringR:95,ringH:45,spreadH:14,scale:1.6},
-  clouds:{n:14,y:[-95,-30],z:[-900,-200],span:1400,size:1.8,seed:5},
+  camera:{pos:[0,25.5,0],target:[0,20.3,-100],fov:42,yawSway:0.01,riseSway:0.5},
+  fog:{near:200,far:1900},
+  shadow:{center:[-8,4,-112],r:150},
+  sun:{az:[2.4,-0.7],tint:[1,0.9,0.74],amt:0.5,boost:1.3,ambient:1.3},
+  sky:{zenith:'#3c7fd6',zamt:0.6,horizon:'#dfeaf2',amt:0.6},
+  birds:{n:8,center:[-12,-140],ringR:70,ringH:48,spreadH:12,scale:1.2},
+  clouds:{n:20,y:[240,400],z:[-1700,-600],span:2600,size:3.2,seed:5},
   music:{root:64,scale:[0,2,4,7,9],step:0.7,density:0.38,lead:'flute',second:'pluck',tone2:{bright:0.7,decay:0.995},pad:true,padLp:500,nature:['wind','birds']},
-  loopHour:16.8,
+  loopHour:9.5,
   build:function(B){
-    B.heightfield({x0:-210,z0:-270,nx:280,nz:320,cell:1.5,step:1,h:H,top:topC,side:sideC,floor:-240,shadow:true});
-    B.heightfield({x0:-1800,z0:-2000,nx:360,nz:400,cell:10,step:4,mask:function(x,z){return!(x>-210&&x<210&&z>-270&&z<210);},
-      h:function(x,z){var b=Hraw(x,z),r=Math.pow(W.ridge(x/460+2,z/460,4,12),1.25);return Math.max(b,-235+(140+300*W.fbm(x*0.002,z*0.002,2,3))*r*W.sm(150,520,Math.hypot(x,z+100)));},
-      top:function(x,z,y){return y>220?P.llama:y>60?P.granite:topC(x,z,y);},side:function(x,y,z){return y>200?P.stone:y<-150?P.f1:P.granite;},floor:-240});
-    var g=B.grid(0.5),rg=B.grid(0.25);
-    /* the ruins: roofless enclosures of dressed stone with gable ends, trapezoid doorways and niches; a few keep thatched roofs */
-    var r=W.rng(7);
-    function ruin(cx,cz,w,d,seed,thatch){var y0=H(cx,cz),hw=w/2,hd=d/2,door=(r()-0.5)*(w-3),door2=(r()-0.5)*(w-3);
-      rg.fill(cx-hw,cx+hw,y0-0.5,y0+6.6,cz-hd,cz+hd,function(x,y,z){var lx=x-cx,lz=z-cz,ax=Math.abs(lx),az=Math.abs(lz),h=y-y0;
-        var wallX=ax>hw-0.7,wallZ=az>hd-0.7;if(!wallX&&!wallZ)return -1;
-        var top=wallX?3.6+(hd-az)/hd*2.3-0.3*W.hash(Math.floor(az*2.5),seed,4):3.4+0.25*Math.sin(lx*0.9+seed)+0.2*(W.hash(Math.floor(lx*2),seed,2)-0.5);
-        if(h>top)return -1;
-        if(wallZ&&!wallX&&h<2.7&&(Math.abs(lx-door)<0.85-h*0.09||(lz>0&&Math.abs(lx-door2)<0.8-h*0.09)))return 0;
-        if(wallZ&&h>1.2&&h<2.2&&Math.abs(Math.abs(lx)-(hw*0.55))<0.35-(h-1.2)*0.12)return 0;
-        var c=W.hash(Math.floor(x*2.2)+Math.floor(h*2.6)*5,Math.floor(h*2.6),seed+Math.floor(z*2.2));return c>0.8?P.stone3:(c>0.35?P.stone:P.stone2);});
-      if(thatch)rg.fill(cx-hw-0.8,cx+hw+0.8,y0+3.2,y0+8.2,cz-hd-0.8,cz+hd+0.8,function(x,y,z){var lz=Math.abs(z-cz),top=y0+3.4+(hd+0.8-lz)*0.95;return(y<=top&&y>top-0.7)?(W.hash(x*3,y*3,z*3)>0.5?P.thatch:P.thatch2):-1;});}
-    function ruinRot(cx,cz,w,d,rot,seed,thatch){var y0=H(cx,cz)-0.25,hw=w/2,hd=d/2,cr=Math.cos(rot),sr=Math.sin(rot),door=(W.hash(seed,1,1)-0.5)*(w-3.4),st=0.125;
-      for(var u=-hw;u<hw;u+=st)for(var v=-hd;v<hd;v+=st){var au=Math.abs(u),av=Math.abs(v),wallX=au>hw-0.7,wallZ=av>hd-0.7,wx=cx+u*cr-v*sr,wz=cz+u*sr+v*cr;
-        if(wallX||wallZ){var top=wallX?3.7+(hd-av)/hd*2.4-0.25*W.hash(Math.floor(av*2.5),seed,4):3.5+0.18*W.hash(Math.floor(u*2),seed,2);
-          for(var y=0;y<top;y+=0.25){
-            if(wallZ&&!wallX&&v>0&&y<2.7&&Math.abs(u-door)<0.85-y*0.09)continue;
-            if(wallZ&&!wallX&&y>1.3&&y<2.2&&Math.abs(Math.abs(u)-hw*0.55)<0.32-(y-1.3)*0.1)continue;
-            var c=W.hash(Math.floor((u+v)*2.2)+Math.floor(y*2.6)*5,Math.floor(y*2.6),seed+7);rg.set(wx,y0+y,wz,c>0.8?P.stone3:(c>0.35?P.stone:P.stone2));}}
-        if(thatch&&av<hd+0.8){var rh=y0+3.5+(hd+0.8-av)*0.95;rg.set(wx,rh,wz,W.hash(Math.floor(u*3),Math.floor(v*3),seed)>0.5?P.thatch:P.thatch2);rg.set(wx,rh-0.25,wz,P.thatch2);}}}
-    var kk=0;function rows(ox,oz,rot,nc,nr,w,d,gap,skip){var cr=Math.cos(rot),sr=Math.sin(rot);
-      for(var a=0;a<nc;a++)for(var b=0;b<nr;b++){if(W.hash(a,b,Math.floor(ox))<skip)continue;kk++;var px=ox+a*(w+gap)*cr-b*(d+gap)*sr,pz=oz+a*(w+gap)*sr+b*(d+gap)*cr;
-        if(plat(px,pz)>1.0)continue;ruinRot(px,pz,w+(W.hash(a,b,5)-0.5)*1.2,d,rot+(W.hash(a,b,9)-0.5)*0.06,kk*13+1,kk===4||kk===13||kk===22);}}
-    rows(-56,-2,-0.5,6,4,6.4,5.2,0.5,0.08);rows(10,-36,0.12,7,6,6.4,5.4,0.6,0.15);rows(-34,-42,0.05,5,1,6.4,5.2,0.5,0.1);
-    /* the trees on the plaza, and a few shrubs */
-    W.tree(g,'round',-12,H(-12,-10),-10,1.0,3,{trunk:P.moss,leaf:[P.f2,P.f3]});W.tree(g,'round',-4,H(-4,-14),-14,0.8,5,{trunk:P.moss,leaf:[P.f2,P.f3]});
-    /* the Temple of the Sun (Torreón) and the Intihuatana */
-    (function(){var cx=10,cz=-6,y=H(cx,cz);g.ring(cx,cz,3.4,4.4,y,y+6.5,function(x,yy,z){return(yy>y+3&&yy<y+4.2&&Math.abs(Math.atan2(z-cz,x-cx)-0.6)<0.25)?0:P.stone;});})();
-    (function(){var cx=-58,cz=-30,y=H(cx,cz);for(var k=0;k<3;k++)g.box(cx-6+k*1.8,cx+6-k*1.8,y+k*1.5,y+(k+1)*1.5,cz-6+k*1.8,cz+6-k*1.8,P.stone2);g.box(cx-0.6,cx+0.6,y+4.5,y+6.3,cz-0.4,cz+0.4,P.granite);})();
-    /* llamas grazing on the terraces and the main plaza */
-    [[4,18,0.4,P.llama],[-6,-8,2.0,P.llamaB],[44,48,1.2,P.llama],[-40,52,-0.6,P.llama],[60,-48,2.6,P.llamaB]].forEach(function(l){llama(g,l[0],l[1],l[2],l[3]);});
+    function nearR(x,z){return x>-132&&x<204&&z>-348&&z<12;}
+    function midR(x,z){return x>-520&&x<632&&z>-900&&z<60;}
+    function coreR(x,z){return x>-102&&x<90&&z>-204&&z<12;}
+    B.heightfield({x0:-102,z0:-204,nx:256,nz:288,cell:0.75,step:0.75,h:H,top:mkTop(0.75),side:mkSide(0.75),floor:-170,shadow:true});
+    B.heightfield({x0:-132,z0:-348,nx:224,nz:240,cell:1.5,step:0.75,mask:function(x,z){return!coreR(x,z);},h:H,top:mkTop(1.5),side:mkSide(1.5),floor:-170,shadow:true});
+    var t4=mkTop(4),s4=mkSide(4);
+    B.heightfield({x0:-520,z0:-900,nx:288,nz:240,cell:4,step:2,mask:function(x,z){return!nearR(x,z);},h:farH,
+      top:function(x,z,y){return y<=H(x,z)+1?t4(x,z,y):farTop(x,z,y);},side:function(x,y,z,f){return y<=H(x,z)+1?s4(x,y,z,f):farSide(x,y,z);},floor:-170});
+    B.heightfield({x0:-1704,z0:-2308,nx:213,nz:163,cell:16,step:4,mask:function(x,z){return!midR(x,z);},h:farH,top:farTop,side:farSide,floor:-170});
+    var g=B.grid(0.5),rg=B.grid(0.25),r=W.rng(11);
+    function put(s,t,y,c){rg.set(AX+s*UX+t*VX,y+0.125,AZ+s*UZ+t*VZ,c);}
+    function stoneC(a,b,c,sd){var h=W.hash(Math.floor(a*2)+sd*7,Math.floor(b*2.67),Math.floor(c*2));return h>0.78?P.stone3:(h>0.34?P.stone:P.stone2);}
+    /* a roofless Inca room: walls of fitted stone, a trapezoid doorway towards the plaza, sometimes gable ends, a dark earth floor */
+    function house(sc,tc,L,D,o){o=o||{};var y0=siteLevel(sc,tc),hl=L/2,hd=D/2,wh=o.wh||1.9,gp=o.gable!=null?o.gable:1.5,th=0.5,sd=o.seed||1,door=o.door||1,ds=(W.hash(sd,3,1)-0.5)*(L-2.6);
+      function pt(u,v,y,c){if(o.r)put(sc+v,tc+u,y,c);else put(sc+u,tc+v,y,c);}
+      for(var u=-hl;u<=hl;u+=0.125)for(var v=-hd;v<=hd;v+=0.125){var au=Math.abs(u),av=Math.abs(v),we=au>hl-th,ws=av>hd-th;
+        if(o.thatch){var rh=wh+gp*(1-av/(hd+0.01))+0.25,tc2=W.hash(Math.floor(u*3),sd,Math.floor(v*3))>0.5?P.thatch:P.thatch2;pt(u,v,y0+rh,tc2);pt(u,v,y0+rh-0.25,P.thatch2);}
+        if(!we&&!ws){pt(u,v,y0,P.floor);continue;}
+        var top=(we?wh+gp*(1-av/hd):wh)-(o.thatch?0:0.25*Math.floor(2.2*W.hash(Math.floor(u/0.9)+sd,Math.floor(v/0.9),9)));
+        for(var y=-0.75;y<top;y+=0.25){
+          if(ws&&!we&&v*door>0&&y>=0&&y<1.5&&Math.abs(u-ds)<0.6-y*0.1)continue;
+          if(we&&gp>0&&y>=0.9&&y<1.4&&av<0.3)continue;
+          pt(u,v,y0+y,stoneC(sc+u,y,tc+v,sd));}}}
+    function wall(s0,s1,t0,t1,h,sd,flat){var y0=siteLevel((s0+s1)/2,(t0+t1)/2);for(var s=s0;s<=s1;s+=0.125)for(var t=t0;t<=t1;t+=0.125)for(var y=-0.75;y<h-(flat?0:0.25*Math.floor(2*W.hash(Math.floor(s/0.9),sd,Math.floor(t/0.9))));y+=0.25)put(s,t,y0+y,stoneC(s,y,t,sd));}
+    var n=0;
+    /* compounds of two to four rooms sharing walls along each terrace; rowT is the terrace centre, dr the side the doors face
+       (+1 east, -1 west), gb the share of rooms that keep their gables */
+    function row(rowT,s0,s1,dr,gb){var s=s0+r()*2;while(s<s1){var k=2+Math.floor(r()*2.6),D=3.3+r()*0.6;
+        for(var j=0;j<k&&s<s1;j++){var L=r()<0.15?6.6:4.0+r()*1.5;n++;
+          if(r()<0.08)house(s+D/2,rowT-0.6*dr,3.6,D,{seed:n,door:dr,r:1,gable:r()<gb?1.3:0});
+          else{var gab=r()<gb;house(s+L/2,rowT-0.7*dr,L,D+(dr>0&&r()<0.3?1.6:0),{seed:n,door:dr,gable:gab?1.5:0,wh:gab&&dr>0&&r()<0.5?2.6:(1.6+r()*0.6)});}
+          s+=L-0.5;}
+        if(r()<0.5)wall(s+0.5,s+2.6,rowT-0.7*dr+D/2-0.5,rowT-0.7*dr+D/2,1.0,n);
+        s+=2.2+r()*2.2;}}
+    [-12.5,-19.5,-26.5,-33.5,-40.5].forEach(function(t,i){row(t,-3+i*1.5,i===0?13:46,1,0.6);if(i===0)row(t,29,46,1,0.6);});     // the upper town
+    [12.5,19.5,26.5,33.5,40.5].forEach(function(t,i){row(t,13+i*2,118-i*4,-1,0.25);});                                    // the lower town
+    [[-12.5,98,118],[-19.5,102,116]].forEach(function(a){row(a[0],a[1],a[2],1,0.3);});
+    for(var cw=0;cw<14;cw++){var ws=2+r()*42,wt=-44+7*Math.floor(r()*4);if(Math.abs(ws-8)<2.5)continue;wall(ws,ws+0.5,wt+0.5,wt+6.5,1.25,300+cw);}
+    /* the Temple of the Sun: a curved tower of fine masonry on the terrace by the plaza, with its window */
+    (function(){var sc=21.5,tc=-12.5,y0=siteLevel(sc,tc);for(var a=-1.9;a<=1.9;a+=0.012)for(var rr=2.5;rr<=3.1;rr+=0.125)for(var y=-0.75;y<3.4;y+=0.25){
+        if(Math.abs(a-0.5)<0.14&&y>1.5&&y<2.4)continue;put(sc+Math.sin(a)*rr*-1,tc+Math.cos(a)*rr,y0+y,y>2.9?P.stone3:stoneC(a*6,y,rr,3));}
+      wall(18.4,24.6,-16.2,-15.7,2.6,5);wall(18.4,18.9,-16.2,-12,2.6,6);wall(24.1,24.6,-16.2,-12,2.6,7);})();
+    /* the Sacred Plaza: the Principal Temple and the Temple of the Three Windows, three-sided halls of great blocks */
+    (function(){var y0=siteLevel(56,-19.5);function hall(s0,s1,t0,t1,open){for(var s=s0;s<=s1;s+=0.125)for(var t=t0;t<=t1;t+=0.125){var e=s<s0+0.75||s>s1-0.75||t<t0+0.75||t>t1-0.75;if(!e)continue;
+          if(open===1&&t>t1-0.75&&s>s0+0.75&&s<s1-0.75)continue;if(open===2&&s<s0+0.75&&t>t0+0.75&&t<t1-0.75)continue;
+          for(var y=-0.75;y<3.0;y+=0.25){if(open===2&&s>s1-0.75&&y>1&&y<2.2&&Math.abs(((t-t0)%2.4)-1.2)<0.45)continue;
+            put(s,t,y0+y,W.hash(Math.floor(s/1.5),Math.floor(y/1.0),Math.floor(t/1.5))>0.5?P.stone3:P.stone);}}}
+      hall(50,58,-22,-17.5,1);hall(60,64.5,-22,-14,2);})();
+    /* the Intihuatana stone on its pyramid, and the Sacred Rock with two thatched shelters at the far end of the plaza */
+    (function(){var y0=siteLevel(80,-28);wall(79,81,-29,-27,0.75,3);wall(79.9,80.5,-28.3,-27.7,1.9,4);
+      var y1=siteLevel(128,0);for(var t=-3.5;t<=3.5;t+=0.125)for(var s=128;s<=128.8;s+=0.125)for(var y=0;y<3.2-Math.abs(t)*0.5-0.8*Math.abs(Math.sin(t*1.3));y+=0.25)put(s,t,y1+y,P.rkC);
+      house(121,-6.5,4.6,3.4,{seed:91,door:1,thatch:1,r:1});house(121,6.5,4.6,3.4,{seed:92,door:-1,thatch:1,r:1});
+      house(6,13.5,5,3.6,{seed:93,door:-1,thatch:1});house(-10,-33.5,5.4,3.6,{seed:94,door:1,thatch:1});})();
+    /* low walls edging the plaza and the terraces of the upper town */
+    wall(0,116,-9.4,-8.9,0.5,21,1);wall(0,62,8.9,9.4,0.5,22,1);
+    /* llamas on the lawns, the lone tree of the plaza, scrub on the slopes round the citadel */
+    function xz(s,t){return[AX+s*UX+t*VX,AZ+s*UZ+t*VZ];}
+    [[30,-3,0.5,P.llama],[44,4,2.2,P.llamaB],[70,-2,1.1,P.llama],[84,5,-0.7,P.llama],[16,2,2.9,P.llamaB]].forEach(function(l){var p=xz(l[0],l[1]);llama(rg,p[0],p[1],l[2],l[3],0.5);});
+    (function(){var p=xz(52,3);W.tree(g,'round',p[0],H(p[0],p[1]),p[1],0.55,3,{trunk:P.trunk,leaf:[P.f2,P.f3]});})();
+    for(var i=0;i<110;i++){var s=-70+r()*230,t=r()<0.5?-46-r()*26:87+r()*30,p=xz(s,t);if(r()<0.25){s=128+r()*40;t=-50+r()*100;p=xz(s,t);}
+      if(isSite(p[0],p[1]))continue;W.tree(g,r()<0.3?'bush':'round',p[0],H(p[0],p[1])-0.5,p[1],0.5+r()*0.5,i*7,{trunk:P.trunk,leaf:[P.fD,P.f1,P.f2]});}
   }
 });
 })();
