@@ -1,22 +1,27 @@
-/* Petra: Al-Khazneh (the Treasury) carved into a rose-red cliff, seen from the plaza at the end of the Siq.
-   Camels rest in the sand; at night the plaza fills with candles ("Petra by Night"). */
+/* Petra: Al-Khazneh (the Treasury), rebuilt in 0.4.1 from the measured proportions of the Wikimedia photograph
+   "Al-Khazneh Treasury Rock-cut Facade at Petra Jordan.jpg" and the Wikipedia lead image (candlelit "Petra by Night").
+   Measured from the photo (relative to the facade's own width, 43 units here = about 25 m):
+     lower order: six Corinthian columns, the middle pair set wider apart around the door (door 5 wide, 13.3 high);
+       column height 21 incl. capital, entablature 22.2..29, central pediment over the four middle columns, apex 35.6.
+     upper order, set back: central tholos (radius 7.3, six columns, cone roof, urn) between two pavilions whose
+       broken half-pediments rise towards the centre; urn top at about 63. The whole thing sits in a niche cut
+       into the cliff, under a rock overhang, with a platform and three steps in front.
+   Fine details (capitals, urn, reliefs, dentils) are on 1/8-unit blocks, the facade on 1/4, the rock on 1/2. */
 (function(){
 var W=Wonder;
 var P=W.pal({
-  /* the facade and cliffs glow faintly after dark, as they do under the floodlights and candles of Petra by Night */
-  face:[0xd49d84,0.05,0.34],face2:[0xc68c73,0.05,0.34],shade:[0xb27a63,0.06,0.3],dark:[0x3a2622,0.04],
-  r1:[0xc68b72,0.08,0.14],r2:[0xd39c82,0.08,0.14],r3:[0xbb7f68,0.08,0.14],r4:[0xdcb396,0.07,0.14],r5:[0xab6c5a,0.08,0.14],
-  sand:[0xd8b48c,0.08],sand2:[0xcaa37a,0.08],pebble:[0xa98a6c,0.1],
-  camel:[0xb08a5c,0.06],camel2:[0x9c7748,0.06],blanketR:[0xa83228,0.05],blanketY:[0xd9a33a,0.05],candle:[0xead6ae,0.04,1]});
-function strata(x,y,z){var b=Math.floor(y*0.14+2.2*W.noise3(x*0.02,y*0.02,z*0.02,3)+0.5*W.noise3(x*0.12,y*0.04,z*0.12,8));
-  return[P.r1,P.r2,P.r1,P.r3,P.r2,P.r4,P.r1,P.r5][((b%8)+8)%8];}
-var Z0=-15;   /* back plane of the carved facade */
-function cliffFront(x,y){var ax=Math.abs(x);return -13+1.0*W.noise(x*0.015,y*0.015,5)+0.3*W.noise(x*0.06,y*0.06,9)-6*W.sm(28,22,ax)*W.sm(96,72,y)-4*W.sm(40,20,ax)*W.sm(130,80,y);}
+  /* the carved stone glows faintly after dark, like the facade under the floodlights and candles of Petra by Night */
+  face:[0xe0ac8e,0.05,0.3],faceL:[0xeabf9f,0.05,0.34],faceS:[0xc98f74,0.05,0.28],faceD:[0xa9725a,0.06,0.2],dark:[0x2a1c16,0.04],relief:[0xf0c8aa,0.04,0.36],
+  r1:[0xc98b70,0.07,0.1],r2:[0xd9a086,0.07,0.1],r3:[0xb97960,0.07,0.1],r4:[0xe0b394,0.06,0.1],r5:[0xab6b56,0.07,0.1],v1:[0x7d6a63,0.08,0.05],v2:[0x927c70,0.08,0.05],v3:[0xa28b7c,0.08,0.05],
+  sand:[0xd8b48c,0.07],sand2:[0xcaa37a,0.07],pebble:[0xa98a6c,0.1],
+  camel:[0xb08a5c,0.06],camel2:[0x9c7748,0.06],blanketR:[0xa83228,0.05],blanketY:[0xd9a33a,0.05],candle:[0xd6c3a0,0.04,1]});
+function rockCol(x,y,z){var n=W.noise3(x*0.025,y*0.03,z*0.025,4),s=W.noise(x*0.32+y*0.02,z*0.2,6),v=W.sm(-16,-46,x);
+  if(v>0.2&&s>0.55-v*0.3)return[P.v1,P.v2,P.v3][Math.min(2,Math.floor(W.noise(x*0.12,y*0.05,2)*3))];
+  var m=n*0.5+W.noise3(x*0.11,y*0.09,z*0.11,7)*0.32+W.noise(x*0.7+y*0.05,z*0.6,3)*0.18;  return[P.r1,P.r2,P.r3,P.r4,P.r2,P.r5][Math.min(5,Math.max(0,Math.floor((m*1.2-0.1)*6+(W.hash(Math.floor(x*2),Math.floor(y*2),Math.floor(z*2))-0.5)*1.1)))];}
 function canyonIn(z,y){return 41+1.4*W.noise(z*0.012,y*0.012,7)+0.3*W.noise(z*0.05,y*0.05,3)+Math.max(0,z-35)*0.12+y*0.04;}
-/* local tests return a colour or -1 */
+function ell(px,py,pz,cx,cy,cz,rx,ry,rz){var a=(px-cx)/rx,b=(py-cy)/ry,c=(pz-cz)/rz;return a*a+b*b+c*c<=1;}
 function capsule(px,py,pz,ax,ay,az,bx,by,bz,r){var abx=bx-ax,aby=by-ay,abz=bz-az,t=((px-ax)*abx+(py-ay)*aby+(pz-az)*abz)/(abx*abx+aby*aby+abz*abz);t=t<0?0:t>1?1:t;
   var dx=px-ax-abx*t,dy=py-ay-aby*t,dz=pz-az-abz*t;return dx*dx+dy*dy+dz*dz<=r*r;}
-function ell(px,py,pz,cx,cy,cz,rx,ry,rz){var a=(px-cx)/rx,b=(py-cy)/ry,c=(pz-cz)/rz;return a*a+b*b+c*c<=1;}
 function camelAt(g,x,z,rot,lying,blanket){var ca=Math.cos(rot),sa=Math.sin(rot),dy=lying?-1.6:0;
   g.fill(x-6,x+6,0,7,z-6,z+6,function(wx,wy,wz){var lx=(wx-x)*ca+(wz-z)*sa,lz=-(wx-x)*sa+(wz-z)*ca,ly=wy-dy;
     if(blanket&&ell(lx,ly,lz,0.1,3.5,0,1.5,0.9,1.0)&&ly>3.0)return blanket;
@@ -26,64 +31,75 @@ function camelAt(g,x,z,rot,lying,blanket){var ca=Math.cos(rot),sa=Math.sin(rot),
     else if(ly>=0&&ly<1.3&&Math.abs(lz)<1.4&&Math.abs(lx)<2.6&&ell(lx,ly,lz,0,0.6,0,2.6,0.8,1.4))return P.camel2;
     return -1;});}
 var CANDLES=[];for(var cz=4;cz<=56;cz+=4)for(var cx=-24;cx<=24;cx+=4){if(Math.abs(cx)<4&&cz<20)continue;CANDLES.push([cx+(W.hash(cx*7,1,cz*7)-0.5)*0.8,0.6,cz+(W.hash(cx*7,2,cz*7)-0.5)*0.8]);}
+var ZB=-16.8,ZC=-9.6,ZF=-4;     /* back wall of the niche, column axis, front of the cliff */
+var COLS=[-17.6,-11.3,-5.9,5.9,11.3,17.6];
 
 W.start({
-  camera:{pos:[-26,6,74],target:[4,34,-14],fov:54,yawSway:0.015,riseSway:1},
-  fog:{near:200,far:900},
-  shadow:{center:[0,40,20],r:115},
+  camera:{pos:[0,3.6,74],target:[0,34,-14],fov:50,yawSway:0.012,riseSway:0.8},
+  fog:{near:240,far:900},
+  shadow:{center:[0,34,10],r:95},
+  sun:{az:[1.0,-1.0],tint:[1,0.82,0.62],amt:0.6,boost:1.25,ambient:1.35},
   birds:{n:14,center:[0,10],ringR:26,ringH:84,spreadR:8,spreadH:6,scale:0.7},
-  clouds:{n:8,y:[150,200],z:[-300,0],span:900},
+  clouds:{n:8,y:[150,210],z:[-300,-30],span:900},
   lamps:{pts:CANDLES,color:0xffb060,size:1.6,flicker:true},
   music:{root:50,scale:[0,1,4,5,7,8,10],step:0.5,density:0.38,lead:'pluck',tone:{bright:0.35,decay:0.995,lp:2400},drone:true,nature:['wind','crickets']},
-  loopHour:16.4,
+  loopHour:10.5,
   build:function(B){
     B.plane(-3000,3000,-3000,3000,-0.5,0xc9a57c);
-    var g=B.grid(0.5,{floorY:-1});
-    /* sand plaza */
+    var g=B.grid(0.5,{floorY:-1}),fg=B.grid(0.25),xg=B.grid(0.125),i,k;
+    /* sandy plaza at the end of the Siq */
     g.box(-60,60,-1,0,-20,140,function(x,y,z){var n=W.fbm(x*0.08,z*0.08,2,3);return W.hash(x*2,0,z*2)>0.97?P.pebble:(n>0.52?P.sand:P.sand2);});
-    /* the cliff around and above the Treasury: a thick shell of banded sandstone */
-    g.fill(-95,95,0,135,-34,-6,function(x,y,z){var f=cliffFront(x,y);if(z>f||z<f-12)return -1;return strata(x,y,z);});
-    /* the canyon walls that frame the plaza */
+    /* the cliff, with the niche for the facade cut into it and an overhang above */
+    g.fill(-110,110,0,130,-46,-3.5,function(x,y,z){var front=ZF+(y>74?5*W.sm(74,86,y):0)+0.7*W.noise(x*0.03,y*0.03,5);if(z>front)return -1;
+      if(Math.abs(x)<23&&y<72+1.5*W.noise(x*0.2,1,3)&&z>ZB-0.2)return 0;return rockCol(x,y,z);});
     [-1,1].forEach(function(sx){g.fill(sx>0?36:-90,sx>0?90:-36,0,150,-18,140,function(x,y,z){var ax=Math.abs(x),xi=canyonIn(z,y),top=118+22*W.noise(z*0.03,x*0.03,9);
-      if(ax<xi||ax>xi+11||y>top)return -1;return strata(x,y,z);});});
-    /* clear the recess the facade is carved into */
-    g.fill(-24.5,24.5,0,75,Z0,-6,function(x,y,z){var edge=74-3*W.noise(x*0.3,1,9);return y<edge?0:-1;});
-    g.fill(-24.5,24.5,0,75,Z0-2,Z0,function(x,y,z){return y<74?P.face2:-1;});
-    var F=function(x0,x1,y0,y1,z0,z1,c){g.box(x0,x1,y0,y1,z0,z1,c);};
-    /* steps */
-    for(var k=0;k<3;k++)F(-17,17,k*0.7,(k+1)*0.7,Z0,-9-k*1.3,P.face2);
-    /* lower order: six columns, capitals, portico with the doorway */
-    [-17.5,-10.5,-3.5,3.5,10.5,17.5].forEach(function(cx){g.cyl(cx,-11,1.8,2,3,P.face2);g.cyl(cx,-11,1.35,3,25.5,function(x,y,z){return Math.cos(Math.atan2(z+11,x-cx)*8)>0.6?P.face2:P.face;});
-      g.cyl(cx,-11,1.9,25.5,27,P.face);F(cx-2.1,cx+2.1,27,27.6,-13.2,-8.9,P.face2);});
-    g.fill(-7,7,2,25.5,Z0-5,Z0,function(x,y,z){return 0;});
-    g.fill(-7,7,2,25.5,Z0-5.5,Z0-5,function(x,y,z){if(Math.abs(x)<3&&y<16)return P.dark;return P.shade;});
-    g.fill(-3,3,2,16,Z0-12,Z0-5,function(){return 0;});
-    /* reliefs between the outer columns: eroded rider figures */
-    [-14,14].forEach(function(cx){g.box(cx-2.6,cx+2.6,4,22,Z0-0.8,Z0+0.2,0);g.box(cx-2.6,cx+2.6,4,22,Z0-1.3,Z0-0.8,P.shade);
-      g.ellipsoid(cx,13,Z0-0.6,1.3,4.5,0.9,P.face2);g.sphere(cx,18.6,Z0-0.5,0.9,P.face2);g.ellipsoid(cx+(cx>0?-1.4:1.4),9.5,Z0-0.5,2.0,1.4,0.8,P.face2);});
-    /* entablature with a frieze of rosettes and a deep cornice */
-    g.fill(-21.5,21.5,27.5,31.6,Z0,-9,function(x,y,z){if(y>31&&z<=-8.9)return P.face;if(y>28.4&&y<30.6&&z>-9.6){var m=((x+50)%3.5+3.5)%3.5;return(m>1.2&&m<2.3&&Math.abs(y-29.5)<0.6)?P.face:P.shade;}return z>-9.6?P.face2:P.face2;});
-    F(-22,22,31,31.6,-10,-8.4,P.face);
-    /* pediment over the four central columns */
-    g.fill(-12.5,12.5,31.6,39,Z0,-10,function(x,y,z){var top=31.6+(12.5-Math.abs(x))*0.58;if(y>top)return -1;if(y>top-0.75)return z>-10.6?P.face:P.face2;return z>-10.5?(W.hash(x*2,y*2,1)>0.9?P.face2:P.shade):P.face2;});
-    /* upper order: attic band, side pavilions with columns and broken half-pediments */
-    F(-21.5,21.5,31.6,34,Z0,-12.5,P.face2);
-    [-1,1].forEach(function(sx){[13.6,20.4].forEach(function(c){var cx=sx*c;g.cyl(cx,-12.4,1.1,34,54.5,P.face);g.cyl(cx,-12.4,1.5,54,55.5,P.face2);});
-      g.box(sx>0?12.4:-21.6,sx>0?21.6:-12.4,34,54,Z0,Z0+0.5,P.shade);
-      g.fill(sx>0?12.4:-21.6,sx>0?21.6:-12.4,55.5,64,Z0,-11.2,function(x,y,z){var ax=Math.abs(x),top=58+(21.6-ax)*0.58;if(y>top)return -1;return y>top-0.7?P.face:P.face2;});
-      g.ellipsoid(sx*17,42,Z0+0.8,1.2,4,0.8,P.face2);g.sphere(sx*17,47,Z0+0.8,0.85,P.face2);});
-    /* the tholos: round temple with columns, conical roof and the urn */
-    g.cyl(0,Z0+1,6,34,56,function(x,y,z){return z>Z0+1.5?P.shade:P.face2;});
-    for(var a=-1.25;a<=1.26;a+=0.5){var px=Math.sin(a)*7.3,pz=Z0+1+Math.cos(a)*7.3;g.cyl(px,pz,0.9,34,54.5,P.face);g.cyl(px,pz,1.25,53.5,55,P.face2);}
-    [-0.75,0,0.75].forEach(function(a){var px=Math.sin(a)*6.4,pz=Z0+1+Math.cos(a)*6.4;g.ellipsoid(px,42,pz,1.1,4.2,0.7,P.face2);g.sphere(px,47,pz,0.8,P.face2);});
-    g.cyl(0,Z0+1,7.9,55,57,function(x,y,z){return z>Z0+1?P.face:-1;});
-    g.cone(0,Z0+1,57,7.6,64,1.3,function(x,y,z){return z<Z0-1?-1:((Math.floor(y*1.5)+Math.floor(Math.atan2(z-Z0-1,x)*6))&1)?P.face:P.face2;});
-    g.cyl(0,Z0+1,1.4,64,65.2,P.face2);g.sphere(0,66.8,Z0+1,2.0,P.face);g.cyl(0,Z0+1,0.6,68.5,70,P.face2);
-    /* weathering: chip the facade surface here and there */
-    g.fill(-22,22,2,70,Z0,-6,function(x,y,z){return g.get(x,y,z)&&W.hash(x*2,y*2,z*2)>0.985?0:-1;});
-    /* camels */
+      if(ax<xi||ax>xi+11||y>top)return -1;return rockCol(x,y,z);});});
+    /* platform and steps */
+    fg.box(-23,23,0,1.2,ZB,-2.4,P.faceS);for(k=0;k<3;k++)fg.box(-8-k*0.6,8+k*0.6,0,1.2-k*0.4,-2.4,-2.4+(k+1)*0.9,P.faceL);
+    /* the back wall of the portico: door with moulded frame, panels with relief figures, pilasters at the niche edges */
+    fg.fill(-23,23,1.2,33.5,ZB,ZB+2.2,function(x,y,z){var ax=Math.abs(x),h=y-1.2;
+      if(ax<2.6&&h<13.3)return 0;
+      if(ax<3.7&&h<15.3&&(ax>2.6||h>13.3))return P.faceL;
+      if(ax>8.6&&ax<20.6&&h>2.4&&h<17&&z>ZB+1.4)return -1;
+      if(h>29)return P.faceS;return(Math.floor(h*1.3)%7===0)?P.faceS:P.face;});
+    fg.box(-2.6,2.6,1.2,14.5,ZB-5,ZB+0.2,P.dark);
+    [-1,1].forEach(function(s){var fx=s*14.4;xg.fill(fx-3,fx+3,3,17,ZB+0.8,ZB+1.9,function(x,y,z){var dx=x-fx,h=y-3;
+        if(ell(dx,h,0,0,6.2,0,1.0,3.0,1)||ell(dx,h,0,0,10.6,0,0.7,0.8,1))return P.relief;
+        if(ell(dx,h,0,s*-1.6,4.6,0,1.1,1.4,1)||ell(dx,h,0,s*-2.4,2.6,0,0.35,1.1,1))return P.relief;return -1;});
+      fg.fill(Math.min(s*22,s*22.9),Math.max(s*22,s*22.9),1.2,33.5,ZB,-5.6,function(x,y,z){return(y>31?P.faceL:P.face);});});
+    /* six Corinthian columns: stepped base, shaft with drum joints, flared capital with leaves, abacus */
+    COLS.forEach(function(cx){
+      xg.lathe(cx,ZC,1.2,2.5,function(y){return 1.95-0.2*Math.min(1,(y-1.2)/1.3);},P.faceL);
+      fg.cyl(cx,ZC,1.45,2.5,19.2,function(x,y,z){var h=y-2.5;return(Math.abs((h%3.1)-1.5)>1.45||Math.cos(Math.atan2(z-ZC,x-cx)*7)>0.97)?P.faceS:((Math.floor(h/3.1)&1)?P.face:P.faceL);});
+      xg.lathe(cx,ZC,19.2,22.0,function(y){var t=(y-19.2)/2.8;return 1.45+1.0*Math.pow(t,1.3);},function(x,y,z){var a=Math.atan2(z-ZC,x-cx),t=(y-19.2)/2.8;
+        return(Math.cos(a*8)>0.25&&t<0.72)?P.faceL:(t>0.72?P.faceS:P.face);});
+      xg.box(cx-2.5,cx+2.5,22.0,22.4,ZC-2.5,ZC+2.5,P.faceL);});
+    /* entablature: architrave, patterned frieze, projecting cornice with dentils */
+    fg.fill(-22.5,22.5,22.4,29,ZB,-5.3,function(x,y,z){var h=y-22.4;
+      if(h<2.2)return(Math.abs(h-1.1)<0.15)?P.faceS:P.faceL;
+      if(h<4.3){if(z>-7.2)return -1;return((Math.floor(x*1.6)+Math.floor(h*3))%3===0)?P.faceS:P.relief;}
+      if(h<4.9&&z>-5.6)return -1;if(h>=4.9&&h<5.5)return(Math.floor(x*1.9)&1)?P.faceL:-1;return P.faceL;});
+    /* central pediment over the four middle columns, with a carved tympanum and raking cornice */
+    fg.fill(-14.8,14.8,29,35.8,ZB,-5.2,function(x,y,z){var ax=Math.abs(x),top=29+6.5*(1-ax/14.8);if(y>top)return -1;
+      if(y>top-1.0)return P.faceL;if(z>-7.6)return -1;return(ell(x,y,0,0,31.4,0,3,1.6,1)||ell(Math.abs(x),y,0,8.8,30.6,0,1.5,0.9,1))?P.relief:P.faceS;});
+    /* upper order, set back: podium, the round tholos, two pavilions with half-pediments */
+    fg.box(-22,22,29,33.6,ZB,-11.2,function(x,y,z){return y>32.9?P.faceL:P.face;});
+    var TZ=-13.8;
+    fg.cyl(0,TZ,7.2,33.6,36.2,P.faceL);fg.cyl(0,TZ,5.5,36.2,47.2,function(x,y,z){return(Math.floor((y-36)*1.3)%9===0)?P.faceS:P.face;});
+    for(k=0;k<7;k++){var a=(-72+k*24)*Math.PI/180,px=6.5*Math.sin(a),pz=TZ+6.5*Math.cos(a);
+      fg.cyl(px,pz,0.62,36.2,46.8,function(x,y,z){return(Math.abs(((y-36.2)%3.5)-1.7)>1.6)?P.faceS:P.faceL;});xg.lathe(px,pz,46.8,47.8,function(y){return 0.62+0.45*(y-46.8);},P.faceL);}
+    fg.ring(0,TZ,5.3,7.9,47.8,50.2,function(x,y,z){return(y>49.4)?P.faceL:((Math.floor(Math.atan2(z-TZ,x)*8)&1)?P.face:P.faceL);});
+    xg.lathe(0,TZ,50.2,58.5,function(y){var t=(y-50.2)/8.3;return 7.2*Math.pow(Math.max(0,1-t),0.95)+0.7*(1-t);},function(x,y,z){return(Math.floor((y-50.2)*1.7)&1)?P.faceS:P.face;});
+    xg.lathe(0,TZ,58.5,63.8,function(y){var t=(y-58.5)/5.3;return t<0.12?1.1:(t<0.5?0.6+1.1*Math.sin(Math.PI*(t-0.12)/0.76):(t<0.86?0.55+0.7*Math.sin(Math.PI*(t-0.4)/0.9):0.45*(1-t)/0.14+0.1));},P.relief);
+    [-1,1].forEach(function(s){
+      [10.4,17.6].forEach(function(cx){var px=s*cx;fg.cyl(px,-12.6,0.62,33.6,47,function(x,y,z){return(Math.abs(((y-33.6)%3.4)-1.7)>1.6)?P.faceS:P.faceL;});xg.lathe(px,-12.6,46.6,47.8,function(y){return 0.62+0.5*(y-46.6);},P.faceL);});
+      fg.box(Math.min(s*8.4,s*21),Math.max(s*8.4,s*21),47.8,50.4,ZB,-11.4,P.faceL);
+      fg.fill(Math.min(s*9,s*21),Math.max(s*9,s*21),50.4,56.8,ZB,-11.4,function(x,y,z){var u=(Math.abs(x)-9)/12,top=50.4+6.2*(1-u);if(y>top)return -1;if(y>top-0.9)return P.faceL;return z>-13.6?-1:P.faceS;});
+      xg.fill(s*21.1-0.9,s*21.1+0.9,50.4,53.2,-16,-12,function(){return P.faceL;});
+      fg.fill(Math.min(s*9.4,s*20),Math.max(s*9.4,s*20),34.4,47.6,ZB+2.2,ZB+2.9,function(x,y,z){var dx=Math.abs(x)-14.7,h=y-34.4;
+        if(ell(dx,h,0,0,6.2,0,0.9,2.6,1)||ell(dx,h,0,0,9.4,0,0.6,0.7,1)||ell(dx,h,0,-1.6,5.8,0,0.5,2.0,1))return P.relief;return P.faceS;});});
+    /* camels resting in the plaza, and the candles of Petra by Night */
     camelAt(g,-15,22,0.6,true,P.blanketR);camelAt(g,-23,31,2.3,true,0);camelAt(g,14,27,-0.4,false,P.blanketY);camelAt(g,24,36,2.9,true,P.blanketR);
-    /* candle bags for Petra by Night */
     CANDLES.forEach(function(c){g.box(c[0]-0.25,c[0]+0.25,0,0.5,c[2]-0.25,c[2]+0.25,P.candle);});
   }
 });

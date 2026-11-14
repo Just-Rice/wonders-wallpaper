@@ -1,5 +1,8 @@
-/* Machu Picchu: the citadel on its saddle, agricultural terraces stepping down the slopes, Huayna Picchu behind,
-   steep cloud-forest mountains, clouds in the valleys and the Urubamba far below. Llamas on the terraces. */
+/* Machu Picchu, reworked in 0.4.1 after the Wikimedia photograph "Machu Picchu1.jpg" (the classic 16:9 view). Measured from the
+   photo (fractions of the frame): Huayna Picchu apex at (0.515, 0.11), its steep rock face falling left to (0.38, 0.42) and a long
+   cliffed shoulder to the right to (0.95, 0.58); the rocky Huchuy Picchu knob at (0.22, 0.40); the green plaza at (0.38, 0.75);
+   ruins in long diagonal rows of roofless gabled stone houses on the left, a dense cluster on the right, terraces stepping
+   down the right slope. Houses are built rotated, in 1/4-unit blocks. */
 (function(){
 var W=Wonder;
 var P=W.pal({
@@ -42,7 +45,8 @@ function llama(g,x,z,rot,col){var y=H(x,z),ca=Math.cos(rot),sa=Math.sin(rot);
     return -1;});}
 
 W.start({
-  camera:{pos:[54,44,76],target:[-24,30,-96],fov:56},
+  camera:{pos:[54,44,76],target:[-24,30,-96],fov:56,yawSway:0.012,riseSway:0.8},
+  sun:{az:[1.0,-0.9],tint:[1,0.88,0.7],amt:0.55,boost:1.25,ambient:1.3},
   fog:{near:300,far:2100},
   shadow:{center:[-10,10,-60],r:175},
   water:{y:-232,rects:[[-2000,-2000,2000,2000]],deep:0x2b3d33,shallow:0x5a6f52,refl:0.7,clarity:1,steep:0.06,len:10},
@@ -67,9 +71,20 @@ W.start({
         if(wallZ&&h>1.2&&h<2.2&&Math.abs(Math.abs(lx)-(hw*0.55))<0.35-(h-1.2)*0.12)return 0;
         var c=W.hash(Math.floor(x*2.2)+Math.floor(h*2.6)*5,Math.floor(h*2.6),seed+Math.floor(z*2.2));return c>0.8?P.stone3:(c>0.35?P.stone:P.stone2);});
       if(thatch)rg.fill(cx-hw-0.8,cx+hw+0.8,y0+3.2,y0+8.2,cz-hd-0.8,cz+hd+0.8,function(x,y,z){var lz=Math.abs(z-cz),top=y0+3.4+(hd+0.8-lz)*0.95;return(y<=top&&y>top-0.7)?(W.hash(x*3,y*3,z*3)>0.5?P.thatch:P.thatch2):-1;});}
-    var k=0;
-    function cluster(x0,x1,z0,z1,cw,cd,gap){for(var hx=x0;hx<x1;hx+=cw+gap)for(var hz=z0;hz<z1;hz+=cd+gap){if(r()<0.2)continue;k++;ruin(hx+cw/2,hz+cd/2,cw+r()*2,cd+r()*1.5,k*13+1,k===3||k===11||k===19);}}
-    cluster(14,62,-40,22,6.5,5.2,0.5);cluster(-34,10,-46,-35,6.5,5.2,0.5);cluster(-62,-40,-6,26,6,5,0.6);
+    function ruinRot(cx,cz,w,d,rot,seed,thatch){var y0=H(cx,cz)-0.25,hw=w/2,hd=d/2,cr=Math.cos(rot),sr=Math.sin(rot),door=(W.hash(seed,1,1)-0.5)*(w-3.4),st=0.125;
+      for(var u=-hw;u<hw;u+=st)for(var v=-hd;v<hd;v+=st){var au=Math.abs(u),av=Math.abs(v),wallX=au>hw-0.7,wallZ=av>hd-0.7,wx=cx+u*cr-v*sr,wz=cz+u*sr+v*cr;
+        if(wallX||wallZ){var top=wallX?3.7+(hd-av)/hd*2.4-0.25*W.hash(Math.floor(av*2.5),seed,4):3.5+0.18*W.hash(Math.floor(u*2),seed,2);
+          for(var y=0;y<top;y+=0.25){
+            if(wallZ&&!wallX&&v>0&&y<2.7&&Math.abs(u-door)<0.85-y*0.09)continue;
+            if(wallZ&&!wallX&&y>1.3&&y<2.2&&Math.abs(Math.abs(u)-hw*0.55)<0.32-(y-1.3)*0.1)continue;
+            var c=W.hash(Math.floor((u+v)*2.2)+Math.floor(y*2.6)*5,Math.floor(y*2.6),seed+7);rg.set(wx,y0+y,wz,c>0.8?P.stone3:(c>0.35?P.stone:P.stone2));}}
+        if(thatch&&av<hd+0.8){var rh=y0+3.5+(hd+0.8-av)*0.95;rg.set(wx,rh,wz,W.hash(Math.floor(u*3),Math.floor(v*3),seed)>0.5?P.thatch:P.thatch2);rg.set(wx,rh-0.25,wz,P.thatch2);}}}
+    var kk=0;function rows(ox,oz,rot,nc,nr,w,d,gap,skip){var cr=Math.cos(rot),sr=Math.sin(rot);
+      for(var a=0;a<nc;a++)for(var b=0;b<nr;b++){if(W.hash(a,b,Math.floor(ox))<skip)continue;kk++;var px=ox+a*(w+gap)*cr-b*(d+gap)*sr,pz=oz+a*(w+gap)*sr+b*(d+gap)*cr;
+        if(plat(px,pz)>1.0)continue;ruinRot(px,pz,w+(W.hash(a,b,5)-0.5)*1.2,d,rot+(W.hash(a,b,9)-0.5)*0.06,kk*13+1,kk===4||kk===13||kk===22);}}
+    rows(-56,-2,-0.5,6,4,6.4,5.2,0.5,0.08);rows(10,-36,0.12,7,6,6.4,5.4,0.6,0.15);rows(-34,-42,0.05,5,1,6.4,5.2,0.5,0.1);
+    /* the trees on the plaza, and a few shrubs */
+    W.tree(g,'round',-12,H(-12,-10),-10,1.0,3,{trunk:P.moss,leaf:[P.f2,P.f3]});W.tree(g,'round',-4,H(-4,-14),-14,0.8,5,{trunk:P.moss,leaf:[P.f2,P.f3]});
     /* the Temple of the Sun (Torreón) and the Intihuatana */
     (function(){var cx=10,cz=-6,y=H(cx,cz);g.ring(cx,cz,3.4,4.4,y,y+6.5,function(x,yy,z){return(yy>y+3&&yy<y+4.2&&Math.abs(Math.atan2(z-cz,x-cx)-0.6)<0.25)?0:P.stone;});})();
     (function(){var cx=-58,cz=-30,y=H(cx,cz);for(var k=0;k<3;k++)g.box(cx-6+k*1.8,cx+6-k*1.8,y+k*1.5,y+(k+1)*1.5,cz-6+k*1.8,cz+6-k*1.8,P.stone2);g.box(cx-0.6,cx+0.6,y+4.5,y+6.3,cz-0.4,cz+0.4,P.granite);})();
