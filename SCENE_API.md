@@ -90,3 +90,12 @@ of each `scene.js`); keep new work faithful to a real reference image, centrepie
 - Fitting a scene to a photograph: measure landmark pixels in the photo, solve the camera distance and focal length from
   two known widths at two known depths, then convert each landmark's pixel height to units with
   `height = (horizonY - pixelY) * depth / f`. The Taj was done this way.
+
+### Birds (engine v2.2, 2026-11-15)
+
+`birds: {kind, pattern, n, center:[x,z], ringR, rz, ringH, spreadR, spreadH, scale, depth:[a,b], storm, wind:[x,z]}`
+- `kind`: `kite`, `eagle`, `gull`, `egret`, `swallow`, `starling` (or the old `plank`). Each has a natural default pattern:
+  kites and eagles `soar` (banked circles, each on its own circle and height), gulls `wheel`, egrets `cross` the view in
+  short lines (`depth` = how far away, as fractions of the camera's distance to `center`), swallows `dart`, starlings `murmur`.
+- `pattern: 'hang'` makes gulls face into `wind` and hang on it; `storm: true` keeps birds out in a storm.
+- Paths repeat every 60 s and never come within 1.5 wingspans of each other; birds fly in from the sides and leave at night.
