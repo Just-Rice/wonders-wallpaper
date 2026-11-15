@@ -1,28 +1,49 @@
-/* Ha Long Bay: emerald water among limestone karst towers crowned with jungle, mist in the distance,
-   junk boats with rust-red battened sails drifting through. */
+/* Ha Long Bay, rebuilt in 0.4.4 from the Wikipedia lead photograph (Ha_Long_Bay_in_2019.jpg, the view from the summit
+   of Ti Top island). Positions were measured in the photo (cropped to 16:9, horizon at 0.49) and turned into world units
+   with a pinhole camera 66 above the water, level, with a 50 degree lens:
+     the big wooded island, left: frame 0.04..0.38, near shore at 0.71   -> centre (-207, -430), 242 across, 79 high
+     three islets in front of it: (0.42, 0.58), (0.42, 0.65), (0.51, 0.62) -> (-83, -626), (-52, -391), (7, -404)
+     the chain of karst islands along the horizon, tops 0.43..0.46        -> 1000 to 1500 away, 100 to 147 high
+     tour boats anchored in groups at (0.17, 0.86), (0.31, 0.74), (0.58, 0.71) -> 160 to 360 away
+   Emerald water, towering cumulus, the summit's own trees along the bottom of the view. Junks with red sails drift by. */
 (function(){
 var W=Wonder;
 var P=W.pal({
-  lime:[0x9a9a8e,0.1],lime2:[0x85857a,0.1],streak:[0x5f5f57,0.08],notch:[0x55574e,0.08],j1:[0x2f5a2c,0.15],j2:[0x3f6d34,0.15],j3:[0x51803f,0.12],moss:[0x6a7a4a,0.12],
-  hull:[0x6b4630,0.08],boatW:[0xf2f0ea,0.03],boatB:[0x2f5f8a,0.05],deck:[0x8a6040,0.08],sail:[0xc4552e,0.06],sail2:[0x9c3f22,0.06],mast:[0x4a3426,0.06],lamp:[0xffc070,0,1],cabin:[0x7a5434,0.08],roofB:[0x3a3a38,0.06]});
-/* islands laid out after the Wikipedia lead photograph (Ha_Long_Bay_in_2019.jpg): a big wooded island on the left,
-   small islets in the middle, a line of islands across the back, the viewpoint hill under the camera */
+  lime:[0xa3a091,0.08],lime2:[0x8e8b7d,0.08],streak:[0x66655c,0.07],notch:[0xb3ab92,0.07],j1:[0x285026,0.13],j2:[0x36642d,0.13],j3:[0x487937,0.11],j4:[0x5d8c41,0.1],moss:[0x6a7a4a,0.1],
+  fz1:[0x4f6f63,0.06],fz2:[0x587a6e,0.06],
+  hull:[0x6b4630,0.07],boatW:[0xf2f0ea,0.03],boatB:[0x2f6fb0,0.04],boatR:[0xc4453a,0.04],boatG:[0x3f8a5a,0.04],deck:[0x8a6040,0.07],sail:[0xc4552e,0.05],sail2:[0x9c3f22,0.05],mast:[0x4a3426,0.05],
+  lamp:[0xffc070,0,1],cabin:[0x7a5434,0.07],roofB:[0x3a3a38,0.05],win:[0x6f6450,0.03,1],foam:[0xf4f8f6,0.02,0.15],
+  l1:[0x2a5a26,0.12],l2:[0x39702e,0.12],l3:[0x4c8838,0.11],l4:[0x62a046,0.1],trunk:[0x4a3a28,0.06]});
+/* islands: [x, z, height, radius across, radius in depth, karst (1 = steep limestone tower, 0 = rounded wooded hill)] */
 var TW=[];(function(){var r=W.rng(31);
-  [[-125,-30,52,62],[-40,-10,13,11],[10,-40,16,12],[-70,30,9,9],[60,-10,10,9],[175,-70,44,46],[230,-160,40,40],
-   [-260,-200,38,44],[-150,-240,42,48],[-60,-260,30,36],[30,-250,46,44],[110,-270,36,40],[200,-290,44,46],[300,-260,34,38],[-320,-120,30,40],
-   [0,205,62,48],[-60,190,40,36],[60,195,42,36]]
-    .forEach(function(t){TW.push({x:t[0],z:t[1],h:t[2],r:t[3],s:r()*100});});
-  for(var i=0;i<70;i++){var a=r()*6.283,d=420+r()*1200;TW.push({x:Math.cos(a)*d*1.4,z:-Math.abs(Math.sin(a))*d-300,h:30+r()*60,r:30+r()*45,s:r()*100});}})();
+  [[-207,-430,79,121,100,0],[-118,-418,36,58,40,0],[-83,-626,40,34,30,1],[-52,-391,20,16,15,1],[7,-404,35,29,24,1],[500,-540,56,82,70,1],
+   [-157,-1400,106,70,60,1],[35,-1420,114,128,80,1],[331,-1380,147,157,100,1],[498,-1000,100,132,90,1],[990,-1500,135,250,130,1],[-420,-1350,90,110,80,1],[-700,-1100,84,120,90,1],
+   [170,-1750,120,140,90,1],[-60,-1900,110,120,80,1],[640,-1850,128,170,110,1],[-380,-1800,100,150,90,1]]
+    .forEach(function(t){TW.push({x:t[0],z:t[1],h:t[2],rx:t[3],rz:t[4],k:t[5],s:r()*100});});
+  for(var i=0;i<60;i++){var a=(r()-0.5)*1.9,d=2300+r()*2600;TW.push({x:Math.sin(a)*d,z:-Math.cos(a)*d,h:70+r()*110,rx:120+r()*200,rz:90+r()*100,k:1,s:r()*100});}})();
 var MH=new Map();
-function H(x,z){var k=Math.round(x*2)*1e6+Math.round(z*2),v=MH.get(k);if(v!==undefined)return v;var h=-8;
-  for(var i=0;i<TW.length;i++){var t=TW[i],dx=x-t.x,dz=z-t.z;if(Math.abs(dx)>t.r*1.5||Math.abs(dz)>t.r*1.5)continue;
-    var d=Math.hypot(dx,dz)/t.r*(0.78+0.45*W.fbm(x*0.05+t.s,z*0.05,3,5));if(d>=1)continue;
-    var prof=Math.pow(1-Math.pow(d,2.4),0.55)*t.h*(0.8+0.3*W.ridge(x*0.04+t.s,z*0.04,3,7));h=Math.max(h,prof-3);}
+function H(x,z){var k=Math.round(x*2)*1e6+Math.round(z*2),v=MH.get(k);if(v!==undefined)return v;var h=-20;
+  /* the summit the camera stands on */
+  var dc=Math.hypot(x,z);if(dc<90)h=Math.max(h,63-dc*0.88+(W.fbm(x*0.08,z*0.08,2,3)-0.5)*4);
+  for(var i=0;i<TW.length;i++){var t=TW[i],dx=x-t.x,dz=z-t.z;if(Math.abs(dx)>t.rx*1.5||Math.abs(dz)>t.rz*1.5)continue;
+    var d=Math.hypot(dx/t.rx,dz/t.rz)*(0.78+0.45*W.fbm(x*0.022+t.s,z*0.022,3,5));if(d>=1)continue;
+    var prof=t.k?Math.pow(1-Math.pow(d,2.4),0.55)*(0.78+0.34*W.ridge(x*0.018+t.s,z*0.018,3,7)):Math.pow(1-d*d,0.85)*(0.86+0.2*W.fbm(x*0.02+t.s,z*0.02,3,9));
+    h=Math.max(h,prof*t.h-2);}
   MH.set(k,h);return h;}
-function topC(x,z,y){if(y<2)return P.notch;var n=W.noise(x*0.12,z*0.12,3);return n>0.65?P.j3:n>0.35?P.j2:P.j1;}
-function sideC(x,y,z){var h=H(x,z);if(y<1.6)return P.notch;if(W.noise(x*0.07,y*0.09,z*0.07)<0.66)return W.hash(Math.floor(x),Math.floor(y/2),Math.floor(z))>0.5?P.j1:P.j2;
-  if(W.hash(Math.floor(x),Math.floor(y/2.5),Math.floor(z))>0.88)return P.moss;var st=W.hash(Math.floor(x*0.7),1,Math.floor(z*0.7));
-  if(st>0.75&&W.noise(x,y*0.08,3)>0.4)return P.streak;return(Math.floor(y/3)&1)?P.lime:P.lime2;}
+function jungle(x,z){var n=W.noise(x*0.09,z*0.09,3)*0.6+W.noise(x*0.31,z*0.31,8)*0.4;return n>0.66?P.j4:n>0.52?P.j3:n>0.36?P.j2:P.j1;}
+function topC(x,z,y){if(y<1.6)return P.notch;if(z<-2100)return W.noise(x*0.01,z*0.01,2)>0.5?P.fz1:P.fz2;return jungle(x,z);}
+function mkSide(cell){return function(x,y,z,f){if(y<1.8)return P.notch;if(z<-2100)return P.fz1;
+  var DX=[1,-1,0,0],DZ=[0,0,1,-1],dr=(H(x,z)-H(x+DX[f]*cell,z+DZ[f]*cell))/cell,st=W.noise(x*0.16+z*0.07,z*0.16-x*0.07,31);
+  if(cell<8&&0.7*W.sm(1.3,3,dr)+0.55*st>0.96){if(st>0.78)return P.streak;return(Math.floor(y/3)&1)?P.lime:P.lime2;}                   // bare limestone on the steep faces
+  return W.hash(Math.floor(x/cell),Math.floor(y/2),Math.floor(z/cell))>0.5?P.j1:P.j2;};}
+/* a tour boat: white hull and two decks under a coloured roof */
+function tourBoat(g,bx,bz,ang,L,roof){var ca=Math.cos(ang),sa=Math.sin(ang);
+  g.fill(bx-L,bx+L,-0.5,5,bz-L,bz+L,function(x,y,z){var lx=(x-bx)*ca+(z-bz)*sa,lz=-(x-bx)*sa+(z-bz)*ca,w=2.4*(1-Math.pow(Math.abs(lx/L),3.2));if(Math.abs(lz)>w||Math.abs(lx)>L)return -1;
+    if(y<1.0)return y<0.35?P.boatB:P.boatW;var cab=Math.abs(lx+L*0.08)<L*0.68&&Math.abs(lz)<w-0.25;
+    if(y<2.6)return cab?((y>1.5&&y<2.3&&Math.abs(((lx+40)%1.6)-0.8)<0.5)?P.win:P.boatW):-1;
+    if(y<2.9)return Math.abs(lx+L*0.08)<L*0.72?P.boatW:-1;
+    if(y<4.1)return(Math.abs(lx+L*0.15)<L*0.45&&Math.abs(lz)<w-0.5)?((y>3.2&&y<3.8&&Math.abs(((lx+40)%1.6)-0.8)<0.5)?P.win:P.boatW):-1;
+    if(y<4.45)return Math.abs(lx+L*0.15)<L*0.5&&Math.abs(lz)<w-0.2?roof:-1;return -1;});}
 function junk(E){return E.model(0.25,function(g){
   g.fill(-2.2,2.2,-0.6,2.4,-7,7,function(x,y,z){var t=z/7,w=2.0*(1-Math.pow(Math.abs(t),2.2)),bot=-0.5+0.6*t*t,top=1.2+(t>0.55?(t-0.55)*2.6:0)+(t<-0.7?(-t-0.7)*1.5:0);
     if(Math.abs(x)>w||y<bot||y>top)return -1;if(Math.abs(x)<w-0.3&&y>0.9&&y<top-0.01&&t>-0.75&&t<0.55)return -1;return y>0.8&&y<1.0?P.deck:P.hull;});
@@ -30,29 +51,45 @@ function junk(E){return E.model(0.25,function(g){
   [[-3.2,9.5,4.2],[0.6,12,5.6],[3.8,7,3.4]].forEach(function(m){g.box(-0.15,0.15,0.8,0.8+m[1],m[0]-0.15,m[0]+0.15,P.mast);
     g.fill(-0.2,0.2,2.2,0.9+m[1],m[0]-m[2],m[0]+0.35,function(x,y,z){var ly=y-2.2,hgt=m[1]-1.4,curve=Math.sin(Math.PI*ly/hgt)*0.6;if(z<m[0]-m[2]*(0.55+0.45*ly/hgt)-curve)return -1;
       return(Math.floor(ly*1.6)%3===0)?P.sail2:P.sail;});});});}
+/* a speedboat towing its white wake */
+function speedboat(E){return E.model(0.25,function(g){
+  g.fill(-1.1,1.1,-0.3,1.4,-3.2,3.2,function(x,y,z){var t=z/3.2,w=1.0*(1-Math.pow(Math.max(0,-t),2.5));if(Math.abs(x)>w)return -1;if(y<0.7)return P.boatW;return(t>-0.2&&t<0.6&&y<1.3)?P.win:-1;});
+  g.fill(-7,7,-0.12,0.13,3,44,function(x,y,z){var d=z-3,half=0.6+d*0.14,ax=Math.abs(x);if(ax>half)return -1;var edge=ax>half-0.7-d*0.012;
+    return(edge||d<5)&&W.hash(Math.floor(x*2),1,Math.floor(z*2))>d/60?P.foam:-1;});});}
 
 W.start({
-  camera:{pos:[4,66,168],target:[10,4,-110],fov:58,yawSway:0.015,riseSway:0.8},
-  fog:{near:160,far:1250},
-  shadow:{center:[0,30,-150],r:200},
-  water:{y:0,rects:[[-4000,-4000,4000,4000]],deep:0x1d7666,shallow:0x55b89c,refl:0.75,clarity:1,steep:0.06,len:9,dir:0.9,distort:0.03},
-  birds:{n:16,center:[30,-210],ringR:60,ringH:110,spreadH:12,scale:0.8},
-  clouds:{n:14,y:[120,190],z:[-900,-300],span:1600},
+  camera:{pos:[0,66,0],target:[0,66.7,-100],fov:50,yawSway:0.012,riseSway:0.6},
+  fog:{near:500,far:5200},
+  shadow:{center:[-60,20,-400],r:330},
+  water:{y:0,rects:[[-6000,-6000,6000,400]],deep:0x1c6e44,shallow:0x52b678,refl:0.6,clarity:1,steep:0.05,len:9,dir:0.9,distort:0.03},
+  sun:{az:[1.2,-1.0],tint:[1,0.86,0.66],amt:0.6,boost:1.2,ambient:1.25},
+  sky:{zenith:'#6a7ebb',zamt:0.75,horizon:'#e2eaf0',amt:0.6},
+  birds:{n:14,center:[-60,-400],ringR:70,ringH:95,spreadH:12,scale:1.6},
+  clouds:{n:22,y:[380,1100],z:[-4200,-1500],span:7600,size:14,seed:6},
   music:{root:60,scale:[0,2,5,7,9],step:0.7,density:0.38,lead:'flute',tone:{glide:true},second:'pluck',tone2:{bright:0.6,decay:0.996},nature:['water','birds']},
-  loopHour:16.8,
+  loopHour:14.5,
   build:function(B){
-    B.heightfield({x0:-420,z0:-620,nx:560,nz:600,cell:1.5,step:1,h:H,top:topC,side:sideC,floor:-10,shadow:true});
-    var g=B.grid(0.5);
-    /* the viewpoint hill's crown of trees, framing the bottom of the view */
-    for(var i=0;i<26;i++){var tx=-70+i*5.6+W.hash(i,1,1)*3,tz=150+W.hash(i,2,1)*8;W.tree(g,'jungle',tx,H(tx,tz),tz,1.3+W.hash(i,3,1)*0.5,i*7,{trunk:P.mast,leaf:[P.j1,P.j2,P.j3]});}
-    /* white tour boats moored and anchored between the islands */
-    var r=W.rng(9);for(var b=0;b<26;b++){var bx=-160+r()*330,bz=-170+r()*230;if(H(bx,bz)>-2||H(bx+8,bz)>-2||H(bx-8,bz)>-2)continue;var ang=r()*3.14,ca=Math.cos(ang),sa=Math.sin(ang),L=5+r()*4;
-      g.fill(bx-L,bx+L,-0.5,3.4,bz-L,bz+L,function(x,y,z){var lx=(x-bx)*ca+(z-bz)*sa,lz=-(x-bx)*sa+(z-bz)*ca;var w=1.8*(1-Math.pow(Math.abs(lx/L),3));if(Math.abs(lz)>w||Math.abs(lx)>L)return -1;
-        if(y<0.9)return P.boatB;if(y<2.2)return Math.abs(lx)<L*0.7?P.boatW:(y<1.2?P.boatW:-1);if(y<2.6)return Math.abs(lx)<L*0.55?P.boatB:-1;if(y<3.4)return Math.abs(lx)<L*0.45&&Math.abs(lz)<w*0.8?P.boatW:-1;return -1;});}
-    B.heightfield({x0:-2200,z0:-2400,nx:300,nz:260,cell:12,step:3,mask:function(x,z){return!(x>-420&&x<420&&z>-620&&z<220);},h:H,top:topC,side:function(x,y,z){return y<3?P.notch:P.lime2;},floor:-10});
+    function nearR(x,z){return x>-140&&x<140&&z>-140&&z<60;}
+    function midR(x,z){return x>-440&&x<640&&z>-760&&z<60;}
+    function farR(x,z){return x>-1640&&x<1840&&z>-2200&&z<60;}
+    B.heightfield({x0:-140,z0:-140,nx:280,nz:200,cell:1,step:1,h:H,top:function(x,z,y){return y<1.6?P.notch:jungle(x,z);},side:mkSide(1),floor:-20,shadow:true});
+    B.heightfield({x0:-440,z0:-760,nx:540,nz:410,cell:2,step:1,mask:function(x,z){return!nearR(x,z);},h:function(x,z){var h=H(x,z);return h>3&&W.hash(x,4,z)>0.55?h+1+(W.hash(x,6,z)>0.7?1:0):h;},top:topC,side:mkSide(2),floor:-20,shadow:true});
+    B.heightfield({x0:-1640,z0:-2200,nx:435,nz:240,cell:8,step:2,mask:function(x,z){return!midR(x,z)&&z<-600;},h:H,top:topC,side:mkSide(8),floor:-20});
+    B.heightfield({x0:-5240,z0:-5200,nx:437,nz:126,cell:24,step:6,mask:function(x,z){return!farR(x,z);},h:H,top:topC,side:mkSide(24),floor:-20});
+    var g=B.grid(0.5),fg=B.grid(0.25),r=W.rng(9);
+    /* the summit's own trees along the bottom of the view, one taller on the right as in the photo */
+    for(var i=0;i<30;i++){var tx=-30+i*2.1+r()*2,tz=-15-r()*6;W.tree(fg,'jungle',tx,H(tx,tz)-0.5,tz,0.95+r()*0.3,i*7+1,{trunk:P.trunk,leaf:[P.l1,P.l2,P.l3,P.l4]});}
+    W.tree(fg,'jungle',11,H(11,-20)-0.5,-20,1.7,77,{trunk:P.trunk,leaf:[P.l2,P.l3,P.l4]});
+    for(i=0;i<60;i++){var a=r()*6.283,d=26+r()*50,bx0=Math.cos(a)*d,bz0=Math.sin(a)*d;if(bz0>-8)continue;W.tree(g,'jungle',bx0,H(bx0,bz0)-0.5,bz0,1.1+r()*0.8,i*13+5,{trunk:P.trunk,leaf:[P.j1,P.j2,P.j3,P.l2]});}
+    /* tour boats anchored in groups, placed from the photo */
+    var roofs=[P.boatB,P.boatR,P.boatG,P.boatW,P.boatB];
+    [[-126,-170],[-112,-192],[-99,-176],[-118,-222],[-96,-236],[-108,-262],[-92,-290],[-74,-312],[-66,-199],[4,-256],[18,-183],[34,-300],[46,-322],[58,-304],[50,-352],[187,-753],[343,-492],[230,-610],[-10,-560]].forEach(function(q,k){
+      tourBoat(q[1]>-270?fg:g,q[0],q[1],r()*3.14,6.5+r()*3.5,roofs[k%5]);});
   },
-  extras:function(E){var J=[];[[-60,-60,1,0],[70,-100,-1,0.4],[-140,-200,1,0.7],[40,-30,-1,0.2]].forEach(function(o){var m=junk(E);m.userData.o=o;E.scene.add(m);J.push(m);});
-    var SPAN=700;return function(env){J.forEach(function(m,i){var o=m.userData.o,s=((env.tt*SPAN/60/(i<2?4:6)+o[3]*SPAN)%SPAN+SPAN)%SPAN,x=o[2]>0?-350+s:350-s;
-      m.position.set(x+o[0]*0,0.15+0.12*Math.sin(env.tt*2*Math.PI/5+i),o[1]);m.rotation.y=o[2]>0?Math.PI/2:-Math.PI/2;m.rotation.z=0.03*Math.sin(env.tt*2*Math.PI/6+i);});};}
+  extras:function(E){var J=[];[[0,-520,1,0],[0,-860,-1,0.45],[0,-680,1,0.75]].forEach(function(o){var m=junk(E);m.scale.multiplyScalar(1.8);m.userData.o=o;E.scene.add(m);J.push(m);});
+    var sp=speedboat(E);E.scene.add(sp);
+    var SPAN=1500;return function(env){J.forEach(function(m,i){var o=m.userData.o,s=((env.tt*SPAN/60/8+o[3]*SPAN)%SPAN+SPAN)%SPAN,x=o[2]>0?-750+s:750-s;
+        m.position.set(x,0.15+0.12*Math.sin(env.tt*2*Math.PI/5+i),o[1]);m.rotation.y=o[2]>0?Math.PI/2:-Math.PI/2;m.rotation.z=0.03*Math.sin(env.tt*2*Math.PI/6+i);});
+      var a=env.tt*2*Math.PI/60;sp.position.set(150+95*Math.cos(a),0.1,-330+60*Math.sin(a));sp.rotation.y=-a;};}
 });
 })();
