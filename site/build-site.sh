@@ -10,9 +10,10 @@ cp site/src/index.html "$OUT/index.html"
 cp -R Scenes "$OUT/scenes"
 find "$OUT/scenes" -name '.DS_Store' -delete
 cp "build/Wonders Wallpaper.dmg" "$OUT/download/Wonders-Wallpaper-mac.dmg"
-[[ -f "build/windows/Wonders-Wallpaper-windows.zip" ]] && cp "build/windows/Wonders-Wallpaper-windows.zip" "$OUT/download/"
+cp "build/windows/Wonders-Wallpaper-windows.zip" "$OUT/download/Wonders-Wallpaper-windows.zip"
+WMB=$(( ( $(stat -f%z "$OUT/download/Wonders-Wallpaper-windows.zip") + 524288 ) / 1048576 ))
 MB=$(( ( $(stat -f%z "$OUT/download/Wonders-Wallpaper-mac.dmg") + 524288 ) / 1048576 ))
-sed -i '' -e "s/Version [0-9.]*, disk image, [0-9]* MB/Version $VERSION, disk image, $MB MB/" -e "s#<span id=\"ver\">[0-9.]*</span>#<span id=\"ver\">$VERSION</span>#" "$OUT/index.html"
+sed -i '' -e "s/Version [0-9.]*, disk image, [0-9]* MB/Version $VERSION, disk image, $MB MB/" -e "s/Version [0-9.]*, zip file, [0-9]* MB/Version $VERSION, zip file, $WMB MB/" -e "s#<span id=\"ver\">[0-9.]*</span>#<span id=\"ver\">$VERSION</span>#" "$OUT/index.html"
 # downloads are served as files, never cached stale
 cat > "$OUT/_headers" <<EOF
 /download/*

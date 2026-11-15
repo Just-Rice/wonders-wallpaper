@@ -75,8 +75,8 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:16p
 
 .controls{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px 28px;align-items:start;padding-block:18px 8px}
 .strip{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 10px;padding:4px 2px 10px;min-width:0}
-.thumb{flex:0 0 auto;width:112px;border:0;padding:0;background:none;color:var(--ink);text-align:left;cursor:pointer;font:500 13px/1.25 var(--body);display:flex;flex-direction:column;justify-content:flex-start}
-.thumb img{display:block;width:112px;height:63px;object-fit:cover;border-radius:9px;border:2px solid transparent}
+.thumb{flex:0 0 auto;width:104px;border:0;padding:0;background:none;color:var(--ink);text-align:left;cursor:pointer;font:500 13px/1.25 var(--body);display:flex;flex-direction:column;justify-content:flex-start}
+.thumb img{display:block;width:104px;height:59px;object-fit:cover;border-radius:9px;border:2px solid transparent}
 .thumb[aria-pressed="true"] img{border-color:var(--sky)}
 .thumb span{display:block;margin-top:5px;color:var(--muted)}
 .thumb[aria-pressed="true"] span{color:var(--ink);font-weight:600}
@@ -87,6 +87,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:16p
 .dial .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
 
 section{padding-block:56px 8px}
+h2.sub{font-size:clamp(24px,2.6vw,30px);margin-top:44px}
 .get{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
 .plat{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;display:grid;gap:12px;align-content:start}
 .plat p{color:var(--muted)}
@@ -120,7 +121,7 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
     <p class="lede">Thirteen hand-built voxel scenes, from the Taj Mahal to Yosemite, play quietly behind your windows. The sun moves with your clock, kites circle the domes, boats cross the water, and every place has its own soft music.</p>
     <div class="cta">
       <a class="btn main" href="download/Wonders-Wallpaper-mac.dmg" id="dl-mac-top">Download for Mac<small>Apple silicon and Intel, macOS 14 or later</small></a>
-      <a class="btn alt" href="#windows">Get it for Windows<small>Windows 10 and 11</small></a>
+      <a class="btn alt" href="download/Wonders-Wallpaper-windows.zip" id="dl-win-top">Download for Windows<small>Windows 10 and 11</small></a>
     </div>
   </div>
 
@@ -155,8 +156,8 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
       </div>
       <div class="plat" id="windows">
         <h3>Windows</h3>
-        <p id="win-text">The Windows version is on its way.</p>
-        <a class="btn alt" href="#windows" id="dl-win" hidden>Download for Windows<small id="win-size"></small></a>
+        <p id="win-text">For Windows 10 and 11. It lives in the taskbar corner next to the clock, with the same scenes, time of day and music. This is the first Windows release, so if anything looks wrong, the app's log helps us fix it.</p>
+        <a class="btn alt" href="download/Wonders-Wallpaper-windows.zip" id="dl-win">Download for Windows<small id="win-size">Version 0.4.7, zip file, 4 MB</small></a>
       </div>
     </div>
   </section>
@@ -181,7 +182,13 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
       <li>Click the new icon in the menu bar to choose a scene, set the time of day and the music volume.</li>
     </ol>
     <p class="note">If macOS still won't open it, go to System Settings, then Privacy &amp; Security, scroll down and click Open Anyway next to Wonders Wallpaper.</p>
-    <div id="win-install"></div>
+    <h2 class="sub">Install on Windows</h2>
+    <ol class="steps">
+      <li>Right-click the downloaded zip file and choose Extract All.</li>
+      <li>Open the Wonders Wallpaper folder and double-click WondersWallpaper.exe. If Windows says it protected your PC, click More info, then Run anyway. It only asks the first time.</li>
+      <li>Click the icon in the taskbar corner (under the small up arrow if it's hidden) to choose a scene, the time of day and the music. Turn on Start with Windows to keep it after a restart.</li>
+    </ol>
+    <p class="note">Keep WondersWallpaper.exe in its folder, next to the Scenes folder. The scenes use Microsoft Edge WebView2, which comes with Windows 11 and up-to-date Windows 10.</p>
   </section>
 
   <footer><span>Wonders Wallpaper <span id="ver">0.4.7</span></span><span>Scenes are artistic voxel recreations, based on public photographs of each place.</span></footer>
@@ -208,7 +215,7 @@ function choose(i,push){var s=SCENES[i];current=i;
   frame.src='scenes/'+s[0]+'/scene.html?mode=live&hour='+s[3]+'&audio=0&fps='+(small?30:60);
   if(push)try{history.replaceState(null,'','#'+s[0]);}catch(e){}}
 SCENES.forEach(function(s,i){var b=document.createElement('button');b.type='button';b.className='thumb';b.id='scene-'+s[0];b.setAttribute('aria-pressed','false');
-  b.innerHTML='<img alt="" loading="lazy" width="112" height="63" src="scenes/'+s[0]+'/thumbnail.png"><span></span>';b.lastChild.textContent=s[1];
+  b.innerHTML='<img alt="" loading="lazy" width="104" height="59" src="scenes/'+s[0]+'/thumbnail.png"><span></span>';b.lastChild.textContent=s[1];
   b.addEventListener('click',function(){choose(i,true);});strip.appendChild(b);});
 frame.addEventListener('load',function(){var a=api();if(a&&a.setHour)a.setHour(+hour.value);});
 hour.addEventListener('input',function(){setHour(+hour.value);});

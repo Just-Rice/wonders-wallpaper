@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Wonders Wallpaper for Windows. Targets .NET Framework 4.8, which ships with Windows 10 and 11, so nothing extra
+       has to be installed; the scenes run in Microsoft Edge WebView2, which is also part of Windows 10/11.
+       Built on macOS with the .NET SDK:  dotnet build -c Release  (see build-windows.sh). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>10</LangVersion>
+    <AssemblyName>WondersWallpaper</AssemblyName>
+    <RootNamespace>WondersWallpaper</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Version>0.4.7</Version>
+    <Product>Wonders Wallpaper</Product>
+    <Description>Live voxel scenes of the world's wonders behind your desktop icons</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
