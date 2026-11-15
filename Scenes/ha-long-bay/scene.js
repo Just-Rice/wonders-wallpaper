@@ -78,8 +78,8 @@ W.start({
     B.heightfield({x0:-5240,z0:-5200,nx:437,nz:126,cell:24,step:6,mask:function(x,z){return!farR(x,z);},h:H,top:topC,side:mkSide(24),floor:-20});
     var g=B.grid(0.5),fg=B.grid(0.25),r=W.rng(9);
     /* the summit's own trees along the bottom of the view, one taller on the right as in the photo */
-    for(var i=0;i<30;i++){var tx=-30+i*2.1+r()*2,tz=-15-r()*6;W.tree(fg,'jungle',tx,H(tx,tz)-0.5,tz,0.95+r()*0.3,i*7+1,{trunk:P.trunk,leaf:[P.l1,P.l2,P.l3,P.l4]});}
-    W.tree(fg,'jungle',11,H(11,-20)-0.5,-20,1.7,77,{trunk:P.trunk,leaf:[P.l2,P.l3,P.l4]});
+    for(var i=0;i<64;i++){var tx=-36+i*1.15+r()*1.5,tz=-14-r()*8;W.tree(fg,r()<0.25?'bush':'jungle',tx,H(tx,tz)-0.5,tz,0.6+r()*0.38,i*7+1,{trunk:P.trunk,leaf:[P.l1,P.l2,P.l3,P.j2]});}
+    W.tree(fg,'jungle',11,H(11,-20)-0.5,-20,1.5,77,{trunk:P.trunk,leaf:[P.l1,P.l2,P.l3]});
     for(i=0;i<60;i++){var a=r()*6.283,d=26+r()*50,bx0=Math.cos(a)*d,bz0=Math.sin(a)*d;if(bz0>-8)continue;W.tree(g,'jungle',bx0,H(bx0,bz0)-0.5,bz0,1.1+r()*0.8,i*13+5,{trunk:P.trunk,leaf:[P.j1,P.j2,P.j3,P.l2]});}
     /* a few boats stay at anchor close under the islands; the rest are under way (see extras) */
     var roofs=[P.boatB,P.boatR,P.boatG,P.boatW,P.boatB];

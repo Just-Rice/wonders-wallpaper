@@ -605,9 +605,9 @@ W.start=function(cfg){
     var u=skyMat.uniforms;u.uZen.value.copy(zen);u.uHor.value.copy(hor);u.uSunCol.value.copy(sunC);u.uSunDir.value.copy(sunDir);u.uMoonDir.value.copy(moonDir);u.uNight.value=night;u.uStorm.value=storm;u.uFlash.value=flash;
     glowU.value=glow;
     if(waterMat){var wu=waterMat.uniforms;wu.uSunDir.value.copy(sunDir);wu.uSunCol.value.copy(sunC);wu.uSunI.value=smoothSun(e)*(1-storm*0.9);
-      wu.uLight.value=0.35+hi*0.9+si*Math.max(sunDir.y,0)*0.6+0.05;wu.uFog.value.copy(scene.fog.color);wu.uFogN.value=scene.fog.near;wu.uFogF.value=scene.fog.far;}
+      wu.uLight.value=(0.35+hi*0.9+si*Math.max(sunDir.y,0)*0.6+0.05)*(1-0.45*night);wu.uFog.value.copy(scene.fog.color);wu.uFogN.value=scene.fog.near;wu.uFogF.value=scene.fog.far;}
     if(lamps){lamps.material.opacity=Math.max(night,storm*0.8)*0.95*(LA.flicker?0.82+0.18*hash3(Math.floor(performance.now()/90),3,1):1);lamps.visible=lamps.material.opacity>0.01;}
-    if(cloudMesh){var cm=cloudMesh.material,dayK=1-night;if(storm)cm.color.setHex(0x7d838c);else cm.color.setRGB(1,1,1).lerp(sunC,0.35*low);cm.emissive.copy(cm.color).multiplyScalar(0.5*dayK*(1-storm*0.45));}
+    if(cloudMesh){var cm=cloudMesh.material,dayK=1-night;if(storm)cm.color.setHex(CL.stormColor||0x7d838c);else cm.color.setRGB(1,1,1).lerp(sunC,0.35*low);cm.emissive.copy(cm.color).multiplyScalar(0.5*dayK*(1-storm*0.45));}
     if(rain)rain.material.uniforms.uLight.value=0.4+hi;
     timeUs.forEach(function(tu){tu.uLight.value=0.35+hi+si*0.4;});
     if(si>0.05){var moved=lastShadow.angleTo(sunDir);if(moved>0.0015||shadowAge>1e8){renderer.shadowMap.needsUpdate=true;lastShadow.copy(sunDir);shadowAge=0;}}
