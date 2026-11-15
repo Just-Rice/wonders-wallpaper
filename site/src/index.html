@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wonders Wallpaper</title>
+<meta name="description" content="Live voxel scenes of the world's wonders behind your desktop icons. The sun follows your clock, birds circle, boats cross the water, and every place has its own music. Free for Mac and Windows.">
+<meta property="og:title" content="Wonders Wallpaper">
+<meta property="og:description" content="Live voxel scenes of the world's wonders behind your desktop icons.">
+<meta property="og:image" content="scenes/taj-mahal/thumbnail.png">
+<meta name="theme-color" content="#2f6fc4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232f6fc4'/%3E%3Crect x='10' y='3' width='3' height='3' fill='%23ffd27a'/%3E%3Cpath d='M2 13h12v-2h-2V9h-2V7H8v2H6v2H4v2z' fill='%23f2ede2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* Layout: a headline column, then the hero "desktop" (a live scene behind fake desktop icons) with its scene strip and
+   time-of-day dial, then downloads, what it does, and install steps, all on one left-aligned 1120px column.
+   The page has a day and a night palette, following the visitor's light or dark setting. */
+:root{
+  --paper:#f3f6f9; --ink:#17202f; --muted:#56627a; --line:#d5dde7; --sky:#2f6fc4; --sky-ink:#ffffff;
+  --sand:#e8b38d; --sand-ink:#3b2416; --panel:#ffffff; --pine:#2b4a33; --glass:rgba(255,255,255,.72); --glass-ink:#1a2130;
+  --display:'Bricolage Grotesque','Avenir Next Condensed','Arial Narrow',system-ui,sans-serif;
+  --body:'Figtree','Avenir Next','Segoe UI',system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#0f1630; --ink:#e9eef7; --muted:#9aa7c2; --line:#26304f; --sky:#6ea2ee; --sky-ink:#0b1430;
+  --sand:#e8b38d; --sand-ink:#2a170c; --panel:#151e3d; --pine:#8fc39a; --glass:rgba(20,26,48,.7); --glass-ink:#e9eef7; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.6 var(--body)}
+a{color:var(--sky)}
+.col{max-width:1120px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+h1,h2,h3{font-family:var(--display);font-weight:800;line-height:1.05;margin:0;text-wrap:balance;letter-spacing:-0.015em}
+h1{font-size:clamp(40px,6.4vw,76px);max-width:15ch}
+h2{font-size:clamp(28px,3.4vw,40px);margin-bottom:18px}
+h3{font-size:21px;font-weight:700;letter-spacing:0}
+p{margin:0}
+.lede{font-size:clamp(18px,1.6vw,20px);color:var(--muted);max-width:58ch}
+
+header.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:22px}
+.brand{display:flex;align-items:center;gap:10px;font:700 18px var(--display);color:var(--ink);text-decoration:none}
+.brand svg{width:28px;height:28px}
+.top nav{display:flex;gap:22px;font-weight:500}
+.top nav a{color:var(--muted);text-decoration:none}.top nav a:hover{color:var(--ink)}
+
+.intro{display:grid;gap:22px;padding-block:28px 34px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;flex-direction:column;justify-content:center;gap:1px;padding:12px 22px;border-radius:14px;text-decoration:none;font:600 17px var(--body);border:2px solid transparent;min-height:56px}
+.btn small{font:500 13px var(--body);opacity:.8}
+.btn.main{background:var(--sky);color:var(--sky-ink)}
+.btn.alt{border-color:var(--line);color:var(--ink);background:var(--panel)}
+.btn:hover{filter:brightness(1.06)}
+.btn:focus-visible,.thumb:focus-visible,.dial input:focus-visible,.top a:focus-visible{outline:3px solid var(--sand);outline-offset:3px}
+
+/* ---- the desktop ---- */
+.desk{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:16/9;background:#2a3d5c;box-shadow:0 30px 60px -30px rgba(20,30,60,.55);isolation:isolate}
+.desk iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.menubar{position:absolute;left:0;right:0;top:0;height:28px;display:flex;align-items:center;gap:18px;padding:0 14px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--glass-ink);font:500 13px var(--body);z-index:2}
+.menubar .app{font-weight:700}
+.menubar .sp{flex:1}
+.menubar .ours{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;background:rgba(47,111,196,.18)}
+.menubar .ours svg{width:15px;height:15px}
+.icons{position:absolute;right:18px;top:46px;display:grid;gap:14px;z-index:2;justify-items:center}
+.icons figure{margin:0;display:grid;justify-items:center;gap:4px;width:84px}
+.icons .ico{width:52px;height:40px;border-radius:5px 5px 7px 7px;background:linear-gradient(#7fb2ec,#4f8ad8);position:relative;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.icons .ico::before{content:"";position:absolute;left:0;top:-6px;width:22px;height:9px;border-radius:4px 4px 0 0;background:#6aa2e6}
+.icons .ico.doc{width:38px;height:48px;border-radius:3px;background:#fbfbfd}
+.icons .ico.doc::before{display:none}
+.icons figcaption{font:500 12px/1.2 var(--body);color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);text-align:center}
+.where{position:absolute;left:16px;bottom:14px;z-index:2;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6);font:600 15px var(--body)}
+.where span{display:block;font-weight:500;font-size:13px;opacity:.9}
+.desk.still .live-note{display:block}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px 28px;align-items:start;padding-block:18px 8px}
+.strip{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 10px;padding:4px 2px 10px;min-width:0}
+.thumb{flex:0 0 auto;width:112px;border:0;padding:0;background:none;color:var(--ink);text-align:left;cursor:pointer;font:500 13px/1.25 var(--body);display:flex;flex-direction:column;justify-content:flex-start}
+.thumb img{display:block;width:112px;height:63px;object-fit:cover;border-radius:9px;border:2px solid transparent}
+.thumb[aria-pressed="true"] img{border-color:var(--sky)}
+.thumb span{display:block;margin-top:5px;color:var(--muted)}
+.thumb[aria-pressed="true"] span{color:var(--ink);font-weight:600}
+.dial{display:grid;gap:6px}
+.dial label{font-weight:600;display:flex;justify-content:space-between}
+.dial output{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
+.dial input{width:100%;accent-color:var(--sky)}
+.dial .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+
+section{padding-block:56px 8px}
+.get{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.plat{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;display:grid;gap:12px;align-content:start}
+.plat p{color:var(--muted)}
+.plat .btn{justify-self:start}
+.does{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 40px;margin:0}
+.does div{display:grid;gap:4px;align-content:start}
+.does dt{font:700 19px var(--display)}
+.does dd{margin:0;color:var(--muted)}
+.steps{margin:0;padding-left:1.3em;display:grid;gap:10px;max-width:68ch}
+.steps li::marker{font-weight:700;color:var(--sky)}
+.note{color:var(--muted);font-size:15px;max-width:68ch;margin-top:14px}
+footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+@media (max-width:760px){
+  .controls{grid-template-columns:minmax(0,1fr)}
+  .strip{flex-wrap:nowrap;overflow-x:auto}
+  .icons{display:none}.top nav{display:none}
+  .menubar .hide-s{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="col">
+  <header class="top">
+    <a class="brand" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#2f6fc4"/><rect x="10" y="3" width="3" height="3" fill="#ffd27a"/><path d="M2 13h12v-2h-2V9h-2V7H8v2H6v2H4v2z" fill="#f2ede2"/></svg>Wonders Wallpaper</a>
+    <nav><a href="#download">Download</a><a href="#what">What it does</a><a href="#install">Install</a></nav>
+  </header>
+
+  <div class="intro">
+    <h1>The world's wonders, alive behind your desktop icons</h1>
+    <p class="lede">Thirteen hand-built voxel scenes, from the Taj Mahal to Yosemite, play quietly behind your windows. The sun moves with your clock, kites circle the domes, boats cross the water, and every place has its own soft music.</p>
+    <div class="cta">
+      <a class="btn main" href="download/Wonders-Wallpaper-mac.dmg" id="dl-mac-top">Download for Mac<small>Apple silicon and Intel, macOS 14 or later</small></a>
+      <a class="btn alt" href="#windows">Get it for Windows<small>Windows 10 and 11</small></a>
+    </div>
+  </div>
+
+  <div class="desk" id="desk">
+    <iframe id="scene" title="Live scene" src="about:blank" loading="eager" allow="autoplay"></iframe>
+    <div class="menubar" aria-hidden="true"><span class="app">Finder</span><span class="hide-s">File</span><span class="hide-s">Edit</span><span class="hide-s">View</span><span class="hide-s">Window</span><span class="sp"></span>
+      <span class="ours"><svg viewBox="0 0 16 16"><rect x="10" y="3" width="3" height="3" fill="#e8a33a"/><path d="M2 13h12v-2h-2V9h-2V7H8v2H6v2H4v2z" fill="currentColor"/></svg><span id="mb-name">Taj Mahal</span></span><span id="mb-clock">5:20 PM</span></div>
+    <div class="icons" aria-hidden="true">
+      <figure><div class="ico"></div><figcaption>Projects</figcaption></figure>
+      <figure><div class="ico"></div><figcaption>Photos 2026</figcaption></figure>
+      <figure><div class="ico doc"></div><figcaption>Trip notes.txt</figcaption></figure>
+    </div>
+    <p class="where" id="where">Taj Mahal<span>Agra, India</span></p>
+  </div>
+
+  <div class="controls">
+    <div class="strip" id="strip" role="group" aria-label="Choose a scene"></div>
+    <div class="dial">
+      <label for="hour">Time of day <output id="hour-out" for="hour">5:20 pm</output></label>
+      <input type="range" id="hour" min="5" max="23.5" step="0.05" value="17.33">
+      <div class="ends"><span>Dawn</span><span>Noon</span><span>Night</span></div>
+    </div>
+  </div>
+
+  <section id="download">
+    <h2>Download</h2>
+    <div class="get">
+      <div class="plat">
+        <h3>Mac</h3>
+        <p>One download runs natively on Apple silicon and Intel Macs with macOS 14 Sonoma or later. It sits in the menu bar, and it updates its own copy when you install a new version.</p>
+        <a class="btn main" href="download/Wonders-Wallpaper-mac.dmg" id="dl-mac">Download for Mac<small id="mac-size">Version 0.4.7, disk image, 5 MB</small></a>
+      </div>
+      <div class="plat" id="windows">
+        <h3>Windows</h3>
+        <p id="win-text">The Windows version is on its way.</p>
+        <a class="btn alt" href="#windows" id="dl-win" hidden>Download for Windows<small id="win-size"></small></a>
+      </div>
+    </div>
+  </section>
+
+  <section id="what">
+    <h2>What it does</h2>
+    <dl class="does">
+      <div><dt>Follows your clock</dt><dd>Each scene goes from dawn light to golden hour to a moonlit night with your computer's time. You can also pin it to your favourite hour.</dd></div>
+      <div><dt>Every place moves</dt><dd>Kites ride thermals over the Taj, starlings swirl above the Colosseum, gondolas glide down the Grand Canal, koi circle the pond and storm waves break on the lighthouse.</dd></div>
+      <div><dt>Music for each scene</dt><dd>A gentle score is generated live for every place, with the sounds of water, wind and birds. Turn it up, down or off from the menu bar.</dd></div>
+      <div><dt>Easy on your computer</dt><dd>It pauses when windows cover the desktop, lets you cap the frame rate, and can fill every display or just one.</dd></div>
+      <div><dt>Built from real photographs</dt><dd>Every centrepiece was measured against a real photo of the place, so the proportions of the dome, the arches and the cliffs are true to life.</dd></div>
+      <div><dt>Free, and stays on your computer</dt><dd>No account and no tracking. The scenes are part of the app and run offline.</dd></div>
+    </dl>
+  </section>
+
+  <section id="install">
+    <h2>Install on a Mac</h2>
+    <ol class="steps">
+      <li>Open the downloaded disk image and drag Wonders Wallpaper into Applications.</li>
+      <li>The first time, Control-click Wonders Wallpaper in Applications and choose Open, then Open again. macOS asks once because the app isn't from the App Store.</li>
+      <li>Click the new icon in the menu bar to choose a scene, set the time of day and the music volume.</li>
+    </ol>
+    <p class="note">If macOS still won't open it, go to System Settings, then Privacy &amp; Security, scroll down and click Open Anyway next to Wonders Wallpaper.</p>
+    <div id="win-install"></div>
+  </section>
+
+  <footer><span>Wonders Wallpaper <span id="ver">0.4.7</span></span><span>Scenes are artistic voxel recreations, based on public photographs of each place.</span></footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+var SCENES=[
+  ['taj-mahal','Taj Mahal','Agra, India',17.3],['great-wall','Great Wall of China','China',16.4],['petra','Petra','Jordan',17.9],
+  ['colosseum','Colosseum','Rome, Italy',17.3],['chichen-itza','Chichén Itzá','Yucatán, Mexico',17.3],['machu-picchu','Machu Picchu','Cusco, Peru',17.0],
+  ['christ-the-redeemer','Christ the Redeemer','Rio de Janeiro, Brazil',17.2],['venice','Venice','Italy',17.3],['ha-long-bay','Ha Long Bay','Vietnam',17.2],
+  ['yosemite','Yosemite Valley','California',17.2],['angkor-wat','Angkor Wat','Cambodia',17.3],['koi-pond','Koi Pond','Japanese garden',17.2],['lighthouse-storm','Lighthouse in a Storm','Open sea',17.3]];
+var frame=document.getElementById('scene'),strip=document.getElementById('strip'),hour=document.getElementById('hour'),out=document.getElementById('hour-out');
+var where=document.getElementById('where'),mbName=document.getElementById('mb-name'),mbClock=document.getElementById('mb-clock'),current=null;
+function fmt(h,cap){var hh=Math.floor(h),mm=Math.round((h-hh)*60);if(mm===60){hh++;mm=0;}var am=hh<12||hh>=24,h12=((hh+11)%12)+1;return h12+':'+(mm<10?'0':'')+mm+' '+(cap?(am?'AM':'PM'):(am?'am':'pm'));}
+function api(){try{return frame.contentWindow&&frame.contentWindow.WallpaperScene;}catch(e){return null;}}
+function setHour(h){out.textContent=fmt(h);mbClock.textContent=fmt(h,true);var a=api();if(a&&a.setHour)a.setHour(h);}
+function choose(i,push){var s=SCENES[i];current=i;
+  [].forEach.call(strip.children,function(b,k){b.setAttribute('aria-pressed',k===i);});
+  where.firstChild.nodeValue=s[1];where.lastChild.textContent=s[2];mbName.textContent=s[1];
+  hour.value=s[3];out.textContent=fmt(s[3]);mbClock.textContent=fmt(s[3],true);
+  var small=window.matchMedia('(max-width:760px)').matches;
+  frame.src='scenes/'+s[0]+'/scene.html?mode=live&hour='+s[3]+'&audio=0&fps='+(small?30:60);
+  if(push)try{history.replaceState(null,'','#'+s[0]);}catch(e){}}
+SCENES.forEach(function(s,i){var b=document.createElement('button');b.type='button';b.className='thumb';b.id='scene-'+s[0];b.setAttribute('aria-pressed','false');
+  b.innerHTML='<img alt="" loading="lazy" width="112" height="63" src="scenes/'+s[0]+'/thumbnail.png"><span></span>';b.lastChild.textContent=s[1];
+  b.addEventListener('click',function(){choose(i,true);});strip.appendChild(b);});
+frame.addEventListener('load',function(){var a=api();if(a&&a.setHour)a.setHour(+hour.value);});
+hour.addEventListener('input',function(){setHour(+hour.value);});
+var start=0,h=(location.hash||'').slice(1);SCENES.forEach(function(s,i){if(s[0]===h)start=i;});
+/* only start the 3D scene once the desktop is on screen, so the page itself loads fast */
+if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){if(es[0].isIntersecting){io.disconnect();choose(start,false);}});io.observe(document.getElementById('desk'));}else choose(start,false);
+})();
+</script>
+</body>
+</html>

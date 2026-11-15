@@ -108,7 +108,7 @@ W.start({
   water:{y:0,rects:[[-500,-1500,600,90]],deep:0x2c4743,shallow:0x587a71,refl:0.85,clarity:0.94,steep:0.04,len:3.2,dir:1.5,distort:0.03},
   sun:{az:[-0.5,2.2],tint:[1,0.78,0.52],amt:0.8,boost:1.25,ambient:1.3},
   sky:{horizon:'#f0ece4',amt:0.85,zenith:'#b4c5d4',zamt:0.8},
-  birds:{n:14,center:[0,-170],ringR:45,ringH:44,spreadR:10,spreadH:8,scale:1.0},
+  birds:{kind:'gull',n:10,center:[0,-150],ringR:22,rz:70,ringH:27,spreadH:7,scale:1.1},
   clouds:{n:14,y:[160,300],z:[-1500,-500],span:2200,size:2.6,seed:3},
   lamps:{pts:LAMPS,color:0xffc070,size:3.4},
   music:{root:55,scale:[0,2,4,5,7,9,11],step:0.36,density:0.5,lead:'pluck',tone:{bright:0.8,decay:0.994},pad:true,padLp:1100,nature:['water','birds']},
@@ -143,8 +143,9 @@ W.start({
     for(z=-58;z>-100;z-=7.5)for(var k2=0;k2<2;k2++)if(r()<0.75)pole(fg,bankR(z)-1.5-k2*4-r()*2.5,z+r()*4,2.2+r()*1.2,r()<0.3?2:0);
     for(z=-34;z>-240;z-=13.5){if(z<-78&&z>-128)continue;var lx=bankL(z)+1.5;if(r()<0.7)gondolaShape(fg,lx,z-6,false,r()<0.7);else{fg.fill(lx-1.1,lx+1.1,-0.4,0.9,z-9,z-3,function(x,y,zz){var t=(zz-z+6)/3,w=1.05*(1-Math.pow(Math.abs(t),3));return Math.abs(x-lx)<w?(y>0.5?P.white:P.deckW):-1;});}
       if(r()<0.5)gondolaShape(fg,lx+2.2,z-6.5,false,true);pole(fg,bankL(z)+0.5,z,3,r()<0.5?2:0);pole(fg,bankL(z)+4.2,z,2.6,0);}
-    vapShape(fg,bankR(-168)-3.4,-172);vapShape(fg,bankR(-168)-9.5,-166);fg.box(bankR(-170),bankR(-170)+0.1,0,0.1,-170,-169.9,P.pont);
-    g.box(bankR(-170)-0.8,bankR(-170),0.2,0.9,-184,-156,P.pont);
+    /* the vaporetto stop on this bank lies well clear of the gondola mooring (which ends at z = -161) */
+    vapShape(fg,bankR(-198)-3.4,-200);vapShape(fg,bankR(-198)-9.6,-193);
+    g.box(bankR(-198)-0.8,bankR(-198),0.2,0.9,-212,-181,P.pont);
     LAMPS.forEach(function(l){fg.box(l[0]-0.1,l[0]+0.1,1.25,4,l[2]-0.1,l[2]+0.1,P.winDark);fg.box(l[0]-0.25,l[0]+0.25,4,4.6,l[2]-0.25,l[2]+0.25,P.lamp);});
     /* the two obelisks on the palace at the bend, the brick campanile and a dome on the skyline */
     [30,40].forEach(function(ox){g.fill(ox-1,ox+1,23,34,-478,-476,function(x,y,zz){var s=1-(y-23)/11*0.85;return Math.abs(x-ox)<s&&Math.abs(zz+477)<s?P.trim:-1;});});

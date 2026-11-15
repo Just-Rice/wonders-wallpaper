@@ -49,7 +49,7 @@ W.start({
   fog:{near:520,far:2800},
   shadow:{center:[-10,20,70],r:175},
   water:{y:-0.3,rects:[[-150,280,-18,366]],deep:0x2f3d36,shallow:0x5b6a5a,refl:1.05,clarity:0.97,steep:0.02,len:3,dir:0.4,distort:0.015},
-  birds:{n:18,center:[0,0],ringR:60,ringH:78,scale:1.3},
+  birds:{kind:'egret',n:7,center:[0,0],ringH:18,spreadH:9,scale:0.6,depth:[0.2,0.6]},
   clouds:{n:26,y:[120,330],z:[-1300,-350],span:2400,size:3.2,seed:4},
   music:{root:52,scale:[0,1,3,7,8],step:0.5,density:0.45,lead:'gamelan',drone:true,nature:['birds','crickets']},
   sun:{az:[2.95,0.3],tint:[1,0.76,0.48],amt:0.85,boost:1.3,ambient:1.6},

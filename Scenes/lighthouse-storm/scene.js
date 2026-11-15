@@ -19,7 +19,7 @@ W.start({
   fog:{near:120,far:900},
   shadow:{center:[0,20,0],r:50},
   water:{y:0,rects:[[-330,-450,330,130]],deep:0x14242b,shallow:0x3a5a5e,refl:0.45,clarity:1,steep:0.22,len:52,dir:2.2,distort:0.05,swell:1,foam:0.6,segs:2,speed:0.8},
-  birds:null,
+  birds:{kind:'gull',pattern:'hang',storm:true,wind:[-1,-0.2],n:7,center:[-6,-4],ringR:22,rz:18,ringH:24,spreadH:7,scale:1.0},
   clouds:{n:120,y:[110,185],z:[-1400,-50],span:2600,size:3.4,seed:21,stormColor:0x4a5058},
   sun:{az:[0.5,-0.5],ambient:1.8,boost:2.2},
   storm:{level:0.92,rain:{center:[0,40,30],size:[240,120,200],n:4200},lightning:true,boltCenter:[80,0,-420]},

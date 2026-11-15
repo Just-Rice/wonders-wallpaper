@@ -50,7 +50,7 @@ W.start({
   camera:{pos:[40,8,56],target:[0,18,0],fov:58,yawSway:0.02,riseSway:0.8},
   fog:{near:240,far:1500},
   shadow:{center:[10,12,-10],r:95},
-  birds:{n:14,center:[0,0],ringR:40,ringH:48,scale:0.9},
+  birds:{kind:'swallow',n:12,center:[0,22],ringR:34,rz:28,ringH:16,spreadH:8,scale:1.25},
   music:{root:57,scale:[0,3,5,7,10],step:0.42,density:0.45,lead:'mallet',second:'flute',pad:false,nature:['birds','crickets','wind']},
   sun:{az:[1.15,-0.7],tint:[1,0.86,0.66],amt:0.6,boost:1.25,ambient:1.2},
   loopHour:9.0,

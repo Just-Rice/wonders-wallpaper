@@ -3,13 +3,18 @@
 set -euo pipefail
 cd "${0:A:h}"
 NAME="Wonders Wallpaper"
-VERSION="0.4.6"
+VERSION="0.4.7"
 APP="build/$NAME.app"
 rm -rf "$APP" build/dmg "build/$NAME.dmg"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-swiftc -O -target arm64-apple-macos14 -framework AppKit -framework WebKit -framework ServiceManagement \
-  Sources/*.swift -o "$APP/Contents/MacOS/WondersWallpaper"
+# One universal binary: native on Apple silicon (arm64) and on Intel Macs (x86_64).
+for ARCH in arm64 x86_64; do
+  swiftc -O -target $ARCH-apple-macos14 -framework AppKit -framework WebKit -framework ServiceManagement \
+    Sources/*.swift -o "build/WondersWallpaper-$ARCH"
+done
+lipo -create build/WondersWallpaper-arm64 build/WondersWallpaper-x86_64 -output "$APP/Contents/MacOS/WondersWallpaper"
+rm -f build/WondersWallpaper-arm64 build/WondersWallpaper-x86_64
 
 cp -R Scenes "$APP/Contents/Resources/Scenes"
 [[ -f icon/AppIcon.icns ]] && cp icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"

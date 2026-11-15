@@ -15,7 +15,7 @@
      fog             {near, far}
      sun             {yaw}               extra rotation of the sun path (radians)
      shadow          {center:[x,y,z], r}  area that receives sun shadows
-     birds           {n, center:[x,z], ringR, ringH, spreadR, spreadH, scale} or null
+     birds           {kind, pattern, n, center:[x,z], ringR, ringH, spreadR, spreadH, scale, rz, storm, wind} or null (see the birds section)
      clouds          {n, y:[a,b], z:[a,b], span, size, seed} or null
      lamps           {pts:[[x,y,z]], color, size, flicker}
      storm           {level, rain:{center:[x,y,z], size:[w,h,d]}, lightning:true}
@@ -477,49 +477,164 @@ W.start=function(cfg){
     for(var k=0;k<c.parts.length;k++){var p=c.parts[k];_m.makeScale(p.sx,p.sy,p.sz);_m.setPosition(bx+p.dx,c.y+p.dy,c.z+p.dz);cloudMesh.setMatrixAt(n++,_m);}}
     cloudMesh.instanceMatrix.needsUpdate=true;}
 
-  /* -------- birds: fly in from the sides, circle the focal point spread at random round the ring -------- */
+  /* -------- birds --------
+     Seven species built from small boxes (a body, wings in two panels that flap and fold, a tail that twists in turns),
+     drawn as one instanced mesh per moving part. Each species flies its own natural pattern:
+       soar   kites and eagles: wide banked circles round the site, each bird on its own circle and height, mostly gliding
+       wheel  gulls: lazy looping figures over the water, flap and glide
+       hang   gulls in a gale: face into the wind and hang on it, blown about by gusts
+       dart   swallows: fast swooping loops low over the ground, quick flutters
+       cross  egrets: slow straight crossings from one side of the view to the other, alone or in short lines
+       murmur starlings: one cloud of birds that stretches and folds as it wheels over the site
+     Paths repeat exactly every 60 s, so the one-minute loop is seamless; in live mode the whole pattern also turns slowly.
+     Birds are placed so their paths never come within about a wingspan and a half of each other. They fly in from the
+     sides of the view when they first appear, and fly away at night (egrets simply stop crossing).
+     cfg.birds: {kind, pattern, n, center:[x,z], ringR, ringH, spreadR, spreadH, scale, rz, storm, wind:[x,z]} */
   var BD=cfg.birds===null?null:(cfg.birds||{}),birds=null;
+  var BK=(function(){
+    function root(){var g=new T.Group();g.userData.boxes=[];return g;}
+    function node(p,kind,s){var g=root();if(kind){g.userData.joint=kind;g.userData.s=s;}p.add(g);return g;}
+    function box(n,w,h,d,c,x,y,z){n.userData.boxes.push([w,h,d,c,x||0,y||0,z||0]);}
+    function wing(r,s,o){var sh=node(r,'sh',s);sh.position.set(o.sx||0.05,o.sy||0.1,s*(o.sz||0.16));box(sh,o.c1,o.t||0.07,o.l1,o.col1,o.x1||0,0,s*o.l1/2);
+      var el=node(sh,'el',s);el.position.set(o.sweep||0,0,s*o.l1);
+      if(o.l2){box(el,o.c2,o.t||0.07,o.l2,o.col2||o.col1,o.x2||0,0,s*o.l2/2);
+        if(o.tip)box(el,o.c2,(o.t||0.07)+0.005,o.tip,o.tipCol,o.x2||0,0,s*(o.l2-o.tip/2));
+        if(o.fingers){for(var i=0;i<o.fingers;i++){var f=(i/(o.fingers-1))-0.5,g=node(el);g.position.set((o.x2||0)-f*o.c2*0.85,0,s*o.l2);g.rotation.y=s*f*0.5;box(g,o.fw||0.12,0.05,o.fl||0.5,o.fcol||o.col2||o.col1,0,0,s*(o.fl||0.5)/2);}}}
+      if(o.back)el.rotation.y=s*o.back;el.userData.ry=el.rotation.y;}
+    var K={
+      plank:function(){var r=root();box(r,1.3,0.28,0.32,0x2a2f36);[1,-1].forEach(function(s){wing(r,s,{l1:1.5,c1:0.55,col1:0x30363e,sz:0.14});});
+        return{root:r,size:1,pattern:'soar',amp:0.9,amp2:0,freq:3.2,beats:4,glide:1.6,dih:0.12,dih2:0};},
+      kite:function(){var r=root();box(r,1.5,0.34,0.4,0x6b4a2e);box(r,0.36,0.3,0.32,0xb9a48a,0.9,0.04,0);box(r,0.16,0.1,0.12,0xe0b23c,1.14,-0.02,0);box(r,0.5,0.1,0.3,0x8a6a4a,0.2,-0.2,0);
+        var tail=node(r,'tail',1);tail.position.set(-0.7,0.02,0);[1,-1].forEach(function(s){var g=node(tail);g.rotation.y=s*0.2;box(g,0.95,0.06,0.28,0x8a5c36,-0.5,0,s*0.16);box(g,0.3,0.062,0.28,0x4a3220,-0.9,0,s*0.16);});
+        [1,-1].forEach(function(s){wing(r,s,{l1:1.25,c1:0.78,col1:0x7a5533,l2:1.15,c2:0.62,col2:0x6a4829,x2:-0.06,sweep:-0.06,fingers:4,fl:0.5,fw:0.11,fcol:0x33241a});});
+        return{root:r,size:1,pattern:'soar',amp:0.5,amp2:0.25,freq:1.7,beats:2,glide:3.4,dih:0.16,dih2:-0.2};},
+      gull:function(){var r=root();box(r,1.4,0.38,0.42,0xf4f4f0);box(r,0.36,0.34,0.34,0xf8f8f4,0.86,0.06,0);box(r,0.26,0.1,0.12,0xe9b72e,1.14,0.0,0);box(r,0.06,0.06,0.36,0x1e2227,0.95,0.12,0);box(r,0.5,0.06,0.44,0xf4f4f0,-0.92,0.02,0);
+        [1,-1].forEach(function(s){wing(r,s,{l1:1.15,c1:0.56,col1:0xb9c0c8,l2:1.4,c2:0.42,col2:0xaab2bb,x2:-0.1,sweep:-0.08,tip:0.42,tipCol:0x1e2227,back:0.12});});
+        return{root:r,size:0.9,pattern:'wheel',amp:0.6,amp2:0.3,freq:2.4,beats:3,glide:2.2,dih:0.3,dih2:-0.42};},
+      egret:function(){var r=root(),wh=0xfbfbf7;box(r,1.3,0.4,0.42,wh);box(r,0.3,0.3,0.22,wh,0.72,-0.04,0);box(r,0.34,0.2,0.2,wh,0.95,0.2,0);box(r,0.5,0.07,0.08,0xe9b72e,1.36,0.18,0);box(r,0.4,0.06,0.3,wh,-0.8,0.06,0);
+        [1,-1].forEach(function(s){box(r,1.35,0.06,0.06,0x2b2b2b,-1.3,-0.08,s*0.08);box(r,0.2,0.05,0.12,0x3a3a2e,-2.0,-0.1,s*0.08);});
+        [1,-1].forEach(function(s){wing(r,s,{l1:1.3,c1:0.88,col1:wh,l2:1.15,c2:0.74,col2:0xf2f2ec,x2:-0.04,tip:0.2,tipCol:0xe6e6de});});
+        return{root:r,size:1,pattern:'cross',amp:0.78,amp2:0.35,freq:1.3,beats:6,glide:0.9,dih:0.05,dih2:-0.1};},
+      swallow:function(){var r=root();box(r,1.2,0.26,0.32,0x1f2f55);box(r,0.9,0.12,0.3,0xe9e2d0,0.0,-0.16,0);box(r,0.3,0.26,0.28,0x1f2f55,0.7,0.03,0);box(r,0.2,0.12,0.24,0xa8402e,0.74,-0.1,0);box(r,0.14,0.06,0.08,0x22252b,0.92,0.02,0);
+        [1,-1].forEach(function(s){var g=node(r);g.position.set(-0.55,0,0);g.rotation.y=s*0.22;box(g,1.1,0.04,0.07,0x1a2748,-0.55,0,s*0.12);});
+        [1,-1].forEach(function(s){wing(r,s,{l1:0.8,c1:0.44,col1:0x24376a,l2:1.15,c2:0.26,col2:0x1a2748,x2:-0.05,sweep:-0.1,back:0.55,t:0.05});});
+        return{root:r,size:0.5,pattern:'dart',amp:0.95,amp2:0.3,freq:5.2,beats:6,glide:1.3,dih:0.1,dih2:-0.1};},
+      eagle:function(){var r=root(),br=0x3b2a1f;box(r,1.6,0.42,0.5,br);box(r,0.42,0.36,0.38,0xf0ede4,0.98,0.05,0);box(r,0.2,0.14,0.16,0xe6b52e,1.28,-0.02,0);box(r,0.1,0.12,0.14,0xe6b52e,1.36,-0.1,0);
+        var tail=node(r,'tail',1);tail.position.set(-0.8,0.02,0);box(tail,0.7,0.07,0.6,0xf0ede4,-0.35,0,0);box(tail,0.25,0.07,0.8,0xf0ede4,-0.72,0,0);
+        [1,-1].forEach(function(s){wing(r,s,{l1:1.4,c1:1.02,col1:0x46321f,l2:1.25,c2:0.96,col2:0x3b2a1f,x2:-0.02,fingers:6,fl:0.62,fw:0.13,fcol:0x231810});});
+        return{root:r,size:1.25,pattern:'soar',amp:0.42,amp2:0.2,freq:1.1,beats:2,glide:5.5,dih:0.07,dih2:0.12};},
+      starling:function(){var r=root();box(r,0.5,0.17,0.2,0x23262b);box(r,0.12,0.05,0.06,0xd9b23a,0.3,0,0);[1,-1].forEach(function(s){wing(r,s,{l1:0.5,c1:0.24,col1:0x2c3036,sz:0.09,sy:0.04,t:0.05});});
+        return{root:r,size:0.32,pattern:'murmur',amp:1.0,amp2:0,freq:7,beats:8,glide:0.5,dih:0.1,dih2:0};}};
+    /* bake: one merged, vertex-coloured geometry per moving part (the body and anything fixed to it, each wing panel, the tail) */
+    function bake(r){r.updateMatrixWorld(true);var parts=[],zmin=0,zmax=0,inv=new T.Matrix4(),rel=new T.Matrix4(),v=new T.Vector3(),nm=new T.Matrix3();
+      r.userData.part=true;r.traverse(function(n){if(n.userData.joint)n.userData.part=true;if(n.userData.part){n.userData.pi=parts.length;parts.push({node:n,pos:[],nrm:[],col:[],idx:[]});}});
+      var F=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+      r.traverse(function(n){var p=n;while(!p.userData.part)p=p.parent;var P=parts[p.userData.pi];inv.copy(p.matrixWorld).invert();
+        n.userData.boxes.forEach(function(b){rel.multiplyMatrices(inv,n.matrixWorld);nm.getNormalMatrix(rel);var c=new T.Color(b[3]);
+          F.forEach(function(f){var a=f[0]?[1,2]:(f[1]?[2,0]:[0,1]),base=P.pos.length/3;
+            for(var k=0;k<4;k++){var q=[0,0,0];q[f[0]?0:(f[1]?1:2)]=(f[0]||f[1]||f[2])*0.5;q[a[0]]=((k&1)?0.5:-0.5);q[a[1]]=((k&2)?0.5:-0.5);
+              v.set(b[4]+q[0]*b[0],b[5]+q[1]*b[1],b[6]+q[2]*b[2]).applyMatrix4(rel);P.pos.push(v.x,v.y,v.z);
+              var wv=v.clone().applyMatrix4(p.matrixWorld);zmin=Math.min(zmin,wv.z);zmax=Math.max(zmax,wv.z);
+              v.set(f[0],f[1],f[2]).applyMatrix3(nm).normalize();P.nrm.push(v.x,v.y,v.z);P.col.push(c.r,c.g,c.b);}
+            P.idx.push(base,base+1,base+3,base,base+3,base+2,base,base+3,base+1,base,base+2,base+3);});});});
+      parts.forEach(function(P){var g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(P.nrm,3));
+        g.setAttribute('color',new T.Float32BufferAttribute(P.col,3));g.setIndex(P.idx);P.geo=g;});
+      return{parts:parts,span:zmax-zmin};}
+    return{K:K,bake:bake};})();
   if(BD)birds=makeBirds(BD);
   function makeBirds(BD){
-    var NB=BD.n||34,S=BD.scale||1,CX=(BD.center||[0,0])[0],CZ=(BD.center||[0,0])[1],RING_R=BD.ringR||62,RING_H=BD.ringH||64,SPREAD_R=BD.spreadR||15,SPREAD_H=BD.spreadH||10,A=2*Math.PI;
-    var mesh=new T.InstancedMesh(new T.BoxGeometry(2.6*S,0.28*S,1*S).translate(1.3*S,0,0),new T.MeshBasicMaterial({color:BD.color||0x262a36}),NB*2);mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);
-    var ctr=new T.Vector3(CX,RING_H,CZ),dist=camPos.distanceTo(ctr),halfW=dist*Math.tan((CAM.fov||46)*Math.PI/360)*16/9;
-    var SPAWN=[],r=rng(17),i;for(i=0;i<NB;i++){var side=i%2?-1:1;SPAWN.push(ctr.clone().addScaledVector(camRight,side*(halfW*2.1+r()*halfW*0.9)).addScaledVector(camFwd,(-0.5+r()*0.9)*halfW*0.6).setY(RING_H-16+r()*22));}
-    var EXIT=ctr.clone().addScaledVector(camRight,-halfW*4.6).addScaledVector(camFwd,halfW*1.7).setY(RING_H+36);
-    var W0=0.11*62/RING_R,turns=clamp(Math.round(124/RING_R),1,3);
-    var LIVE=[],lr=rng(29);for(i=0;i<NB;i++)LIVE.push({ph:(lr()-0.5)*A,R:RING_R+(lr()-0.5)*2*SPREAD_R*0.7,hy:RING_H+(lr()-0.5)*2*SPREAD_H*0.7,bw:0.12+lr()*0.2,bph:lr()*6.3,dw:0.05+lr()*0.1,dph:lr()*6.3,flapF:7+lr()*5,gw:0.15+lr()*0.35,gph:lr()*6.3});
-    var LP=[],pr=rng(41);for(i=0;i<NB;i++)LP.push({off:hash3(i,3,1)-0.5,R:RING_R+(hash3(i,5,2)-0.5)*2*SPREAD_R*0.7,hy:RING_H+(hash3(i,6,4)-0.5)*2*SPREAD_H*0.7,dk:1+Math.floor(pr()*3),dph:pr(),rk:2+Math.floor(pr()*3),o2:pr(),flap:80+Math.floor(pr()*30),gk:2+Math.floor(pr()*3),go:pr()});
-    var bp=[],bv=[];for(i=0;i<NB;i++){bp.push(SPAWN[i].clone());bv.push(new T.Vector3());}
-    var state='gone',leaveT=0,arrive=0;
-    var _f=new T.Vector3(),_r=new T.Vector3(),_u=new T.Vector3(),_w=new T.Vector3(),_y=new T.Vector3(),_a=new T.Vector3(),_d=new T.Vector3(),_p=new T.Vector3(),_v=new T.Vector3(),_s=new T.Vector3();
-    function setBird(i,p,v,ang){_f.copy(v).normalize();_r.crossVectors(_f,UPV).normalize();_u.crossVectors(_r,_f);
-      for(var s=0;s<2;s++){_w.copy(_r).multiplyScalar((s?-1:1)*Math.cos(ang)).addScaledVector(_u,Math.sin(ang));_y.crossVectors(_f,_w);_m.makeBasis(_w,_y,_f);_m.setPosition(p.x,p.y,p.z);mesh.setMatrixAt(i*2+s,_m);}}
-    function flock(t,dt,leaving){
-      for(var i=0;i<NB;i++){var p=bp[i],v=bv[i],L=LIVE[i],a,rr;
-        if(leaving)_d.copy(EXIT).sub(p).multiplyScalar(0.4);
-        else{a=L.ph+W0*t+0.15*A*Math.sin(t*L.dw+L.dph);rr=L.R+0.3*SPREAD_R*Math.sin(t*L.dw*1.3+L.bph);
-          _d.set(CX+rr*Math.cos(a),L.hy+0.3*SPREAD_H*Math.sin(t*L.bw+L.bph),CZ+rr*Math.sin(a)).sub(p).multiplyScalar(0.4);_d.x+=-Math.sin(a)*rr*W0;_d.z+=Math.cos(a)*rr*W0;}
-        _a.copy(_d).sub(v).multiplyScalar(1.5);
-        for(var k=0;k<NB;k++){if(k===i)continue;var o=bp[k],dx=o.x-p.x,dy=o.y-p.y,dz=o.z-p.z,d2=dx*dx+dy*dy+dz*dz;if(d2<64*S*S&&d2>0.001){var inv=8*S*S/d2;_a.x-=dx*inv;_a.y-=dy*inv;_a.z-=dz*inv;}}
-        v.addScaledVector(_a,dt);var vmax=(leaving?26:22)*Math.max(0.6,RING_R/62),sp=v.length();if(sp>vmax)v.multiplyScalar(vmax/sp);else if(sp<5)v.multiplyScalar(5/Math.max(sp,0.01));}
-      for(i=0;i<NB;i++){var L2=LIVE[i];bp[i].addScaledVector(bv[i],dt);setBird(i,bp[i],bv[i],(0.1+0.65*sm(-0.35,0.35,Math.sin(t*L2.gw+L2.gph)))*Math.sin(t*L2.flapF+i*1.7));}
-      mesh.instanceMatrix.needsUpdate=true;}
-    function loopPos(i,phi,out){var L=LP[i],a=A*(turns*phi+L.off+0.15*Math.sin(A*(L.dk*phi+L.dph))),rr=L.R+0.3*SPREAD_R*Math.sin(A*(L.rk*phi+L.o2));
-      return out.set(CX+Math.cos(a)*rr,L.hy+0.3*SPREAD_H*Math.sin(A*(3*phi+L.dph)),CZ+Math.sin(a)*rr);}
+    var SP=BK.K[BD.kind||'plank'](),PAT=BD.pattern||SP.pattern,B=BK.bake(SP.root),TPL=SP.root;TPL.matrixAutoUpdate=false;
+    var NB=BD.n||(PAT==='murmur'?70:24),S=BD.scale||1,WS=5*SP.size*S/B.span,SPAN=5*SP.size*S,A=2*Math.PI;
+    var CX=(BD.center||[0,0])[0],CZ=(BD.center||[0,0])[1],RX=BD.ringR||62,RZ=BD.rz||RX,H=BD.ringH||64,SR=BD.spreadR||15,SH=BD.spreadH||10,R=RX;
+    var mat=new T.MeshLambertMaterial({vertexColors:true}),meshes=B.parts.map(function(P){var m=new T.InstancedMesh(P.geo,mat,NB);m.frustumCulled=false;m.count=NB;scene.add(m);return m;});
+    var JOINTS=[];TPL.traverse(function(n){if(n.userData.joint)JOINTS.push(n);});
+    var ctr=new T.Vector3(CX,H,CZ),dist=camPos.distanceTo(ctr),TANH=Math.tan((CAM.fov||46)*Math.PI/360)*16/9,halfW=dist*TANH;
+    var r=rng(17),i,k,PRM=[],GRP=[];
+    /* flap timing: a burst of beats then a glide, the cycle trimmed to divide 60 s */
+    var FL=SP.beats/SP.freq,CYC=60/Math.max(1,Math.round(60/(FL+SP.glide)));
+    function gen(i,rr){var q={};
+      if(PAT==='soar'){var ro=rr()*0.3*R,ao=rr()*A;q.cx=ro*Math.cos(ao);q.cz=ro*Math.sin(ao);q.r=R*(0.55+rr()*0.5);q.k=q.r<R*0.7&&rr()<0.5?2:1;q.dir=1;q.ph=rr()*A;
+        q.h=H+(rr()-0.5)*2*SH;q.hv=SH*(0.15+rr()*0.3);q.hk=1+Math.floor(rr()*2);q.hph=rr()*A;q.ecc=0.05+rr()*0.12;q.eph=rr()*A;}
+      else if(PAT==='wheel'||PAT==='dart'||PAT==='hang'){var sg=rr()<0.5?1:-1,D=PAT==='dart';
+        q.f1=sg*(D?3+Math.floor(rr()*4):(PAT==='hang'?1:1+Math.floor(rr()*2)));q.f2=(rr()<0.5?1:-1)*(D?7+Math.floor(rr()*5):2+Math.floor(rr()*3));q.f3=D?13+Math.floor(rr()*7):5+Math.floor(rr()*3);
+        q.a1=0.4+rr()*0.3;q.a2=0.12+rr()*0.2;q.a3=D?0.1:0.04;q.p1=rr()*A;q.p2=rr()*A;q.p3=rr()*A;q.ox=(rr()-0.5)*0.5;q.oz=(rr()-0.5)*0.5;
+        q.g1=1+Math.floor(rr()*(D?4:2));q.g2=D?6+Math.floor(rr()*4):3;q.q1=rr()*A;q.q2=rr()*A;q.b1=0.5+rr()*0.3;q.b2=D?0.3:0.15;q.yo=(rr()-0.5)*1.2;}
+      return q;}
+    function pathAt(q,t,o){var w=A*t/60;
+      if(PAT==='soar'){var a=q.dir*q.k*w+q.ph,rr=q.r*(1+q.ecc*Math.sin(2*a+q.eph));return o.set(CX+q.cx+rr*Math.cos(a),q.h+q.hv*Math.sin(q.hk*w+q.hph),CZ+q.cz+rr*Math.sin(a));}
+      var x=q.ox+q.a1*Math.cos(q.f1*w+q.p1)+q.a2*Math.cos(q.f2*w+q.p2)+q.a3*Math.sin(q.f3*w+q.p3),z=q.oz+q.a1*Math.sin(q.f1*w+q.p1)+q.a2*Math.sin(q.f2*w+q.p2)+q.a3*Math.cos(q.f3*w+q.p3);
+      var y=H+SH*(q.yo*0.5+q.b1*Math.sin(q.g1*w+q.q1)+q.b2*Math.sin(q.g2*w+q.q2));
+      if(PAT==='hang'){x*=0.6;z*=0.45;var gu=0.6*S*(Math.sin(A*7*t/60+q.p3)+0.5*Math.sin(A*13*t/60+q.p2));y+=gu;x+=gu*0.4/RX;}
+      return o.set(CX+RX*x,y,CZ+RZ*z);}
+    /* place the birds one by one, keeping each path at least DMIN from every path already placed */
+    var NS=240,DMIN=SPAN*1.5,SAMP=[],tmp=new Float32Array(NS*3),_p=new T.Vector3();
+    function sample(q,arr){for(var s=0;s<NS;s++){pathAt(q,s*60/NS,_p);arr[s*3]=_p.x;arr[s*3+1]=_p.y;arr[s*3+2]=_p.z;}}
+    function minD(arr){var m=1e9;for(var b=0;b<SAMP.length;b++){var o=SAMP[b];for(var s=0;s<NS;s++){var dx=arr[s*3]-o[s*3],dy=arr[s*3+1]-o[s*3+1],dz=arr[s*3+2]-o[s*3+2],d=dx*dx+dy*dy+dz*dz;if(d<m)m=d;}}return Math.sqrt(m);}
+    if(PAT==='cross'){
+      /* egrets: groups of one to three, each group on its own height and depth, crossing once a minute at its own time */
+      var ng=Math.max(1,Math.round(NB/1.8)),left=NB,gi;for(gi=0;gi<ng;gi++){var m=gi===ng-1?left:Math.max(1,Math.min(left-(ng-gi-1),1+Math.floor(r()*3)));left-=m;
+        var DEP=BD.depth||[0.55,1.25],depth=dist*(DEP[0]+(DEP[1]-DEP[0])*(gi+r()*0.6)/ng),sg=gi%2?1:-1,ang=(r()-0.5)*0.6,dir=camRight.clone().applyAxisAngle(UPV,ang).multiplyScalar(sg),Lh=depth*TANH*1.35+m*SPAN*2;
+        var mid=camPos.clone().addScaledVector(camFwd,depth).addScaledVector(camRight,(r()-0.5)*depth*TANH*0.4);
+        GRP.push({kp:1,og:gi/ng+r()*0.1,dir:dir,perp:new T.Vector3().crossVectors(UPV,dir),mid:mid,Lh:Lh,y:H+(gi/(Math.max(1,ng-1))-0.5)*2*SH,yw:SH*0.15,yph:r()*A,bow:depth*0.06*(r()-0.5),m:m});
+        for(k=0;k<m;k++)PRM.push({g:gi,j:k,side:r()<0.5?1:-1});}
+      NB=PRM.length;}
+    else if(PAT==='murmur'){
+      /* starlings: offsets on a jittered grid inside an ellipsoid, so neighbours keep their spacing as the flock deforms */
+      var spc=SPAN*2.0,L=Math.cbrt(NB)*spc*0.55,cand=[];for(var gx=-6;gx<=6;gx++)for(var gy=-3;gy<=3;gy++)for(var gz=-4;gz<=4;gz++){var ox=gx*spc*1.4,oy=gy*spc*0.7,oz=gz*spc;
+        var e=(ox/(2.1*L))*(ox/(2.1*L))+(oy/(0.7*L))*(oy/(0.7*L))+(oz/(1.3*L))*(oz/(1.3*L));if(e<=1)cand.push([ox+(r()-0.5)*spc*0.25,oy+(r()-0.5)*spc*0.2,oz+(r()-0.5)*spc*0.25,e]);}
+      cand.sort(function(a,b){return a[3]-b[3];});for(i=0;i<NB&&i<cand.length;i++)PRM.push({o:cand[i],w1:r()*A,w2:r()*A});NB=PRM.length;}
+    else{for(i=0;i<NB;i++){var best=null,bestD=-1,bs=new Float32Array(NS*3);
+        for(var tr=0;tr<40;tr++){var q=gen(i,r);sample(q,tmp);var md=minD(tmp);if(md>bestD){bestD=md;best=q;bs.set(tmp);}if(md>=DMIN)break;}
+        PRM.push(best);SAMP.push(bs);}}
+    var STAG=[],SPAWN=[],EXITP=[],FPH=[];for(i=0;i<NB;i++){var sd=i%2?-1:1;STAG.push(PAT==='murmur'?r()*1.5:r()*6);FPH.push(r()*CYC);
+      SPAWN.push(ctr.clone().addScaledVector(camRight,sd*(halfW*2.1+r()*halfW*0.9)).addScaledVector(camFwd,(-0.5+r()*0.9)*halfW*0.6).setY(H+(r()-0.4)*Math.max(SH,6)*1.6));
+      EXITP.push(ctr.clone().addScaledVector(camRight,sd*halfW*(3.6+r()*1.4)).addScaledVector(camFwd,halfW*(0.8+r()*1.2)).setY(H+Math.max(SH*3,R*0.5)+r()*SH*2));}
+    if(PAT==='murmur'){for(i=0;i<NB;i++){SPAWN[i].copy(ctr).addScaledVector(camRight,halfW*2.4).addScaledVector(camFwd,halfW*0.2).add(new T.Vector3(PRM[i].o[0],PRM[i].o[1],PRM[i].o[2]));
+      EXITP[i].copy(ctr).addScaledVector(camRight,-halfW*4.2).addScaledVector(camFwd,halfW*1.4).setY(H+R*0.6).add(new T.Vector3(PRM[i].o[0],PRM[i].o[1],PRM[i].o[2]));}}
+    /* the murmuration's centre and frame */
+    var FC={},_c=new T.Vector3(),_c2=new T.Vector3();
+    function mCenter(t,o){var w=A*t/60;return o.set(CX+RX*(0.5*Math.cos(w)+0.22*Math.cos(2*w+1.3)),H+SH*(0.45*Math.sin(2*w)+0.2*Math.sin(3*w+0.7)),CZ+RZ*(0.5*Math.sin(w)+0.22*Math.sin(2*w+1.3)));}
+    function mFrame(t){var key=t.toFixed(4);if(FC[key])return FC[key];var c=mCenter(t,new T.Vector3()),f=mCenter(t+0.25,new T.Vector3()).sub(mCenter(t-0.25,_c2)).setY(0).normalize(),sd=new T.Vector3().crossVectors(f,UPV);
+      var w=A*t/60,F={c:c,f:f,s:sd,sa:1+0.32*Math.sin(3*w+0.4),ss:1+0.28*Math.sin(4*w+2.1),su:1+0.3*Math.sin(5*w+1.1),fold:0.5*Math.sin(2*w+0.9),tw:0.35*Math.sin(3*w+2.6)};FC[key]=F;return F;}
+    function murmurAt(q,t,o){var F=mFrame(t),w=A*t/60,a=q.o[0]*F.sa,sd=q.o[2]*F.ss,u=q.o[1]*F.su;sd+=F.fold*a*a/(L*3);u+=F.tw*sd*0.4;
+      var wb=SPAN*0.3;return o.copy(F.c).addScaledVector(F.f,a+wb*Math.sin(2*w+q.w1)).addScaledVector(F.s,sd+wb*Math.sin(3*w+q.w2)).setY(F.c.y+u+wb*0.6*Math.sin(4*w+q.w1));}
+    function crossAt(q,t,o){var G=GRP[q.g],u=G.kp*t/60+G.og,s=u-Math.floor(u),al=(s-0.5)*2*G.Lh-q.j*SPAN*1.7;
+      o.copy(G.mid).addScaledVector(G.dir,al).addScaledVector(G.perp,q.j*SPAN*0.9*q.side+G.bow*Math.sin(Math.PI*s));o.y=G.y+q.j*0.35*SPAN+G.yw*Math.sin(A*s+G.yph);return o;}
+    function crossElapsed(q,t){var G=GRP[q.g],u=G.kp*t/60+G.og;return(u-Math.floor(u))*60/G.kp;}
+    var SLOW=0;   /* live mode: the whole pattern turns about its centre, once every seven minutes */
+    function rawAt(i,t,o){var q=PRM[i];if(PAT==='murmur')murmurAt(q,t,o);else if(PAT==='cross')crossAt(q,t,o);else pathAt(q,t,o);
+      if(SLOW&&PAT!=='cross'){var th=SLOW*t,c=Math.cos(th),s=Math.sin(th),dx=o.x-CX,dz=o.z-CZ;o.x=CX+dx*c-dz*s;o.z=CZ+dx*s+dz*c;}return o;}
+    function posAt(i,t,ae,le,o){rawAt(i,t,o);if(PAT==='cross')return o;
+      var e=clamp((ae-STAG[i])/9,0,1);if(e<1){var ee=e*e*(3-2*e);o.lerp(SPAWN[i],1-ee);o.y+=4*S*Math.sin(Math.PI*ee);}
+      if(le>=0){var l=clamp((le-STAG[i]*0.6)/16,0,1);l=l*l;o.lerp(EXITP[i],l);}return o;}
+    function visible(i,t,ae,le){if(PAT==='cross'){var el=crossElapsed(PRM[i],t);if(el>ae)return false;if(le>=0&&el<le)return false;return true;}
+      if(ae<STAG[i])return false;if(le>=0&&le-STAG[i]*0.6>16)return false;return true;}
+    var _a=new T.Vector3(),_b=new T.Vector3(),_v=new T.Vector3(),_acc=new T.Vector3(),_f=new T.Vector3(),_y=new T.Vector3(),_z=new T.Vector3(),_M=new T.Matrix4(),ZERO=new T.Matrix4().makeScale(0,0,0),WIND=BD.wind?new T.Vector3(BD.wind[0],0,BD.wind[1]).normalize():null;
+    function drawBird(i,t,ae,le){if(!visible(i,t,ae,le)){for(var k=0;k<meshes.length;k++)meshes[k].setMatrixAt(i,ZERO);return;}
+      var d=0.15,p=posAt(i,t,ae,le,_p);posAt(i,t+d,ae+d,le>=0?le+d:-1,_a);posAt(i,t-d,ae-d,le>=0?le-d:-1,_b);
+      _v.copy(_a).sub(_b).divideScalar(2*d);_acc.copy(_a).add(_b).addScaledVector(p,-2).divideScalar(d*d);
+      var sp=_v.length();_f.copy(sp>0.01?_v:camRight).normalize();
+      if(WIND){_f.setY(0).normalize().multiplyScalar(0.25).addScaledVector(WIND,1).normalize();_f.y=_v.y/(sp+1)*0.3;_f.normalize();}
+      _z.crossVectors(_f,UPV);if(_z.lengthSq()<1e-6)_z.set(0,0,1);_z.normalize();_y.crossVectors(_z,_f);
+      var roll=clamp(Math.atan(_acc.dot(_z)*0.3/Math.max(1,S)),-0.85,0.85);if(WIND)roll+=0.25*Math.sin(A*11*t/60+i);
+      var cr=Math.cos(roll),sr=Math.sin(roll),yx=_y.x*cr-_z.x*sr,yy=_y.y*cr-_z.y*sr,yz=_y.z*cr-_z.z*sr;_z.set(_y.x*sr+_z.x*cr,_y.y*sr+_z.y*cr,_y.z*sr+_z.z*cr);_y.set(yx,yy,yz);
+      /* wings: a burst of beats then a glide; birds climbing flap, birds in the gale hold their wings out */
+      var u=((t+FPH[i])%CYC+CYC)%CYC,e=u<FL?Math.min(1,u*4,(FL-u)*4):0;if(PAT==='soar'&&_v.y>0.6*S)e=Math.max(e,0.6);if(PAT==='hang')e*=0.35;
+      var ph=A*SP.freq*u,s1=Math.sin(ph),s2=Math.sin(ph-0.9),bob=e*Math.cos(ph)*0.06*WS;
+      for(var j=0;j<JOINTS.length;j++){var J=JOINTS[j],s=J.userData.s;if(J.userData.joint==='sh')J.rotation.x=-s*(SP.dih+e*SP.amp*s1);else if(J.userData.joint==='el'){J.rotation.x=-s*(SP.dih2+e*SP.amp2*s2);J.rotation.y=J.userData.ry;}else J.rotation.x=roll*0.6;}
+      _M.makeBasis(_f,_y,_z).scale(_v.set(WS,WS,WS));_M.setPosition(p.x,p.y+bob,p.z);TPL.matrix.copy(_M);TPL.updateMatrixWorld(true);
+      for(k=0;k<meshes.length;k++)meshes[k].setMatrixAt(i,B.parts[k].node.matrixWorld);}
+    function flush(){for(var k=0;k<meshes.length;k++)meshes[k].instanceMatrix.needsUpdate=true;}
+    function hideAll(){for(var i=0;i<NB;i++)for(var k=0;k<meshes.length;k++)meshes[k].setMatrixAt(i,ZERO);flush();}
+    hideAll();
+    var state='gone',t0=0,tl=0,arrive=0;
     return {
-      hide:function(){mesh.count=0;state='gone';arrive=0;},
-      live:function(t,dt,want){
-        if(want&&state==='gone'){for(var i=0;i<NB;i++){bp[i].copy(SPAWN[i]);bv[i].copy(ctr).sub(SPAWN[i]).setY(0).normalize().multiplyScalar(15);}}
-        if(want)state='here';else if(state==='here'){state='leaving';leaveT=0;}
-        if(state==='gone'){mesh.count=0;return;}
-        if(state==='leaving'){leaveT+=dt;if(leaveT>32){state='gone';mesh.count=0;return;}}
-        mesh.count=NB*2;flock(t,dt,state==='leaving');},
-      loop:function(phi,dt){arrive=Math.min(arrive+dt,60);mesh.count=NB*2;
-        for(var i=0;i<NB;i++){var L=LP[i];loopPos(i,phi,_p);_v.copy(loopPos(i,phi+0.0005,_s)).sub(_p);
-          var e=clamp((arrive-hash3(i,8,3)*5)/8,0,1);
-          if(e<1){e=e*e*(3-2*e);_s.copy(SPAWN[i]);_v.normalize().lerp(_a.copy(_p).sub(_s).normalize(),1-e*e);_p.lerp(_s,1-e);_p.y+=4*Math.sin(Math.PI*e);}
-          setBird(i,_p,_v,(0.1+0.65*sm(-0.35,0.35,Math.sin(A*(L.gk*phi+L.go))))*Math.sin(A*L.flap*phi+i*1.7));}
-        mesh.instanceMatrix.needsUpdate=true;},
+      hide:function(){hideAll();state='gone';arrive=0;},
+      live:function(t,dt,want){SLOW=A/420;FC={};
+        if(want&&state==='gone'){state='here';t0=t;}else if(want&&state==='leaving'){state='here';t0=t-60;}else if(!want&&state==='here'){state='leaving';tl=t;}
+        if(state==='gone')return;if(state==='leaving'&&t-tl>70){state='gone';hideAll();return;}
+        for(var i=0;i<NB;i++)drawBird(i,t,t-t0,state==='leaving'?t-tl:-1);flush();},
+      loop:function(phi,dt){SLOW=0;FC={};arrive=Math.min(arrive+dt,120);var t=phi*60;for(var i=0;i<NB;i++)drawBird(i,t,arrive,-1);flush();},
       state:function(){return state;}};
   }
 
@@ -653,7 +768,7 @@ W.start=function(cfg){
     if(bolt){placeBolt(tt);bolt.material.opacity=fl>0.2?fl:0;}
     if(mode==='loop'){var w=2*Math.PI*phi;placeClouds(phi*SPAN);placeCamera(yawS*1.6*Math.sin(w),riseS*2*(0.5-0.5*Math.cos(w)));if(birds)birds.loop(phi,dt);}
     else if(mode==='still'){placeClouds(140);placeCamera(0,0);if(birds)birds.hide();}
-    else{placeClouds(tt*6);placeCamera(yawS*Math.sin(tt*0.05),riseS*Math.sin(tt*0.031));if(birds)birds.live(tt,dt,night<0.45&&storm<0.5);}
+    else{placeClouds(tt*6);placeCamera(yawS*Math.sin(tt*0.05),riseS*Math.sin(tt*0.031));if(birds)birds.live(tt,dt,night<0.45&&(storm<0.5||(BD&&BD.storm)));}
     env.tt=tt;env.dt=dt;env.mode=mode;env.phi=phi;
     if(music){music.env(env,fl>0.5&&lastFlash<=0.5);lastFlash=fl;}
     if(extra)extra(env);

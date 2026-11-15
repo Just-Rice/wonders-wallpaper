@@ -55,7 +55,7 @@ W.start({
   shadow:{center:[40,-25,-95],r:125},
   sun:{az:[1.1,-0.9],tint:[1,0.9,0.76],amt:0.5,boost:1.2,ambient:1.3},
   sky:{zenith:'#5f81ad',zamt:0.6,horizon:'#dfe7ec',amt:0.6},
-  birds:{n:12,center:[50,-120],ringR:60,ringH:22,spreadH:10,scale:0.9},
+  birds:{kind:'eagle',n:5,center:[50,-120],ringR:60,ringH:20,spreadH:9,scale:0.9},
   clouds:{n:38,y:[250,500],z:[-2700,-800],span:4600,size:4.8,seed:9},
   music:{root:62,scale:[0,2,4,7,9],step:0.65,density:0.4,lead:'pluck',tone:{bright:0.7,decay:0.996},pad:true,padLp:600,nature:['wind','birds']},
   loopHour:15.5,

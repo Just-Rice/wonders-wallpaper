@@ -44,7 +44,7 @@ W.start({
   fog:{near:240,far:900},
   shadow:{center:[0,34,10],r:95},
   sun:{az:[1.0,-1.0],tint:[1,0.82,0.62],amt:0.6,boost:1.25,ambient:1.35},
-  birds:{n:14,center:[0,10],ringR:26,ringH:84,spreadR:8,spreadH:6,scale:0.7},
+  birds:{kind:'swallow',n:12,center:[0,22],ringR:24,rz:18,ringH:24,spreadH:12,scale:1.25},
   clouds:{n:8,y:[150,210],z:[-300,-30],span:900},
   lamps:{pts:CANDLES,color:0xffb060,size:1.6,flicker:true},
   music:{root:50,scale:[0,1,4,5,7,8,10],step:0.5,density:0.38,lead:'pluck',tone:{bright:0.35,decay:0.995,lp:2400},drone:true,nature:['wind','crickets']},

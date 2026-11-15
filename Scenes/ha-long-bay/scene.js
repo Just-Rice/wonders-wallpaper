@@ -64,7 +64,7 @@ W.start({
   water:{y:0,rects:[[-6000,-6000,6000,400]],deep:0x1c6e44,shallow:0x52b678,refl:0.6,clarity:1,steep:0.05,len:9,dir:0.9,distort:0.03},
   sun:{az:[1.2,-1.0],tint:[1,0.86,0.66],amt:0.6,boost:1.2,ambient:1.25},
   sky:{zenith:'#6a7ebb',zamt:0.75,horizon:'#e2eaf0',amt:0.6},
-  birds:{n:14,center:[-60,-400],ringR:70,ringH:95,spreadH:12,scale:1.6},
+  birds:{kind:'kite',n:10,center:[-60,-400],ringR:70,ringH:95,spreadH:12,scale:2.3},
   clouds:{n:22,y:[380,1100],z:[-4200,-1500],span:7600,size:14,seed:6},
   music:{root:60,scale:[0,2,5,7,9],step:0.7,density:0.38,lead:'flute',tone:{glide:true},second:'pluck',tone2:{bright:0.6,decay:0.996},nature:['water','birds']},
   loopHour:14.5,

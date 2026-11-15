@@ -50,7 +50,7 @@ W.start({
   water:{y:0,rects:[[-3000,-3000,3000,-200]],deep:0x2a4d58,shallow:0x6a8f9a,refl:1,clarity:1,steep:0.03,len:7,dir:1.4,distort:0.02},
   sun:{az:[1.3,-1.0],tint:[1,0.88,0.7],amt:0.55,boost:1.25,ambient:1.25},
   sky:{zenith:'#4f86cf',zamt:0.6,horizon:'#dfe9f1',amt:0.6},
-  birds:{n:8,center:[10,-300],ringR:70,ringH:95,spreadR:12,spreadH:12,scale:1.3},
+  birds:{kind:'eagle',n:3,center:[10,-300],ringR:70,ringH:95,spreadH:12,scale:1.3},
   clouds:{n:30,y:[330,700],z:[-3800,-1100],span:5800,size:9,seed:8},
   aurora:true,
   music:{root:50,scale:[0,2,3,5,7,8,10],step:0.9,density:0.28,lead:'pluck',tone:{bright:0.6,decay:0.998},pad:true,padLp:600,nature:['waterfall','wind','birds']},

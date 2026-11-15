@@ -29,7 +29,7 @@ W.start({
   shadow:{center:[0,4,2],r:52},
   water:{y:0,rects:[[-60,-40,60,22]],deep:0x1b3a30,shallow:0x3d6650,refl:0.9,clarity:0.45,steep:0.012,len:2.2,dir:0.8,distort:0.012},
   sun:{az:[1.2,-0.9],tint:[1,0.84,0.62],amt:0.6,boost:1.2,ambient:1.25},
-  birds:null,
+  birds:{kind:'egret',n:3,center:[-1,0],ringH:9,spreadH:2,scale:0.7},
   clouds:{n:12,y:[110,170],z:[-520,-150],span:900,size:1.4},
   lamps:{pts:[[LX,3.55,LZ],[10,3.4,-26.5],[14,3.4,-26.5],[-24,3.0,-35]],color:0xffc070,size:1.6},
   music:{root:62,scale:[0,1,5,7,8],step:0.8,density:0.32,lead:'pluck',tone:{bright:0.55,decay:0.997},second:'flute',nature:['water','birds','crickets']},

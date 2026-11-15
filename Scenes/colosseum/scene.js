@@ -103,7 +103,7 @@ W.start({
   shadow:{center:[20,20,30],r:130},
   sun:{az:[1.2,-0.55],tint:[1,0.8,0.58],amt:0.7,boost:1.3,ambient:1.3},
   sky:{horizon:'#f4c8a2',amt:0.7},
-  birds:{n:26,center:[0,0],ringR:74,ringH:62},
+  birds:{kind:'starling',n:120,center:[-10,0],ringR:42,rz:34,ringH:56,spreadH:8,scale:1.3},
   lamps:{pts:LAMPS,color:0xffc070,size:4.2},
   music:{root:57,scale:[0,2,3,5,7,9,10],step:0.75,density:0.35,lead:'pluck',tone:{bright:0.5,decay:0.997},pad:true,padLp:800,nature:['birds','crickets']},
   loopHour:17.6,

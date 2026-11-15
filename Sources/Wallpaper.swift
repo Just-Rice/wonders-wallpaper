@@ -41,7 +41,7 @@ let sevenWonders: [CatalogueEntry] = [
 let moreScenes: [CatalogueEntry] = [
     .init(id: "venice", name: "Venice", place: "Italy", symbol: "sailboat.fill", tint: (0.07, 0.75)),
     .init(id: "ha-long-bay", name: "Ha Long Bay", place: "Vietnam", symbol: "water.waves", tint: (0.45, 0.52)),
-    .init(id: "norwegian-fjord", name: "Norwegian Fjord", place: "Norway", symbol: "sparkles", tint: (0.40, 0.70)),
+    .init(id: "yosemite", name: "Yosemite Valley", place: "California", symbol: "mountain.2.fill", tint: (0.33, 0.62)),
     .init(id: "angkor-wat", name: "Angkor Wat", place: "Cambodia", symbol: "sunrise.fill", tint: (0.06, 0.92)),
     .init(id: "koi-pond", name: "Koi Pond", place: "Japanese garden", symbol: "fish.fill", tint: (0.98, 0.35)),
     .init(id: "lighthouse-storm", name: "Lighthouse in a Storm", place: "Open sea", symbol: "cloud.bolt.rain.fill", tint: (0.60, 0.66)),

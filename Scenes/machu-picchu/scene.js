@@ -82,7 +82,7 @@ W.start({
   shadow:{center:[-8,4,-112],r:150},
   sun:{az:[2.4,-0.7],tint:[1,0.9,0.74],amt:0.5,boost:1.3,ambient:1.3},
   sky:{zenith:'#3c7fd6',zamt:0.6,horizon:'#dfeaf2',amt:0.6},
-  birds:{n:8,center:[-12,-140],ringR:70,ringH:48,spreadH:12,scale:1.2},
+  birds:{kind:'eagle',n:3,center:[-12,-140],ringR:70,ringH:48,spreadH:12,scale:1.2},
   clouds:{n:20,y:[240,400],z:[-1700,-600],span:2600,size:3.2,seed:5},
   music:{root:64,scale:[0,2,4,7,9],step:0.7,density:0.38,lead:'flute',second:'pluck',tone2:{bright:0.7,decay:0.995},pad:true,padLp:500,nature:['wind','birds']},
   loopHour:9.5,
