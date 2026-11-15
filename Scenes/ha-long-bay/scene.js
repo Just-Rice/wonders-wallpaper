@@ -81,15 +81,22 @@ W.start({
     for(var i=0;i<30;i++){var tx=-30+i*2.1+r()*2,tz=-15-r()*6;W.tree(fg,'jungle',tx,H(tx,tz)-0.5,tz,0.95+r()*0.3,i*7+1,{trunk:P.trunk,leaf:[P.l1,P.l2,P.l3,P.l4]});}
     W.tree(fg,'jungle',11,H(11,-20)-0.5,-20,1.7,77,{trunk:P.trunk,leaf:[P.l2,P.l3,P.l4]});
     for(i=0;i<60;i++){var a=r()*6.283,d=26+r()*50,bx0=Math.cos(a)*d,bz0=Math.sin(a)*d;if(bz0>-8)continue;W.tree(g,'jungle',bx0,H(bx0,bz0)-0.5,bz0,1.1+r()*0.8,i*13+5,{trunk:P.trunk,leaf:[P.j1,P.j2,P.j3,P.l2]});}
-    /* tour boats anchored in groups, placed from the photo */
+    /* a few boats stay at anchor close under the islands; the rest are under way (see extras) */
     var roofs=[P.boatB,P.boatR,P.boatG,P.boatW,P.boatB];
-    [[-126,-170],[-112,-192],[-99,-176],[-118,-222],[-96,-236],[-108,-262],[-92,-290],[-74,-312],[-66,-199],[4,-256],[18,-183],[34,-300],[46,-322],[58,-304],[50,-352],[187,-753],[343,-492],[230,-610],[-10,-560]].forEach(function(q,k){
-      tourBoat(q[1]>-270?fg:g,q[0],q[1],r()*3.14,6.5+r()*3.5,roofs[k%5]);});
+    [[-196,-296],[-168,-304],[-142,-298],[44,-346],[343,-492],[-10,-560]].forEach(function(q,k){tourBoat(g,q[0],q[1],r()*3.14,6.5+r()*3,roofs[k%5]);});
   },
-  extras:function(E){var J=[];[[0,-520,1,0],[0,-860,-1,0.45],[0,-680,1,0.75]].forEach(function(o){var m=junk(E);m.scale.multiplyScalar(1.8);m.userData.o=o;E.scene.add(m);J.push(m);});
-    var sp=speedboat(E);E.scene.add(sp);
-    var SPAN=1500;return function(env){J.forEach(function(m,i){var o=m.userData.o,s=((env.tt*SPAN/60/8+o[3]*SPAN)%SPAN+SPAN)%SPAN,x=o[2]>0?-750+s:750-s;
-        m.position.set(x,0.15+0.12*Math.sin(env.tt*2*Math.PI/5+i),o[1]);m.rotation.y=o[2]>0?Math.PI/2:-Math.PI/2;m.rotation.z=0.03*Math.sin(env.tt*2*Math.PI/6+i);});
-      var a=env.tt*2*Math.PI/60;sp.position.set(150+95*Math.cos(a),0.1,-330+60*Math.sin(a));sp.rotation.y=-a;};}
+  extras:function(E){
+    /* traffic keeps to its own water so nothing ever meets: five junks on a long loop far out, tour boats circling on two
+       separate loops nearer in, a speedboat on a loop of its own below the summit. Boats on a loop are evenly timed and move
+       one place a minute, so the one-minute loop is seamless. fwd tells which way a model's bow points (0 = +x, 1 = -z). */
+    function boat(L,roof){return E.model(0.25,function(g){tourBoat(g,0,0,0,L,roof);});}
+    var LOOPS=[{cx:20,cz:-220,rx:160,rz:40,n:5,ph:0.2,dir:1,mk:function(){return boat(8,P.boatB);},fwd:0},
+               {cx:235,cz:-470,rx:125,rz:118,n:4,ph:0.55,dir:-1,mk:function(){return boat(9.5,P.boatR);},fwd:0},
+               {cx:0,cz:-780,rx:700,rz:80,n:5,ph:0.1,dir:1,mk:function(){var m=junk(E);m.scale.multiplyScalar(1.8);return m;},fwd:1},
+               {cx:0,cz:-132,rx:150,rz:26,n:1,ph:0,dir:1,mk:function(){return speedboat(E);},fwd:1}],T=[];
+    LOOPS.forEach(function(lp){for(var i=0;i<lp.n;i++){var m=lp.mk();m.userData.lp=lp;m.userData.i=i;E.scene.add(m);T.push(m);}});
+    return function(env){T.forEach(function(m,k){var lp=m.userData.lp,a=lp.dir*2*Math.PI*((m.userData.i+env.tt/60)/lp.n+lp.ph),x=lp.cx+lp.rx*Math.cos(a),z=lp.cz+lp.rz*Math.sin(a),vx=-lp.rx*Math.sin(a)*lp.dir,vz=lp.rz*Math.cos(a)*lp.dir;
+        m.position.set(x,0.1+0.08*Math.sin(env.tt*2*Math.PI/5+k),z);m.rotation.y=lp.fwd?Math.atan2(-vx,-vz):Math.atan2(vx,vz)-Math.PI/2;m.rotation.z=0.02*Math.sin(env.tt*2*Math.PI/6+k);});};
+  }
 });
 })();

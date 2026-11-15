@@ -139,11 +139,10 @@ W.start({
       fg.box(px2-0.2,px2+0.2,1.25,2.0,pz-0.2,pz+0.2,P.s4);fg.box(px2-0.25,px2+0.25,2.0,2.75,pz-0.25,pz+0.25,sc);fg.box(px2-0.15,px2+0.15,2.75,3.0,pz-0.15,pz+0.15,P.skin);}
     /* mooring poles, the field of covered gondolas off the Riva del Vin, launches and gondolas along the left quay */
     function pole(G,x,zz,h,st){G.fill(x-0.13,x+0.13,-1,h,zz-0.13,zz+0.13,function(px,py,pz){return st?((Math.floor(py*1.6)&1)?[P.pole1,P.pole3,P.pole1][st-1]:P.pole2):P.pole;});}
-    for(z=-106;z>=-150;z-=2.6){var gx=bankR(z)-7.5;gondolaShape(fg,gx,z,true,true);if((Math.round(z*10)%52)===0||true){pole(fg,bankR(z)-14.2,z+1.3,2.6,0);pole(fg,bankR(z)-1,z+1.3,3,(Math.round(-z)%3)+1);}}
-    for(z=-112;z>=-146;z-=3.4)gondolaShape(fg,bankR(z)-19.5,z,true,true);
+    [[-108,6],[-128,6],[-148,6]].forEach(function(q){for(var k3=0;k3<q[1];k3++){var gz=q[0]-k3*2.5,gx=bankR(gz)-7.2;gondolaShape(fg,gx,gz,true,true);if(k3%2===0){pole(fg,bankR(gz)-13.8,gz+1.25,2.6,0);pole(fg,bankR(gz)-0.9,gz+1.25,3,(k3%3)+1);}}});
     for(z=-58;z>-100;z-=7.5)for(var k2=0;k2<2;k2++)if(r()<0.75)pole(fg,bankR(z)-1.5-k2*4-r()*2.5,z+r()*4,2.2+r()*1.2,r()<0.3?2:0);
-    for(z=-34;z>-240;z-=4.2){if((z<-80&&z>-126))continue;var lx=bankL(z)+3.5+r()*1.5;if(r()<0.55)gondolaShape(fg,lx,z,true,r()<0.7);else if(r()<0.5){fg.fill(lx-2.4,lx+2.4,-0.4,0.9,z-1.1,z+1.1,function(x,y,zz){var t=(x-lx)/2.4,w=1.05*(1-Math.pow(Math.abs(t),3));return Math.abs(zz-z)<w?(y>0.5?P.white:P.deckW):-1;});}
-      if(r()<0.6)pole(fg,bankL(z)+0.9,z+2,3,r()<0.5?2:0);}
+    for(z=-34;z>-240;z-=13.5){if(z<-78&&z>-128)continue;var lx=bankL(z)+1.5;if(r()<0.7)gondolaShape(fg,lx,z-6,false,r()<0.7);else{fg.fill(lx-1.1,lx+1.1,-0.4,0.9,z-9,z-3,function(x,y,zz){var t=(zz-z+6)/3,w=1.05*(1-Math.pow(Math.abs(t),3));return Math.abs(x-lx)<w?(y>0.5?P.white:P.deckW):-1;});}
+      if(r()<0.5)gondolaShape(fg,lx+2.2,z-6.5,false,true);pole(fg,bankL(z)+0.5,z,3,r()<0.5?2:0);pole(fg,bankL(z)+4.2,z,2.6,0);}
     vapShape(fg,bankR(-168)-3.4,-172);vapShape(fg,bankR(-168)-9.5,-166);fg.box(bankR(-170),bankR(-170)+0.1,0,0.1,-170,-169.9,P.pont);
     g.box(bankR(-170)-0.8,bankR(-170),0.2,0.9,-184,-156,P.pont);
     LAMPS.forEach(function(l){fg.box(l[0]-0.1,l[0]+0.1,1.25,4,l[2]-0.1,l[2]+0.1,P.winDark);fg.box(l[0]-0.25,l[0]+0.25,4,4.6,l[2]-0.25,l[2]+0.25,P.lamp);});
@@ -156,13 +155,14 @@ W.start({
     g.box(-130,-122,0,38,-739,-731,P.brick);g.fill(-130,-122,38,48,-739,-731,function(x,y,zz){var ins=(y-38)/10*4;return Math.max(Math.abs(x+126),Math.abs(zz+735))<=4-ins?P.roof2:-1;});
   },
   extras:function(E){
-    var G=[];[[-12,1,0,true],[-6,-1,0.3,false],[6,1,0.55,true],[12,-1,0.8,false],[-9,-1,0.15,true]].forEach(function(o){var m=gondola(E,o[3]);m.userData.lane=o;E.scene.add(m);G.push(m);});
-    var vap=vaporetto(E);E.scene.add(vap);
-    var Z0=-440,Z1=30,SPAN=Z1-Z0;
-    function place(m,lane,s,dir,bob){var z=dir>0?Z0+s:Z1-s,k=W.sm(-440,-410,z)*W.sm(30,5,z);m.position.set(xc(z)+lane,bob-(1-k)*4,z);m.rotation.y=(dir>0?Math.PI:0)-Math.atan((xc(z+1)-xc(z-1))/2);}
-    return function(env){G.forEach(function(m,i){var o=m.userData.lane,s=((env.tt*SPAN/60/(i%2?2:1)+o[2]*SPAN)%SPAN+SPAN)%SPAN;
-        place(m,o[0],s,o[1],0.05+0.06*Math.sin(env.tt*2*Math.PI/3+i));m.rotation.z=0.03*Math.sin(env.tt*2*Math.PI/4+i);});
-      var sv=((env.tt*SPAN/60/3)%SPAN+SPAN)%SPAN;place(vap,-2,sv,-1,0.1);};
+    var Z0=-455,Z1=35,SPAN=Z1-Z0;
+    /* the clear channel between the moored boats: 21 m wide, its centre shifting left past the gondola mooring */
+    function laneX(f,z){return xc(z)-1-4.25*W.sm(-60,-100,z)+f*10.5;}
+    var B=[];
+    [[-0.93,1,0.1,1],[-0.64,1,0.37,0],[-0.36,1,0.21,1],[0.58,-1,0.3,0],[0.9,-1,0.05,1]].forEach(function(o,k){for(var j=0;j<2;j++){var m=gondola(E,o[3]===1);m.userData.o=[o[0],o[1],o[2]+j*0.5];E.scene.add(m);B.push(m);}});
+    for(var j=0;j<2;j++){var v=vaporetto(E);v.userData.o=[0.05,-1,0.42+j*0.5];v.userData.vap=1;E.scene.add(v);B.push(v);}
+    return function(env){B.forEach(function(m,i){var o=m.userData.o,s=(((env.tt/120+o[2])%1)+1)%1*SPAN,z=o[1]>0?Z0+s:Z1-s,x=laneX(o[0],z),vx=(laneX(o[0],z+0.6)-laneX(o[0],z-0.6))*o[1],vz=1.2*o[1];
+        m.position.set(x,(m.userData.vap?0.1:0.05)+0.06*Math.sin(env.tt*2*Math.PI/3+i),z);m.rotation.y=Math.atan2(-vx,-vz);m.rotation.z=0.03*Math.sin(env.tt*2*Math.PI/4+i);});};
   }
 });
 })();

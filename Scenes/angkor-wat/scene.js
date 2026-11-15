@@ -83,12 +83,12 @@ W.start({
     g.fill(-22,22,0,2.4,119,152,function(x,y,z){return(y>2||Math.abs(x)>21||z>151)?P.stL:P.st2;});                                       // the cruciform terrace
     g.fill(-5,5,0,1.6,152,300,function(x,y,z){return y>1.2?P.stL:P.st;});                                                               // the causeway
     /* ---- the second enclosure: a high plinth, galleries on the west and north faces, ruined corner towers ---- */
-    g.fill(-53,53,3.5,10,-60,60,function(x,y,z){var k=(y-3.5)/6.5,s=1-k*0.05;if(Math.abs(x)>53*s||Math.abs(z)>60*s)return -1;return(Math.abs(y-6.7)<0.3||y>9.5)?P.stL:stone(x,y,z);});
+    g.fill(-59,59,3.5,10,-65,65,function(x,y,z){var k=(y-3.5)/6.5,s=1-k*0.04;if(Math.abs(x)>59*s||Math.abs(z)>65*s)return -1;return(Math.abs(y-6.7)<0.3||y>9.5)?P.stL:stone(x,y,z);});
     gallery(g,{along:'x',a0:-50,a1:50,c:55,face:1,y0:10});gallery(g,{along:'z',a0:-55,a1:55,c:-50,face:-1,y0:10});gallery(g,{along:'z',a0:-55,a1:55,c:50,face:1,y0:10});
     [[-50,55],[50,55],[-50,-55],[50,-55]].forEach(function(c){prasat(g,c[0],c[1],10,17,29,4.4,5,0.62);});
     /* ---- the Bakan: a steep stepped base, its galleries, the four corner towers and the great central tower ---- */
-    g.fill(-34,34,10,23,-34,34,function(x,y,z){var k=Math.floor((y-10)/4.34),s=33.5-k*1.5-((y-10)-k*4.34)*0.16,ax=Math.abs(x),az=Math.abs(z),m=Math.max(ax,az),mn=Math.min(ax,az);if(m>s)return -1;
-      if(mn<3&&m>29.2-(23-y)*0.0)return((Math.floor(y*2)&1)?P.stL:P.st);                                                               // the stairways, one to each face
+    g.fill(-40,40,10,23,-40,40,function(x,y,z){var k=Math.floor((y-10)/4.34),s=39-k*1.25-((y-10)-k*4.34)*0.16,ax=Math.abs(x),az=Math.abs(z),m=Math.max(ax,az),mn=Math.min(ax,az);if(m>s)return -1;
+      if(mn<3&&m>s-3.2)return((Math.floor(y*2)&1)?P.stL:P.st);                                                               // the stairways, one to each face
       return((y-10)-k*4.34>3.8)?P.stL:stone(x,y,z);});
     gallery(g,{along:'x',a0:-27,a1:27,c:28.5,face:1,y0:23});gallery(g,{along:'x',a0:-27,a1:27,c:-28.5,face:-1,y0:23});
     gallery(g,{along:'z',a0:-27,a1:27,c:-28.5,face:-1,y0:23});gallery(g,{along:'z',a0:-27,a1:27,c:28.5,face:1,y0:23});

@@ -575,6 +575,7 @@ W.start=function(cfg){
     {s:0.35,zen:C('#3b84d8'),hor:C('#cfe2f1'),sun:C('#fff0da'),si:0.74,hi:0.56},
     {s:1.00,zen:C('#2f7ad4'),hor:C('#d8e9f5'),sun:C('#fff8ee'),si:0.78,hi:0.58}];
   var sunDir=new T.Vector3(),moonDir=new T.Vector3(),zen=new T.Color(),hor=new T.Color(),sunC=new T.Color(),WHITE=new T.Color(1,1,1),GREY=new T.Color(0x5a616c),tmpC=new T.Color();
+  var MOONSKY=new T.Color(0.62,0.74,1.0),MOONGROUND=new T.Color(0.2,0.25,0.38);
   var night=0,glow=0,sunYaw=camYaw+((cfg.sun&&cfg.sun.yaw)||0),storm=ST_?(ST_.level||0.85):0,lastShadow=new T.Vector3(),shadowAge=1e9,env={};
   var SUNC=cfg.sun||{},SKYC=cfg.sky||{};
   function setEnv(h,flash){
@@ -597,8 +598,9 @@ W.start=function(cfg){
     if(storm){var day=1-night;tmpC.copy(GREY).multiplyScalar(0.25+0.75*day);zen.lerp(tmpC,storm*0.8);hor.lerp(tmpC.multiplyScalar(1.15),storm*0.7);si*=1-0.8*storm;hi*=1-0.25*storm;glow=Math.max(glow,storm*0.6);}
     hi+=flash*0.9;
     sunL.position.copy(shC).addScaledVector(sunDir,SH.r*2.2);sunL.color.copy(sunC);sunL.intensity=si;
-    moonL.position.copy(moonDir).multiplyScalar(500);moonL.intensity=0.3*night*sm(-0.05,0.08,moonDir.y)*(1-storm*0.8);
-    hemi.color.copy(zen).lerp(WHITE,0.55);hemi.groundColor.copy(hor).multiplyScalar(0.5);hemi.intensity=hi*(SUNC.ambient||1);
+    moonL.position.copy(moonDir).multiplyScalar(500);moonL.intensity=0.55*night*sm(-0.05,0.08,moonDir.y)*(1-storm*0.8);
+    /* moonlight: after dark the sky light turns blue and strengthens, so unlit surfaces read as dim blue shapes instead of black */
+    hemi.color.copy(zen).lerp(WHITE,0.55).lerp(MOONSKY,0.5*night);hemi.groundColor.copy(hor).multiplyScalar(0.5).lerp(MOONGROUND,0.7*night);hemi.intensity=hi*(SUNC.ambient||1)*(1+0.55*night*(1-storm*0.5));
     scene.fog.color.copy(hor).lerp(zen,0.12);
     var u=skyMat.uniforms;u.uZen.value.copy(zen);u.uHor.value.copy(hor);u.uSunCol.value.copy(sunC);u.uSunDir.value.copy(sunDir);u.uMoonDir.value.copy(moonDir);u.uNight.value=night;u.uStorm.value=storm;u.uFlash.value=flash;
     glowU.value=glow;

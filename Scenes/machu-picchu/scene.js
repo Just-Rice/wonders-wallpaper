@@ -64,7 +64,7 @@ function siteTop(x,z){var s=S(x,z),t=Tt(x,z),n=W.fbm(x*0.09,z*0.09,2,5);
 /* the ranges beyond the gorge, shaped after the photo: a dark range on the left, a far peak behind it, a great hazy massif on the right */
 function band(r,a,b){return W.sm(a-150,a+100,r)*(1-W.sm(b,b+400,r));}
 function farH(x,z){var r=Math.hypot(x,z),th=Math.atan2(x,-z);
-  var amp=275*W.sm(-0.1,-0.32,th)*band(r,520,1000)+560*W.sm(0.02,0.25,th)*band(r,820,1750)+400*Math.exp(-Math.pow((th+0.2)/0.22,2))*band(r,1250,1900)+170*W.sm(900,1300,r);
+  var amp=275*W.sm(-0.1,-0.32,th)*band(r,520,1000)+450*W.sm(0.02,0.25,th)*band(r,1000,1800)+400*Math.exp(-Math.pow((th+0.2)/0.22,2))*band(r,1250,1900)+170*W.sm(900,1300,r);
   return Math.max(H(x,z),-150+amp*(0.45+0.55*Math.pow(W.ridge(x*0.003+3,z*0.003,4,12),1.2)));}
 function farTop(x,z,y){var n=W.noise(x*0.012,z*0.012,6);if(y>170&&W.noise(x*0.02,z*0.02,2)>0.66)return P.hzR;return n>0.5?P.hz1:P.hz2;}
 function farSide(x,y,z){var st=W.noise(x*0.04,z*0.04,31);return st>0.7?P.hzR:(st>0.4?P.hz1:P.hz2);}

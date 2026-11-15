@@ -8,9 +8,9 @@
 (function(){
 var W=Wonder;
 var P=W.pal({
-  lime:[0xc2baa7,0.06,0.1],lime2:[0xb3ab98,0.06,0.1],limeD:[0x9c9585,0.07,0.08],lichen:[0x6e6a5e,0.07],stair:[0xc9c1ad,0.07],dark:[0x2b2723,0.04],
+  lime:[0xc2baa7,0.06,0.1],lime2:[0xb3ab98,0.06,0.1],limeD:[0x9c9585,0.07,0.08],lichen:[0x6e6a5e,0.07,0.1],stair:[0xc9c1ad,0.07],dark:[0x2b2723,0.04],
   red:[0x9c3d2c,0.06],grass:[0x76864a,0.1],grass2:[0x6b7b42,0.1],path:[0xc2b294,0.08],trunk:[0x5a4430,0.08],
-  lime3:[0xd6cebb,0.05,0.12],lichen2:[0x8c8677,0.07],tongue:[0xb04a3c,0.06],j1:[0x2e5a2a,0.14],j2:[0x3f7034,0.14],j3:[0x55823c,0.12],j4:[0x26492a,0.14]});
+  lime3:[0xd6cebb,0.05,0.12],lichen2:[0x8c8677,0.07,0.1],tongue:[0xb04a3c,0.06],j1:[0x2e5a2a,0.14],j2:[0x3f7034,0.14],j3:[0x55823c,0.12],j4:[0x26492a,0.14]});
 var LV=2.6,TOP=9*LV,TS=27-9*2.2;
 function pyramid(x,y,z){var ax=Math.abs(x),az=Math.abs(z),k=Math.min(8,Math.floor(y/LV)),yk=k*LV,s=27-k*2.2-(y-yk)*0.32,m=Math.max(ax,az);
   /* stairways on all four sides */
