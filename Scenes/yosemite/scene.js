@@ -31,12 +31,15 @@ function farWalls(x,z){if(z>-560)return 0;var zc=-z-560,xc=40*Math.sin(z*0.0011)
   return Math.min(e*2.6,(170+0.05*zc)*(0.85+0.3*W.fbm(x*0.005,z*0.005,3,12)))+(W.ridge(x*0.01,z*0.01,3,15)-0.4)*30*W.sm(20,120,e);}
 function halfDome(x,z){var dz=z+2750;if(dz>-6)return 0;var r=Math.hypot(x-60,dz*1.15);if(r>190)return 0;return 30+380*Math.sqrt(Math.max(0,1-Math.pow(r/180,2)));}
 function peaks(x,z){if(z>-3000)return 0;return 260+(320+120*W.sm(-3000,-4200,z))*Math.pow(W.ridge(x*0.0016+2,z*0.0016,4,21),1.15)*W.sm(-3000,-3500,z);}
+var BED=-2.6;
 function riverBed(x,z){return z>-24+2.2*Math.sin(x*0.05)+1.5*W.noise(x*0.1,1,2);}
 var MH=new Map();
 function key(x,z){return Math.round(x*4)*400009+Math.round(z*4);}
 function H(x,z){var k=key(x,z),v=MH.get(k);if(v!==undefined)return v;
-  var h=riverBed(x,z)?-1.8:0.6+0.5*W.fbm(x*0.02,z*0.02,3,1)+Math.max(0,-z-30)*0.004;
-  v=Math.max(h,elcap(x,z),cathedral(x,z),farWalls(x,z),halfDome(x,z),peaks(x,z));MH.set(k,v);return v;}
+  var h=0.6+0.5*W.fbm(x*0.02,z*0.02,3,1)+Math.max(0,-z-30)*0.004,rock=Math.max(elcap(x,z),cathedral(x,z),farWalls(x,z),halfDome(x,z),peaks(x,z));
+  /* the river bed has to stay well under the water surface (y 0) on every terrain layer: the rock functions return 0 away
+     from the cliffs, and a bed left at 0 lies in the water's own plane, where the two flicker against each other */
+  v=(riverBed(x,z)&&rock<=0)?BED:Math.max(h,rock);MH.set(k,v);return v;}
 function floorZone(x,z){return H(x,z)<4;}
 var DX=[1,-1,0,0],DZ=[0,0,1,-1];
 function granite(x,y,z){var s=W.noise((x+z)*0.07,y*0.005,4)*0.6+W.noise((x-z)*0.21,y*0.012,9)*0.4;if(s>0.64)return P.gD;if(s<0.3)return P.gW;
