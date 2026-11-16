@@ -384,12 +384,23 @@ function makeMusic(M,vol0){
 /* ---------------- start ---------------- */
 W.start=function(cfg){
   var canvas=document.getElementById('view');
-  function fail(){var e=document.getElementById('nogl');if(e)e.hidden=false;}
-  var renderer;try{renderer=new T.WebGLRenderer({canvas:canvas,antialias:true,powerPreference:'low-power'});}catch(e){fail();return;}
+  /* if 3D cannot start, say so on the page and tell the page that embeds this scene (the website shows a still instead) */
+  function fail(){var e=document.getElementById('nogl');if(e)e.hidden=false;try{if(window.parent&&window.parent!==window)window.parent.postMessage({wondersScene:'no-3d'},'*');}catch(x){}}
+  /* some graphics drivers refuse the first choice (smoothed edges on the power-saving chip), so fall back to plainer requests */
+  var renderer=null,TRY=[{antialias:true,powerPreference:'low-power'},{antialias:true},{antialias:false}];
+  for(var ti=0;ti<TRY.length&&!renderer;ti++){try{var ra=TRY[ti];ra.canvas=canvas;renderer=new T.WebGLRenderer(ra);}catch(e){renderer=null;}}
+  if(!renderer){fail();return;}
+  /* give the 3D context back as soon as this page is left, so switching scenes many times never runs a browser out of them;
+     and if the graphics system drops the context while the scene is showing, load the scene afresh (at most once in 20 s) */
+  var leaving=false;
+  window.addEventListener('pagehide',function(){leaving=true;try{renderer.forceContextLoss();}catch(e){}});
+  canvas.addEventListener('webglcontextlost',function(ev){if(leaving)return;ev.preventDefault();
+    var ok=true;try{var t0=+sessionStorage.getItem('wondersCtxLost')||0;ok=Date.now()-t0>20000;sessionStorage.setItem('wondersCtxLost',Date.now());}catch(e){}
+    if(ok)setTimeout(function(){location.reload();},1500);else fail();});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
   var scene=new T.Scene(),FG=cfg.fog||{};scene.fog=new T.Fog(0xcfe2f1,FG.near||150,FG.far||1600);
-  var CAM=cfg.camera,camera=new T.PerspectiveCamera(CAM.fov||46,16/9,CAM.near||1.5,CAM.far||7000);   /* near 1.5: WebKit's depth buffer is coarse, and a nearer plane made water flicker over shallow beds */
+  var CAM=cfg.camera,camera=new T.PerspectiveCamera(CAM.fov||46,16/9,CAM.near||1.5,CAM.far||7000);
   var camPos=new T.Vector3().fromArray(CAM.pos),camTgt=new T.Vector3().fromArray(CAM.target),camOff=camPos.clone().sub(camTgt);
   var UPV=new T.Vector3(0,1,0),camRight=new T.Vector3().crossVectors(camTgt.clone().sub(camPos),UPV).normalize(),camFwd=camTgt.clone().sub(camPos).setY(0).normalize();
   var camYaw=Math.atan2(camOff.x,camOff.z);

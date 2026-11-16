@@ -56,7 +56,14 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:16p
 
 /* ---- the desktop ---- */
 .desk{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:16/9;background:#2a3d5c;box-shadow:0 30px 60px -30px rgba(20,30,60,.55);isolation:isolate}
-.desk iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.desk iframe,.desk .still{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.desk .still{object-fit:cover}
+.desk iframe{opacity:0;transition:opacity .5s ease}
+.desk.live iframe{opacity:1}
+.desk.stillonly iframe{visibility:hidden}
+@media (prefers-reduced-motion:reduce){.desk iframe{transition:none}}
+.livenote{position:absolute;right:14px;bottom:12px;z-index:2;margin:0;max-width:min(46ch,60%);padding:7px 11px;border-radius:9px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--glass-ink);font:500 13px/1.35 var(--body)}
+.dial input:disabled{opacity:.45}
 .menubar{position:absolute;left:0;right:0;top:0;height:28px;display:flex;align-items:center;gap:18px;padding:0 14px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--glass-ink);font:500 13px var(--body);z-index:2}
 .menubar .app{font-weight:700}
 .menubar .sp{flex:1}
@@ -126,6 +133,7 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
   </div>
 
   <div class="desk" id="desk">
+    <img class="still" id="still" alt="" src="stills/taj-mahal.jpg" width="1600" height="900">
     <iframe id="scene" title="Live scene" src="about:blank" loading="eager" allow="autoplay"></iframe>
     <div class="menubar" aria-hidden="true"><span class="app">Finder</span><span class="hide-s">File</span><span class="hide-s">Edit</span><span class="hide-s">View</span><span class="hide-s">Window</span><span class="sp"></span>
       <span class="ours"><svg viewBox="0 0 16 16"><rect x="10" y="3" width="3" height="3" fill="#e8a33a"/><path d="M2 13h12v-2h-2V9h-2V7H8v2H6v2H4v2z" fill="currentColor"/></svg><span id="mb-name">Taj Mahal</span></span><span id="mb-clock">5:20 PM</span></div>
@@ -135,6 +143,7 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
       <figure><div class="ico doc"></div><figcaption>Trip notes.txt</figcaption></figure>
     </div>
     <p class="where" id="where">Taj Mahal<span>Agra, India</span></p>
+    <p class="livenote" id="live-note" hidden>This is a still picture. Live 3D is turned off or unavailable in this browser, so the moving scene can't play here. The app itself needs 3D graphics too.</p>
   </div>
 
   <div class="controls">
@@ -204,6 +213,20 @@ var SCENES=[
   ['yosemite','Yosemite Valley','California',17.2],['angkor-wat','Angkor Wat','Cambodia',17.3],['koi-pond','Koi Pond','Japanese garden',17.2],['lighthouse-storm','Lighthouse in a Storm','Open sea',17.3]];
 var frame=document.getElementById('scene'),strip=document.getElementById('strip'),hour=document.getElementById('hour'),out=document.getElementById('hour-out');
 var where=document.getElementById('where'),mbName=document.getElementById('mb-name'),mbClock=document.getElementById('mb-clock'),current=null;
+var desk=document.getElementById('desk'),still=document.getElementById('still'),note=document.getElementById('live-note'),watch=0,retried=false;
+/* can this browser draw 3D at all? If not, the stills stand in for the live scenes and no scene page is loaded */
+var can3d=(function(){try{var c=document.createElement('canvas'),g=c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return false;
+  var x=g.getExtension('WEBGL_lose_context');if(x)x.loseContext();return true;}catch(e){return false;}})();
+function stillOnly(){clearInterval(watch);desk.classList.remove('live');desk.classList.add('stillonly');note.hidden=false;hour.disabled=true;frame.src='about:blank';}
+function sceneState(){try{var d=frame.contentDocument,w=frame.contentWindow;if(!d||!w)return 'wait';var e=d.getElementById('nogl');if(e&&!e.hidden)return 'no-3d';return w.Wonder&&w.Wonder.stats?'ready':'wait';}catch(e){return 'wait';}}
+/* the still shows straight away; the live scene fades in over it once it has built, and if 3D fails to start the still stays */
+function watchScene(){clearInterval(watch);var n=0;watch=setInterval(function(){var st=sceneState();n++;
+  if(st==='ready'){clearInterval(watch);setTimeout(function(){desk.classList.add('live');},350);}
+  else if(st==='no-3d'){clearInterval(watch);if(!retried){retried=true;setTimeout(function(){if(current!==null)load(current);},1500);}else stillOnly();}
+  else if(n>150)clearInterval(watch);},200);}
+function load(i){var s=SCENES[i],small=window.matchMedia('(max-width:760px)').matches;desk.classList.remove('live');
+  frame.src='scenes/'+s[0]+'/scene.html?mode=live&hour='+s[3]+'&audio=0&fps='+(small?30:60);watchScene();}
+window.addEventListener('message',function(ev){if(ev.source===frame.contentWindow&&ev.data&&ev.data.wondersScene==='no-3d'&&retried)stillOnly();});
 function fmt(h,cap){var hh=Math.floor(h),mm=Math.round((h-hh)*60);if(mm===60){hh++;mm=0;}var am=hh<12||hh>=24,h12=((hh+11)%12)+1;return h12+':'+(mm<10?'0':'')+mm+' '+(cap?(am?'AM':'PM'):(am?'am':'pm'));}
 function api(){try{return frame.contentWindow&&frame.contentWindow.WallpaperScene;}catch(e){return null;}}
 function setHour(h){out.textContent=fmt(h);mbClock.textContent=fmt(h,true);var a=api();if(a&&a.setHour)a.setHour(h);}
@@ -211,8 +234,8 @@ function choose(i,push){var s=SCENES[i];current=i;
   [].forEach.call(strip.children,function(b,k){b.setAttribute('aria-pressed',k===i);});
   where.firstChild.nodeValue=s[1];where.lastChild.textContent=s[2];mbName.textContent=s[1];
   hour.value=s[3];out.textContent=fmt(s[3]);mbClock.textContent=fmt(s[3],true);
-  var small=window.matchMedia('(max-width:760px)').matches;
-  frame.src='scenes/'+s[0]+'/scene.html?mode=live&hour='+s[3]+'&audio=0&fps='+(small?30:60);
+  still.src='stills/'+s[0]+'.jpg';
+  if(can3d&&!desk.classList.contains('stillonly')){retried=false;load(i);}else stillOnly();
   if(push)try{history.replaceState(null,'','#'+s[0]);}catch(e){}}
 SCENES.forEach(function(s,i){var b=document.createElement('button');b.type='button';b.className='thumb';b.id='scene-'+s[0];b.setAttribute('aria-pressed','false');
   b.innerHTML='<img alt="" loading="lazy" width="104" height="59" src="scenes/'+s[0]+'/thumbnail.png"><span></span>';b.lastChild.textContent=s[1];

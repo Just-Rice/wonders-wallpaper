@@ -8,6 +8,7 @@ OUT=site/dist
 rm -rf "$OUT"; mkdir -p "$OUT/download"
 cp site/src/index.html "$OUT/index.html"
 cp -R Scenes "$OUT/scenes"
+cp -R site/src/stills "$OUT/stills"
 find "$OUT/scenes" -name '.DS_Store' -delete
 cp "build/Wonders Wallpaper.dmg" "$OUT/download/Wonders-Wallpaper-mac.dmg"
 cp "build/windows/Wonders-Wallpaper-windows.zip" "$OUT/download/Wonders-Wallpaper-windows.zip"
