@@ -34,20 +34,26 @@ var RX=[],RY=[],RZ=[];
 var MH=new Map(),MD=new Map();
 function key(x,z){return Math.round(x*4)*400009+Math.round(z*4);}
 function H(x,z){var k=key(x,z),v=MH.get(k);if(v!==undefined)return v;
-  var base=-122+58*Math.pow(W.ridge(x*0.006+1,z*0.006,3,4),1.1)+14*W.fbm(x*0.02,z*0.02,3,9),best=-1e9,bd=1e9;
+  var base=-122+58*Math.pow(W.ridge(x*0.006+1,z*0.006,3,4),1.1)+14*W.fbm(x*0.02,z*0.02,3,9),best=-1e9,bd=1e9,capW=1e9,capO=1e9;
   if(x>-520&&x<480&&z>-1500){var wob=1+0.4*(W.noise(x*0.03,z*0.03,6)-0.5);
-    for(var i=0;i<RX.length;i++){var dx=x-RX[i],dz=z-RZ[i],d=Math.sqrt(dx*dx+dz*dz),h=RY[i]-(d<1.8?0:(d<4?(d-1.8)*0.3:0.66+(d-4)*0.8*wob));if(h>best){best=h;bd=d;}}
+    for(var i=0;i<RX.length;i++){var dx=x-RX[i],dz=z-RZ[i],d=Math.sqrt(dx*dx+dz*dz),h=RY[i]-(d<1.8?0:(d<4?(d-1.8)*0.3:0.66+(d-4)*0.8*wob));if(h>best){best=h;bd=d;}
+      var c1=RY[i]+(d>1.6?(d-1.6)*1.6:0),c2=RY[i]+(d>5?(d-5)*0.55:0);if(c1<capW)capW=c1;if(c2<capO)capO=c2;}
     best-=13*W.ridge(x*0.021,z*0.021,2,7)*W.sm(8,80,bd)+(W.fbm(x*0.06,z*0.06,3,5)-0.5)*7*W.sm(4,40,bd);}
   /* layered ranges beyond: rolling hills, then the dark blue range on the horizon */
   var far=-98+(80+70*W.sm(600,1400,-z))*Math.pow(W.ridge(x*0.0035+7,z*0.0035,4,21),1.1)*W.sm(380,640,Math.hypot(x,z+150));
   if(z<-1350)far=Math.max(far,-70+345*Math.pow(W.ridge(x*0.0013+2,z*0.0013,4,33),0.85)*W.sm(1350,1900,-z));
-  v=Math.max(best,base,far);MH.set(k,v);MD.set(k,bd);return v;}
+  /* The wall used to sink into the ground and come out again all along its length: the open hills are shaped separately
+     from the ridge under the wall, and where the wall drops faster than the ridge's own slope, the ridge of a higher
+     stretch buried a lower one. So every stretch of wall now limits the ground around it: none of it may stand above
+     the ridge that stretch rests on, rising again only with distance (gently for the open hills, steeply for the ridge). */
+  var open=Math.min(Math.max(base,far),capO);
+  v=Math.min(Math.max(best,open),capW);MH.set(k,v);MD.set(k,bd);return v;}
 function wallDist(x,z){H(x,z);return MD.get(key(x,z));}
 function scrub(x,z){var e=W.noise(x*0.05+3,z*0.05,14);if(e>0.75&&W.noise(x*0.37,z*0.37,2)>0.38&&wallDist(x,z)<110)return e>0.81?P.earth:P.earth2;
   var n=W.noise(x*0.09,z*0.09,3)*0.55+W.noise(x*0.33,z*0.33,8)*0.45-0.22*W.sm(-80,-108,H(x,z));return n>0.66?P.s5:n>0.55?P.s4:n>0.44?P.s3:n>0.33?P.s2:P.s1;}
 function topC(x,z,y){if(z<-1350&&y>-40)return W.noise(x*0.01,z*0.01,4)>0.5?P.m1:P.m2;
   if(Math.hypot(x,z+150)>420){var n=W.noise(x*0.012,z*0.012,6);return n>0.62?P.h3:(n>0.38?P.h1:P.h2);}return scrub(x,z);}
-function sideC(x,y,z){if(z<-1350&&y>-40)return P.m2;if(Math.hypot(x,z+150)>420)return P.h2;var n=W.noise(x*0.2,z*0.2,5);return n>0.8?P.earth2:(n>0.45?P.s2:P.s1);}
+function sideC(x,y,z){if(z<-1350&&y>-40)return P.m2;if(Math.hypot(x,z+150)>420)return P.h2;var c=scrub(x,z);return c===P.s5?P.s4:c===P.s4?P.s3:c===P.s3?P.s2:c===P.s2?P.s1:c===P.earth?P.earth2:c;}
 
 W.start({
   camera:{pos:[0,0,0],target:[0,-17.6,-100],fov:50,yawSway:0.008,riseSway:0.5},
@@ -60,19 +66,33 @@ W.start({
   music:{root:62,scale:[0,2,4,7,9],step:0.65,density:0.4,lead:'pluck',tone:{bright:0.7,decay:0.996},pad:true,padLp:600,nature:['wind','birds']},
   loopHour:15.5,
   build:function(B){
-    function nearR(x,z){return x>-70&&x<140&&z>-200&&z<10;}
+    function nearR(x,z){return x>-150&&x<140&&z>-200&&z<10;}
     function near2R(x,z){return x>-230&&x<230&&z>-350&&z<10;}
     function midR(x,z){return x>-430&&x<410&&z>-650&&z<10;}
-    B.heightfield({x0:-70,z0:-200,nx:210,nz:210,cell:1,step:0.5,h:function(x,z){var h=H(x,z);return wallDist(x,z)>2.6&&W.hash(x,3,z)>0.55?h+0.5+(W.hash(x,5,z)>0.7?0.5:0):h;},top:topC,side:sideC,floor:-140,shadow:true});
-    B.heightfield({x0:-230,z0:-350,nx:230,nz:180,cell:2,step:1,mask:function(x,z){return!nearR(x,z);},h:H,top:topC,side:sideC,floor:-140,shadow:true});
-    B.heightfield({x0:-430,z0:-650,nx:210,nz:165,cell:4,step:2,mask:function(x,z){return!near2R(x,z);},h:H,top:topC,side:sideC,floor:-140});
-    B.heightfield({x0:-2500,z0:-2690,nx:332,nz:186,cell:15,step:5,mask:function(x,z){return!midR(x,z);},h:H,top:topC,side:sideC,floor:-140});
+    /* The ground is drawn in four layers of ever larger blocks. A large block takes one height for its whole area, so on a
+       slope it used to swallow the lower end of the wall crossing it, and where its top met the walkway exactly the two
+       flickered. Each layer therefore looks up the lowest walkway over or beside each block and stays CLEAR below it. */
+    var CLEAR=2.2;
+    function layer(o){var M=new Map(),R=1.5+o.cell*0.75,st=Math.max(1,Math.round(o.cell*2));
+      for(var i=0;i<PX.length;i+=st)for(var dx=-R;dx<=R+1e-6;dx+=o.cell/2)for(var dz=-R;dz<=R+1e-6;dz+=o.cell/2){
+        var k=Math.floor((PX[i]+dx-o.x0)/o.cell)*100003+Math.floor((PZ[i]+dz-o.z0)/o.cell),m=M.get(k);if(m===undefined||PY[i]<m)M.set(k,PY[i]);}
+      var base=o.h;o.h=function(x,z){var h=base(x,z),m=M.get(Math.floor((x-o.x0)/o.cell)*100003+Math.floor((z-o.z0)/o.cell));
+        return m===undefined?h:Math.min(h,Math.floor((m-CLEAR)/o.step)*o.step);};
+      o.top=topC;o.side=sideC;o.floor=-140;B.heightfield(o);return o;}
+    var L1=layer({x0:-150,z0:-200,nx:290,nz:210,cell:1,step:0.5,h:function(x,z){var h=H(x,z);return wallDist(x,z)>2.6&&W.hash(x,3,z)>0.55?h+0.5+(W.hash(x,5,z)>0.7?0.5:0):h;},shadow:true});
+    var L2=layer({x0:-230,z0:-350,nx:230,nz:180,cell:2,step:1,mask:function(x,z){return!nearR(x,z);},h:function(x,z){var h=H(x,z);return wallDist(x,z)>5?h+(W.hash(x,3,z)>0.5?1:0)+(W.hash(x,5,z)>0.82?1:0):h;},shadow:true});
+    var L3=layer({x0:-430,z0:-650,nx:210,nz:165,cell:4,step:2,mask:function(x,z){return!near2R(x,z);},h:H});
+    var L4=layer({x0:-2500,z0:-2690,nx:332,nz:186,cell:15,step:5,mask:function(x,z){return!midR(x,z);},h:H});
+    /* the top of the ground as it is actually drawn at a point (the block of whichever layer covers it) */
+    function groundTop(x,z){var o=nearR(x,z)?L1:near2R(x,z)?L2:midR(x,z)?L3:L4;
+      return Math.round(o.h(o.x0+(Math.floor((x-o.x0)/o.cell)+0.5)*o.cell,o.z0+(Math.floor((z-o.z0)/o.cell)+0.5)*o.cell)/o.step)*o.step;}
+    W.gwCheck=function(){var bad=0,gap=0,n=0,worst=0;for(var i=0;i<PX.length;i+=8){n++;var t=groundTop(PX[i],PZ[i]),c=PY[i]-t;if(c<1.4){bad++;if(c<worst)worst=c;}}return{samples:n,buried:bad,worstClearance:worst};};
     var fg=B.grid(0.25),g=B.grid(0.5),g1=B.grid(1),r=W.rng(4);
     function brick(s,y,sd){var row=Math.floor(y/0.5),h=W.hash(Math.floor((s+(row&1)*0.6)/1.2),row,sd);return h>0.82?P.wall3:(h>0.4?P.wall:P.wall2);}
     /* the wall between two path samples on a given grid: body down into the ground, paved walkway, parapets with merlons */
     function wall(G,vs,i0,i1,deep){var st=Math.max(1,Math.round(vs*4));
       for(var i=i0;i<i1;i+=st){var a=Math.max(0,i-4),b=Math.min(PX.length-1,i+4),tx=PX[b]-PX[a],tz=PZ[b]-PZ[a],tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;var nx=-tz,nz=tx,yT=Math.round(PY[i]/vs)*vs,s=PS[i];
-        for(var w=-1.5;w<=1.5;w+=vs/2){var x=PX[i]+nx*w,z=PZ[i]+nz*w,gy=H(x,z)-deep,edge=Math.abs(w)>1.5-Math.max(vs,0.5);
+        for(var w=-1.5;w<=1.5;w+=vs/2){var x=PX[i]+nx*w,z=PZ[i]+nz*w,gy=Math.min(H(x,z)-deep,groundTop(x,z)-vs),edge=Math.abs(w)>1.5-Math.max(vs,0.5);
           for(var y=Math.floor(gy/vs)*vs;y<yT;y+=vs)G.set(x,y+vs/2,z,y>=yT-vs&&!edge?P.walk:brick(s,y,w>0?2:1));
           if(edge){var mer=(Math.floor(s/(vs>=1?2:0.9))&1)===0?(vs>=1?1:1.25):(vs>=1?0:0.75);for(y=yT;y<yT+mer;y+=vs)G.set(x,y+vs/2,z,y>=yT+mer-vs?P.cap:brick(s,y,3));}}}}
     wall(fg,0.25,0,IW[5],2);wall(g,0.5,IW[5],IW[11],4);wall(g1,1,IW[11],PX.length-1,8);
@@ -80,7 +100,7 @@ W.start({
     function tower(G,vs,i,half,ruin){var a=Math.max(0,i-6),b=Math.min(PX.length-1,i+6),tx=PX[b]-PX[a],tz=PZ[b]-PZ[a],tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;var nx=-tz,nz=tx,Y=Math.round(PY[i]/vs)*vs,top=Y+4.75;
       for(var u=-half;u<=half;u+=vs/2)for(var w=-half;w<=half;w+=vs/2){var x=PX[i]+tx*u+nx*w,z=PZ[i]+tz*u+nz*w,au=Math.abs(u),aw=Math.abs(w),m=Math.max(au,aw),edge=m>half-Math.max(vs,0.5),lat=au>aw?w:u;
         var hTop=ruin?top-1-3.5*W.noise(u*0.5+ruin,w*0.5,7):top;
-        for(var y=Math.floor((H(x,z)-3)/vs)*vs;y<hTop;y+=vs){var c=brick(lat+u*0.3,y,5);
+        for(var y=Math.floor(Math.min(H(x,z)-3,groundTop(x,z)-vs)/vs)*vs;y<hTop;y+=vs){var c=brick(lat+u*0.3,y,5);
           if(edge&&y>=Y+1.25&&y<Y+3.25&&Math.abs(((lat+half)%2.2)-1.1)<0.5&&Math.abs(lat)<half-0.8&&(y<Y+2.75||Math.abs(((lat+half)%2.2)-1.1)<0.3))c=P.dark;   // arched windows
           if(m<=1.2&&au>aw===false&&y>=Y&&y<Y+2.25&&edge)c=P.dark;                                                                                     // the doorway the walkway passes through
           if(y>=top-vs)c=edge?P.cap:P.walk;G.set(x,y+vs/2,z,c);}
@@ -92,7 +112,7 @@ W.start({
     [[-1.6,-1.2,P.p1],[0.4,-2,P.p2],[1.8,0.6,P.p3],[-0.6,1.7,P.p4],[2.1,-1.6,P.p1],[-2.2,0.8,P.p2],[0.9,1.9,P.p3]].forEach(function(q){var x=T[0]+T[3]*q[0]-T[4]*q[1],z=T[2]+T[4]*q[0]+T[3]*q[1];
       fg.box(x-0.2,x+0.2,T[1],T[1]+0.5,z-0.2,z+0.2,P.dark);fg.box(x-0.2,x+0.2,T[1]+0.5,T[1]+0.9,z-0.2,z+0.2,q[2]);fg.box(x-0.12,x+0.12,T[1]+0.9,T[1]+1.15,z-0.12,z+0.12,P.cap);});
     /* scrub and small trees on the near slopes, kept off the wall */
-    for(var i=0;i<420;i++){var x=-65+r()*200,z=-195+r()*200;if(wallDist(x,z)<3.2)continue;var big=r()<0.16;
+    for(var i=0;i<640;i++){var x=-145+r()*280,z=-195+r()*200;if(wallDist(x,z)<3.2)continue;var big=r()<0.16;
       W.tree(g,big?'round':'bush',x,H(x,z)-(big?0.5:0.2),z,big?0.42+r()*0.25:0.7+r()*0.7,i*11,{trunk:P.trunk,leaf:big?[P.s1,P.s2]:[P.s2,P.s3,P.s4,P.s5]});}
   }
 });
