@@ -12,7 +12,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>0.4.7</Version>
+    <Version>0.4.8</Version>
     <Product>Wonders Wallpaper</Product>
     <Description>Live voxel scenes of the world's wonders behind your desktop icons</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

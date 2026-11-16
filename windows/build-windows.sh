@@ -2,10 +2,10 @@
 # Builds the Windows version on this Mac and packs it as build/windows/Wonders-Wallpaper-windows.zip
 # Needs the .NET SDK in ~/.dotnet (installed with Microsoft's dotnet-install.sh, no admin rights).
 set -euo pipefail
+ROOT="${0:A:h:h}"
 cd "${0:A:h}"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 DOTNET="$HOME/.dotnet/dotnet"
-ROOT="${0:A:h:h}"
 
 # the program icon, made from the Mac app's icon (PNG images inside an .ico)
 if [[ ! -f app.ico ]]; then

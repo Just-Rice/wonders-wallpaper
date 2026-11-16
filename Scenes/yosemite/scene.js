@@ -55,7 +55,7 @@ function hBump(x,z){var h=H(x,z);if(h<1||h>140||riverBed(x,z)||z>-60)return h;va
   return h+(W.hash(Math.floor(x/3),2,Math.floor(z/3))>0.45?3:1)+(W.hash(Math.floor(x/3),7,Math.floor(z/3))>0.8?2:0);}   /* the forest canopy */
 
 W.start({
-  camera:{pos:[0,3,40],target:[-4,61,-500],fov:42,yawSway:0.008,riseSway:0.3},
+  camera:{pos:[0,3,40],target:[-4,61,-500],fov:42,near:2,yawSway:0.008,riseSway:0.3},
   fog:{near:700,far:6200},
   shadow:{center:[0,10,-60],r:140},
   water:{y:0,rects:[[-420,-28,420,320]],deep:0x22384a,shallow:0x51707a,refl:1.1,clarity:0.9,steep:0.025,len:3.2,dir:1.6,distort:0.02},

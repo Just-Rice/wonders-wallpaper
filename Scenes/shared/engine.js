@@ -389,7 +389,7 @@ W.start=function(cfg){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
   var scene=new T.Scene(),FG=cfg.fog||{};scene.fog=new T.Fog(0xcfe2f1,FG.near||150,FG.far||1600);
-  var CAM=cfg.camera,camera=new T.PerspectiveCamera(CAM.fov||46,16/9,CAM.near||0.5,CAM.far||7000);
+  var CAM=cfg.camera,camera=new T.PerspectiveCamera(CAM.fov||46,16/9,CAM.near||1.5,CAM.far||7000);   /* near 1.5: WebKit's depth buffer is coarse, and a nearer plane made water flicker over shallow beds */
   var camPos=new T.Vector3().fromArray(CAM.pos),camTgt=new T.Vector3().fromArray(CAM.target),camOff=camPos.clone().sub(camTgt);
   var UPV=new T.Vector3(0,1,0),camRight=new T.Vector3().crossVectors(camTgt.clone().sub(camPos),UPV).normalize(),camFwd=camTgt.clone().sub(camPos).setY(0).normalize();
   var camYaw=Math.atan2(camOff.x,camOff.z);
