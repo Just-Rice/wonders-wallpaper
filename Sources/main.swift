@@ -7,12 +7,14 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = Store()
+    let updater = Updater()
     var statusItem: NSStatusItem!
     let popover = NSPopover()
     var gallery: NSWindow?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         store.start()
+        updater.start()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
@@ -26,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.animates = true
         popover.contentViewController = NSHostingController(
             rootView: PopoverView(openGallery: { [weak self] in self?.popover.close(); self?.showGallery() })
-                .environmentObject(store))
+                .environmentObject(store).environmentObject(updater))
 
         let wc = NSWorkspace.shared.notificationCenter
         wc.addObserver(self, selector: #selector(sleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
@@ -66,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             w.title = "Wonders Wallpaper"
             w.titlebarAppearsTransparent = true
             w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: GalleryView().environmentObject(store))
+            w.contentView = NSHostingView(rootView: GalleryView().environmentObject(store).environmentObject(updater))
             w.center()
             w.setFrameAutosaveName("Gallery")
             gallery = w

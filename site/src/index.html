@@ -176,12 +176,12 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
     <div class="get">
       <div class="plat">
         <h3>Mac</h3>
-        <p>One download runs natively on Apple silicon and Intel Macs with macOS 14 Sonoma or later. It sits in the menu bar, and it updates its own copy when you install a new version.</p>
+        <p>One download runs natively on Apple silicon and Intel Macs with macOS 14 Sonoma or later. It sits in the menu bar and keeps itself up to date: new versions install by themselves, or from Check for updates in the gallery window.</p>
         <a class="btn main" href="download/Wonders-Wallpaper-mac.dmg" id="dl-mac">Download for Mac<small id="mac-size">Version 0.4.7, disk image, 5 MB</small></a>
       </div>
       <div class="plat" id="windows">
         <h3>Windows</h3>
-        <p id="win-text">For Windows 10 and 11. It lives in the taskbar corner next to the clock, with the same scenes, time of day and music. This is the first Windows release, so if anything looks wrong, the app's log helps us fix it.</p>
+        <p id="win-text">For Windows 10 and 11. It lives in the taskbar corner next to the clock, with the same scenes, time of day and music, and updates itself (or from Updates in its menu). This is the first Windows release, so if anything looks wrong, the app's log helps us fix it.</p>
         <a class="btn alt" href="download/Wonders-Wallpaper-windows.zip" id="dl-win">Download for Windows<small id="win-size">Version 0.4.7, zip file, 4 MB</small></a>
       </div>
     </div>
@@ -193,9 +193,9 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
       <div><dt>Follows your clock</dt><dd>Each scene goes from dawn light to golden hour to a moonlit night with your computer's time. You can also pin it to your favourite hour.</dd></div>
       <div><dt>Every place moves</dt><dd>Kites ride thermals over the Taj, starlings swirl above the Colosseum, gondolas glide down the Grand Canal, koi circle the pond and storm waves break on the lighthouse.</dd></div>
       <div><dt>Music for each scene</dt><dd>A gentle score is generated live for every place, with the sounds of water, wind and birds. Turn it up, down or off from the menu bar.</dd></div>
-      <div><dt>Easy on your computer</dt><dd>It pauses when windows cover the desktop, lets you cap the frame rate, and can fill every display or just one. Each scene needs about 260 to 630 MB of memory per screen.</dd></div>
+      <div><dt>Easy on your computer</dt><dd>It pauses when windows cover the desktop, lets you cap the frame rate, and can fill every display or just one. Each scene needs about 260 to 570 MB of memory per screen.</dd></div>
       <div><dt>Built from real photographs</dt><dd>Every centrepiece was measured against a real photo of the place, so the proportions of the dome, the arches and the cliffs are true to life.</dd></div>
-      <div><dt>Free, and stays on your computer</dt><dd>No account and no tracking. The scenes are part of the app and run offline.</dd></div>
+      <div><dt>Free, and stays on your computer</dt><dd>No account and no tracking. The scenes are part of the app and run offline. The only thing it fetches is a small file every few hours that says whether a new version is out, and you can turn that off.</dd></div>
     </dl>
   </section>
 
@@ -236,7 +236,7 @@ var SCENES=[
   ['taj-mahal','Taj Mahal','Agra, India',17.3,320],['great-wall','Great Wall of China','China',16.4,410],['petra','Petra','Jordan',17.9,340],
   ['colosseum','Colosseum','Rome, Italy',17.3,540],['chichen-itza','Chichén Itzá','Yucatán, Mexico',17.3,380],['machu-picchu','Machu Picchu','Cusco, Peru',17.0,440],
   ['christ-the-redeemer','Christ the Redeemer','Rio de Janeiro, Brazil',17.2,390],['venice','Venice','Italy',17.3,560],['ha-long-bay','Ha Long Bay','Vietnam',17.2,330],
-  ['yosemite','Yosemite Valley','California',17.2,630],['angkor-wat','Angkor Wat','Cambodia',17.3,380],['koi-pond','Koi Pond','Japanese garden',17.2,340],['lighthouse-storm','Lighthouse in a Storm','Open sea',17.3,260]];
+  ['yosemite','Yosemite Valley','California',17.2,570],['angkor-wat','Angkor Wat','Cambodia',17.3,380],['koi-pond','Koi Pond','Japanese garden',17.2,340],['lighthouse-storm','Lighthouse in a Storm','Open sea',17.3,260]];
 var frame=document.getElementById('scene'),strip=document.getElementById('strip'),hour=document.getElementById('hour'),out=document.getElementById('hour-out');
 var where=document.getElementById('where'),mbName=document.getElementById('mb-name'),mbClock=document.getElementById('mb-clock'),current=null;
 var memMb=document.getElementById('mem-mb'),memBody=document.querySelector('#memtab tbody'),MAXMB=0;

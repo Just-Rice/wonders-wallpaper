@@ -147,6 +147,7 @@ struct PlaybackControls: View {
 
 struct PopoverView: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var updater: Updater
     let openGallery: () -> Void
 
     var body: some View {
@@ -174,6 +175,8 @@ struct PopoverView: View {
 
             PlaybackControls(compact: true)
 
+            UpdateBanner()
+
             Divider()
             HStack {
                 Button { store.userPaused.toggle() } label: {
@@ -188,6 +191,30 @@ struct PopoverView: View {
         }
         .padding(14)
         .frame(width: 330)
+    }
+}
+
+/// Shown in the popover only while there is something to say about an update.
+struct UpdateBanner: View {
+    @EnvironmentObject var updater: Updater
+
+    var body: some View {
+        switch updater.state {
+        case .available(let v):
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+                Text("Version \(v) is ready").font(.callout)
+                Spacer()
+                Button("Update") { updater.install() }.controlSize(.small)
+            }
+        case .downloading, .installing:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(updater.statusText).font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+        default:
+            EmptyView()
+        }
     }
 }
 
@@ -280,6 +307,7 @@ struct Card: View {
 
 struct SettingsPanel: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var updater: Updater
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -303,6 +331,22 @@ struct SettingsPanel: View {
                 }
                 Text("Drop a scene folder in to add a wonder. See SCENE_API.md.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+
+            group("Updates") {
+                LabeledContent("Version") { Text(updater.current).monospacedDigit() }
+                Toggle("Install updates automatically", isOn: $updater.auto)
+                HStack {
+                    Button("Check for updates") { updater.check(user: true) }
+                        .disabled(updater.busy)
+                    if case .available(let v) = updater.state {
+                        Button("Update to \(v)") { updater.install() }.keyboardShortcut(.defaultAction)
+                    }
+                }
+                if !updater.statusText.isEmpty {
+                    Text(updater.statusText).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             group("Usage") {

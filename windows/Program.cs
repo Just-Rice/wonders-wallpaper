@@ -73,6 +73,8 @@ namespace WondersWallpaper
         readonly System.Windows.Forms.Timer coverTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         readonly System.Windows.Forms.Timer audioTimer = new System.Windows.Forms.Timer { Interval = 500 };
         readonly ExplorerWatcher watcher;
+        readonly Updater updater;
+        readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer { Interval = 30_000 };
 
         public TrayApp()
         {
@@ -92,6 +94,9 @@ namespace WondersWallpaper
             audioTimer.Tick += (s, e) => { if (forms.Count > 0) forms[0].Call("audioTick()"); }; audioTimer.Start();
             watcher = new ExplorerWatcher(() => { Log.Write("Explorer restarted: placing the scenes again"); RebuildWindows(); });
             SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
+            updater = new Updater(SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext(), () => S.AutoUpdate, OnUpdateState, Quit);
+            updateTimer.Tick += (s, e) => { updateTimer.Interval = 6 * 3600 * 1000; updater.Check(false); };   // first after 30 s, then every 6 hours
+            updateTimer.Start();
             if (firstRun)
             {
                 S.Save();
@@ -185,6 +190,17 @@ namespace WondersWallpaper
             bool startup = false; try { startup = Settings.StartWithWindows; } catch { }
             menu.Items.Add(Item("Start with Windows", startup, () => { try { Settings.StartWithWindows = !startup; } catch (Exception ex) { Log.Write("startup: " + ex.Message); } }));
             menu.Items.Add(new ToolStripSeparator());
+
+            if (updater != null && updater.Current == Updater.State.Available)
+                menu.Items.Add(new ToolStripMenuItem("Update to version " + updater.NewVersion + " now", null, (s, e) => updater.Install()) { Font = new Font(menu.Font, FontStyle.Bold) });
+            else if (updater != null && (updater.Current == Updater.State.Downloading || updater.Current == Updater.State.Installing))
+                menu.Items.Add(new ToolStripMenuItem(updater.Message) { Enabled = false });
+            var upd = new ToolStripMenuItem("Updates");
+            upd.DropDownItems.Add(new ToolStripMenuItem("Version " + Updater.AppVersion) { Enabled = false });
+            upd.DropDownItems.Add(Item("Check for updates", false, () => updater?.Check(true)));
+            upd.DropDownItems.Add(Item("Install updates automatically", S.AutoUpdate, () => { S.AutoUpdate = !S.AutoUpdate; S.Save(); }));
+            menu.Items.Add(upd);
+            menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Item("Quit Wonders Wallpaper", false, Quit));
         }
 
@@ -205,9 +221,21 @@ namespace WondersWallpaper
             else if (forms.Count > 0) forms[0].Call("setVolume(" + v.ToString(CultureInfo.InvariantCulture) + ")");
         }
 
+        /// Says what happened when the person asked, or when an update is waiting and won't install by itself.
+        void OnUpdateState(bool user)
+        {
+            var st = updater.Current;
+            if (st == Updater.State.Available && (user || !S.AutoUpdate))
+                icon.ShowBalloonTip(8000, "A new version is ready", "Version " + updater.NewVersion + " of Wonders Wallpaper is out. Click the icon, then Update.", ToolTipIcon.Info);
+            else if (user && (st == Updater.State.UpToDate || st == Updater.State.Failed))
+                icon.ShowBalloonTip(6000, "Wonders Wallpaper", updater.Message, st == Updater.State.Failed ? ToolTipIcon.Warning : ToolTipIcon.Info);
+            else if (st == Updater.State.Installing)
+                icon.ShowBalloonTip(4000, "Updating Wonders Wallpaper", updater.Message, ToolTipIcon.Info);
+        }
+
         void Quit()
         {
-            coverTimer.Stop(); audioTimer.Stop();
+            coverTimer.Stop(); audioTimer.Stop(); updateTimer.Stop();
             SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
             icon.Visible = false;
             foreach (var f in forms) { f.Close(); f.Dispose(); }
