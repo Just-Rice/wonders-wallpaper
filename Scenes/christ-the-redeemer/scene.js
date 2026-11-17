@@ -49,6 +49,7 @@ function statueC(x,y,z){
 /* the summit of Corcovado: a narrow crest of granite dropping sheer on both sides and in front, the ridge running on
    behind; beyond it the forested ranges of Tijuca */
 var MH=new Map();
+W.afterBuild(function(){MH.clear();});   /* build-time caches, not needed once the scene is built */
 function key(x,z){return Math.round(x*4)*400009+Math.round(z*4);}
 function H(x,z){var k=key(x,z),v=MH.get(k);if(v!==undefined)return v;
   var dl=Math.max(0,Math.abs(x)-19),fr=Math.max(0,z-38),bk=Math.max(0,-22-z),o=dl+fr;

@@ -32,6 +32,7 @@ var RX=[],RY=[],RZ=[];
   [[[56.8,-8,-140],[30,-22,-150],[0,-42,-165],[-40,-64,-185],[-80,-84,-215]],[[34.5,-36,-80],[15,-50,-78],[-10,-66,-70],[-35,-82,-55]]].forEach(function(sp){
     for(var k=0;k<sp.length-1;k++)for(var t=0;t<1;t+=0.12){RX.push(W.lerp(sp[k][0],sp[k+1][0],t));RY.push(W.lerp(sp[k][1],sp[k+1][1],t));RZ.push(W.lerp(sp[k][2],sp[k+1][2],t));}});})();
 var MH=new Map(),MD=new Map();
+W.afterBuild(function(){MH.clear();MD.clear();});   /* build-time caches, not needed once the scene is built */
 function key(x,z){return Math.round(x*4)*400009+Math.round(z*4);}
 function H(x,z){var k=key(x,z),v=MH.get(k);if(v!==undefined)return v;
   var base=-122+58*Math.pow(W.ridge(x*0.006+1,z*0.006,3,4),1.1)+14*W.fbm(x*0.02,z*0.02,3,9),best=-1e9,bd=1e9,capW=1e9,capO=1e9;
@@ -52,6 +53,7 @@ function wallDist(x,z){H(x,z);return MD.get(key(x,z));}
 /* true distance across the ground to the wall itself (wallDist above is the distance to the ridge sample that set the
    height, which on the steep stairway can be a different ridge, so it let bushes grow on the walkway) */
 var PG=new Map();
+W.afterBuild(function(){PG.clear();});
 (function(){for(var i=0;i<PX.length;i+=2){var k=Math.floor(PX[i]/4)*100003+Math.floor(PZ[i]/4),a=PG.get(k);if(!a)PG.set(k,a=[]);a.push(i);}})();
 function pathDist(x,z){var cx=Math.floor(x/4),cz=Math.floor(z/4),best=1e9;
   for(var dx=-2;dx<=2;dx++)for(var dz=-2;dz<=2;dz++){var a=PG.get((cx+dx)*100003+cz+dz);if(!a)continue;

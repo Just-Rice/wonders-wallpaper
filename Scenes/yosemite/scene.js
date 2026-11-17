@@ -1,13 +1,15 @@
 /* Yosemite Valley (replaces the Norwegian fjord, 0.4.7). Composed from the user's photographs: the main view is Valley
    View on the Merced River (El Capitan on the left, Cathedral Rocks on the right, tall pines along a golden meadow, the
-   river running towards the camera over rounded boulders, a tuft of grass on the near bank); Bridalveil Fall and Half
-   Dome are taken from the Tunnel View photograph, Half Dome standing far up the valley in the gap between the walls.
+   river running towards the camera over rounded boulders, a tuft of grass on the near bank); Bridalveil Fall is taken
+   from the Tunnel View photograph. In the gap between the walls the photo shows only sky over the treetops, so the head
+   of the valley is low forested ridges fading into the haze (Half Dome stood there from 0.4.7 to 0.4.12; the user
+   found it jarring and asked for it to go, 2026-11-16).
    Measured from the Valley View photo (16:9 crop): El Capitan from the left edge to 0.38 of the width, summit at 0.05 of
    the height; the right-hand cliffs from 0.59, tops at 0.10 to 0.20; the foot of the trees at 0.66. With the eye 3 units
    above the water, a 42 degree lens tilted up 6 degrees, and 1 unit about 4 m, that puts the prow of El Capitan 470 away
-   (summit 225 high), the face of Cathedral Rocks 380 away (about 160 high) and Half Dome 2700 up the valley. */
-/* 0.4.11: the centre of the background was rebuilt in layers (buttresses stepping back from both walls to a Half Dome with
-   its sheer north-west face and curved back, hazier with distance), and the foreground follows the photo more closely:
+   (summit 225 high) and the face of Cathedral Rocks 380 away (about 160 high). */
+/* 0.4.11: the centre of the background was rebuilt in layers (buttresses stepping back from both walls, hazier with
+   distance), and the foreground follows the photo more closely:
    a tussock of grass bottom left, many small dark stones, gravel shoals, driftwood, grass and willow scrub on the far
    bank, cottonwoods, and tall pines flanking the view. */
 (function(){
@@ -36,7 +38,7 @@ function cathedral(x,z){var a=(x-62)-0.3*(-370-z),b=(-345-z)-0.2*(x-62);
 /* ---- the valley beyond the gate, in layers that step back into the haze ----
    Granite buttresses reach in from either wall, each further off than the last. Each one's toe lies along a line of sight
    (a fixed place across the frame), so from the river they overlap like stage flats: the nearest furthest out, the next
-   showing inside it, down to Half Dome at the head of the valley. [side, toe's place across the frame, distance of its
+   showing inside it, down to the forested head of the valley. [side, toe's place across the frame, distance of its
    highest part, height, half length, steepness of the face] */
 var BUTT=[[-1,0.432,940,150,250,5],[1,0.572,1040,185,270,5.5],[-1,0.462,1420,235,310,5.5],[1,0.547,1540,255,320,5],[-1,0.486,2000,295,390,5],[1,0.532,2140,300,430,4.5]];
 /* each buttress, seen from the river: a forested talus at its foot, then a sheer granite face (on the valley side and
@@ -52,29 +54,28 @@ function buttress(x,z){BK=0;if(z>-620)return 0;var m=0,d=40-z;
     h+=(W.ridge(x*0.012,z*0.012,3,50+i)-0.45)*cap*0.08*W.sm(e0,eF,e);
     if(h>m){m=h;BK=k;}}
   return m;}
-/* the head of the valley: the floor climbs into forested high country around Half Dome */
+/* the head of the valley: the floor climbs into forested high country */
 function upValley(x,z){if(z>-1700)return 0;return W.sm(-1700,-2700,z)*(100+170*W.sm(40,320,Math.abs(x-60)))*(0.82+0.36*W.ridge(x*0.004+3,z*0.004,3,19));}
-/* Half Dome from down the valley: a forested shoulder, and on it the bare dome, highest at the edge of its sheer face.
-   The face is cut along a plane facing left and a little down the valley, so from the river it forms the dome's sheer
-   left edge, its top curving down at both ends; the back falls away in a smooth curve to the right.
-   About 375 units (1500 m) above the valley floor, the face some 200 tall. DK: 1 forest, 2 granite. */
+/* the head of the valley: low, rounded, forested ridges one behind the other across the gap, just showing over the
+   treetops and fading into the haze, as the photo's skyline does there. DK: 1 forest. */
 var DK=0;
-function halfDome(x,z){DK=0;var u=x-60,v=z+2750,r=Math.hypot(u*0.75,v);if(r>420)return 0;
-  var sh=215*Math.pow(1-r/420,0.7)*(0.9+0.2*W.fbm(x*0.01,z*0.01,3,61)),w=-0.95*u+0.31*v,p=10-w,q=0.31*u+0.95*v,dm=0;
-  if(p>=0){var t=1-Math.pow(p/215,1.6)-Math.pow(q/150,2);if(t>0)dm=170+205*Math.pow(t,0.6);}
-  if(dm>sh){DK=2;return dm;}DK=1;return sh;}
+function valleyHead(x,z){DK=0;if(z>-2350||z<-3300)return 0;var u=x-60;if(Math.abs(u)>900)return 0;
+  var crest=Math.max(115+40*Math.sin(u*0.006+1.1)+25*W.fbm(x*0.004,1,3,61),
+    W.sm(-2600,-2900,z)*(150+45*Math.sin(u*0.0045+2.3)+30*W.fbm(x*0.003,2,3,62)));
+  var h=crest*W.sm(-2350,-2700,z)*(0.92+0.16*W.fbm(x*0.012,z*0.012,3,63));if(h>0)DK=1;return h;}
 /* what the far background is made of at a point: 0 not part of it, 1 forest, 2 bare granite */
 var BKC=new Map();
 function bgKind(x,z){if(z>-620)return 0;var k0=key(x,z),c=BKC.get(k0);if(c!==undefined)return c;
-  var h=H(x,z),hb=buttress(x,z),bk=BK,hd=halfDome(x,z),dk=DK,r=0;
+  var h=H(x,z),hb=buttress(x,z),bk=BK,hd=valleyHead(x,z),dk=DK,r=0;
   if(hd>0&&hd>=h-0.5)r=dk;else if(hb>0&&hb>=h-0.5)r=bk;BKC.set(k0,r);return r;}
-function peaks(x,z){if(z>-3000)return 0;return 0.85*(260+(320+120*W.sm(-3000,-4200,z))*Math.pow(W.ridge(x*0.0016+2,z*0.0016,4,21),1.15)*W.sm(-3000,-3500,z));}
+function peaks(x,z){if(z>-3000)return 0;return (1-0.55*Math.exp(-Math.pow((x-60)/650,2)))*0.85*(260+(320+120*W.sm(-3000,-4200,z))*Math.pow(W.ridge(x*0.0016+2,z*0.0016,4,21),1.15)*W.sm(-3000,-3500,z));}
 var BED=-2.6;
 function riverBed(x,z){return z>-24+2.2*Math.sin(x*0.05)+1.5*W.noise(x*0.1,1,2);}
 var MH=new Map();
+W.afterBuild(function(){MH.clear();BKC.clear();});   /* build-time caches, not needed once the scene is built */
 function key(x,z){return Math.round(x*4)*400009+Math.round(z*4);}
 function H(x,z){var k=key(x,z),v=MH.get(k);if(v!==undefined)return v;
-  var h=0.6+0.5*W.fbm(x*0.02,z*0.02,3,1)+Math.max(0,-z-30)*0.004,rock=Math.max(elcap(x,z),cathedral(x,z),buttress(x,z),upValley(x,z),halfDome(x,z),peaks(x,z));
+  var h=0.6+0.5*W.fbm(x*0.02,z*0.02,3,1)+Math.max(0,-z-30)*0.004,rock=Math.max(elcap(x,z),cathedral(x,z),buttress(x,z),upValley(x,z),valleyHead(x,z),peaks(x,z));
   /* the river bed has to stay well under the water surface (y 0) on every terrain layer: the rock functions return 0 away
      from the cliffs, and a bed left at 0 lies in the water's own plane, where the two flicker against each other */
   v=(riverBed(x,z)&&rock<=0)?BED:Math.max(h,rock);MH.set(k,v);return v;}
@@ -151,7 +152,7 @@ W.start({
     for(i=0;i<28;i++){var wx=-92+r()*184,wz=-35-r()*13,red=r()<0.2;W.tree(g,'bush',wx,H(wx,wz)-0.2,wz,0.8+r()*0.9,i*7+301,{trunk:P.trunk,leaf:red?[P.wl4,P.wl1]:[P.wl1,P.wl2,P.wl3]});}
     for(i=0;i<11;i++){var cx2=-78+r()*156,cz2=-54-r()*38;if(Math.abs(cx2+8)<14)continue;W.tree(g,'round',cx2,H(cx2,cz2)-0.3,cz2,0.85+r()*0.6,i*9+501,{trunk:P.trunk,leaf:[P.f5,P.m3,P.yl]});}
     /* slender pines along the meadow (tiers of short drooping branches round a straight trunk), shorter in the middle so
-       the gap to Half Dome stays open, and the forest canopy behind */
+       the gap up the valley stays open, and the forest canopy behind */
     function pine(G,x,y,z,h,sd){var rr=W.rng(sd),rmax=h*(0.11+rr()*0.03),base=y+h*(0.22+rr()*0.12),cols=[P.pn1,P.pn2,P.pn3];
       G.box(x-0.3,x+0.3,y,y+h,z-0.3,z+0.3,rr()<0.5?P.trunk:P.trunk2);
       for(var yy=base;yy<y+h;yy+=0.5){var t=(yy-base)/(y+h-base),rad=rmax*(1-t)*(0.75+0.25*Math.sin(yy*2.3+sd))+0.4,ph=rr()*6.28;

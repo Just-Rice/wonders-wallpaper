@@ -40,6 +40,7 @@ function shoulder(x,z){if(x<25)return -999;var c=x<55?54-(55-x)*1.0:(x<140?54-(x
   var f=dz>0?(dz<18?dz*2.9:52.2+(dz-18)*1.0):-dz*0.9;return c-f+(W.ridge(x*0.035,z*0.035,3,23)-0.4)*14;}
 function cone(x,z,cx,cz,top,k,sd){var d=Math.hypot(x-cx,z-cz);return top-d*k*(0.85+0.3*W.noise(x*0.07,z*0.07,sd))+(W.ridge(x*0.06,z*0.06,2,sd)-0.4)*10*W.sm(2,16,d);}
 var MH=new Map(),MK=new Map();
+W.afterBuild(function(){MH.clear();MK.clear();});   /* build-time caches, not needed once the scene is built */
 function key(x,z){return Math.round(x*8)*400009+Math.round(z*8);}
 function H(x,z){var k=key(x,z),v=MH.get(k);if(v!==undefined)return v;
   var r=ridgeH(x,z),sd=seg(x,z,-47,-194,-25,-238),m=Math.max(Math.max(huayna(x,z),shoulder(x,z))-11*Math.exp(-Math.pow((x-51)/5,2))*W.sm(-300,-284,z),cone(x,z,-69,-190,32,1.25,3),cone(x,z,-47,-230,24.5,1.3,5),cone(x,z,-28,-235,21,1.3,8),

@@ -22,6 +22,7 @@ var TW=[];(function(){var r=W.rng(31);
     .forEach(function(t){TW.push({x:t[0],z:t[1],h:t[2],rx:t[3],rz:t[4],k:t[5],s:r()*100});});
   for(var i=0;i<60;i++){var a=(r()-0.5)*1.9,d=2300+r()*2600;TW.push({x:Math.sin(a)*d,z:-Math.cos(a)*d,h:70+r()*110,rx:120+r()*200,rz:90+r()*100,k:1,s:r()*100});}})();
 var MH=new Map();
+W.afterBuild(function(){MH.clear();});   /* build-time caches, not needed once the scene is built */
 function H(x,z){var k=Math.round(x*2)*1e6+Math.round(z*2),v=MH.get(k);if(v!==undefined)return v;var h=-20;
   /* the summit the camera stands on */
   var dc=Math.hypot(x,z);if(dc<90)h=Math.max(h,63-dc*0.88+(W.fbm(x*0.08,z*0.08,2,3)-0.5)*4);

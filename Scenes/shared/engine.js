@@ -216,6 +216,9 @@ groundMat.onBeforeCompile=voxMat.onBeforeCompile;
    were made), so where two grids share a face the same one always wins instead of the two flickering */
 function gridMat(rank){var m=new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-rank});m.onBeforeCompile=voxMat.onBeforeCompile;return m;}
 W.voxMat=voxMat;W.groundMat=groundMat;W.glow=glowU;
+/* memory: the scenes' build-time caches (terrain heights and the like, registered with W.afterBuild) are emptied once
+   the scene is built; left alive they held up to a few hundred MB for nothing while the scene played */
+var afterBuild=[];W.afterBuild=function(f){afterBuild.push(f);};
 
 /* a small voxel model you can move every frame (boats, fish, gondolas...). Built around its own origin. */
 W.model=function(vs,build,opt){var g=new Grid(vs,opt||{});build(g);var geo=meshGrid(g);var m=new T.Mesh(geo,voxMat);m.scale.setScalar(vs);
@@ -425,6 +428,7 @@ W.start=function(cfg){
   var gRank=grids.map(function(g,i){return i;}).sort(function(a,b){return grids[a].vs-grids[b].vs||a-b;});    /* finest first */
   grids.forEach(function(g,gi){var geo=meshGrid(g);g.ch=null;var m=new T.Mesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
     m.castShadow=g.opt.shadow!==false;m.receiveShadow=true;scene.add(m);quads+=geo.userData.quads;});
+  afterBuild.forEach(function(f){try{f();}catch(e){}});afterBuild.length=0;
   W.stats={buildMs:Math.round(performance.now()-t0),quads:quads};
 
   /* -------- lights -------- */
