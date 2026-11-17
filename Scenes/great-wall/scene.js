@@ -49,6 +49,14 @@ function H(x,z){var k=key(x,z),v=MH.get(k);if(v!==undefined)return v;
   var open=Math.min(Math.max(base,far),capO);
   v=Math.min(Math.max(best,open),capW);MH.set(k,v);MD.set(k,bd);return v;}
 function wallDist(x,z){H(x,z);return MD.get(key(x,z));}
+/* true distance across the ground to the wall itself (wallDist above is the distance to the ridge sample that set the
+   height, which on the steep stairway can be a different ridge, so it let bushes grow on the walkway) */
+var PG=new Map();
+(function(){for(var i=0;i<PX.length;i+=2){var k=Math.floor(PX[i]/4)*100003+Math.floor(PZ[i]/4),a=PG.get(k);if(!a)PG.set(k,a=[]);a.push(i);}})();
+function pathDist(x,z){var cx=Math.floor(x/4),cz=Math.floor(z/4),best=1e9;
+  for(var dx=-2;dx<=2;dx++)for(var dz=-2;dz<=2;dz++){var a=PG.get((cx+dx)*100003+cz+dz);if(!a)continue;
+    for(var j=0;j<a.length;j++){var i=a[j],d=Math.hypot(x-PX[i],z-PZ[i]);if(d<best)best=d;}}
+  return best;}
 function scrub(x,z){var e=W.noise(x*0.05+3,z*0.05,14);if(e>0.75&&W.noise(x*0.37,z*0.37,2)>0.38&&wallDist(x,z)<110)return e>0.81?P.earth:P.earth2;
   var n=W.noise(x*0.09,z*0.09,3)*0.55+W.noise(x*0.33,z*0.33,8)*0.45-0.22*W.sm(-80,-108,H(x,z));return n>0.66?P.s5:n>0.55?P.s4:n>0.44?P.s3:n>0.33?P.s2:P.s1;}
 function topC(x,z,y){if(z<-1350&&y>-40)return W.noise(x*0.01,z*0.01,4)>0.5?P.m1:P.m2;
@@ -79,8 +87,8 @@ W.start({
       var base=o.h;o.h=function(x,z){var h=base(x,z),m=M.get(Math.floor((x-o.x0)/o.cell)*100003+Math.floor((z-o.z0)/o.cell));
         return m===undefined?h:Math.min(h,Math.floor((m-CLEAR)/o.step)*o.step);};
       o.top=topC;o.side=sideC;o.floor=-140;B.heightfield(o);return o;}
-    var L1=layer({x0:-150,z0:-200,nx:290,nz:210,cell:1,step:0.5,h:function(x,z){var h=H(x,z);return wallDist(x,z)>2.6&&W.hash(x,3,z)>0.55?h+0.5+(W.hash(x,5,z)>0.7?0.5:0):h;},shadow:true});
-    var L2=layer({x0:-230,z0:-350,nx:230,nz:180,cell:2,step:1,mask:function(x,z){return!nearR(x,z);},h:function(x,z){var h=H(x,z);return wallDist(x,z)>5?h+(W.hash(x,3,z)>0.5?1:0)+(W.hash(x,5,z)>0.82?1:0):h;},shadow:true});
+    var L1=layer({x0:-150,z0:-200,nx:290,nz:210,cell:1,step:0.5,h:function(x,z){var h=H(x,z);return pathDist(x,z)>2.6&&W.hash(x,3,z)>0.55?h+0.5+(W.hash(x,5,z)>0.7?0.5:0):h;},shadow:true});
+    var L2=layer({x0:-230,z0:-350,nx:230,nz:180,cell:2,step:1,mask:function(x,z){return!nearR(x,z);},h:function(x,z){var h=H(x,z);return pathDist(x,z)>5?h+(W.hash(x,3,z)>0.5?1:0)+(W.hash(x,5,z)>0.82?1:0):h;},shadow:true});
     var L3=layer({x0:-430,z0:-650,nx:210,nz:165,cell:4,step:2,mask:function(x,z){return!near2R(x,z);},h:H});
     var L4=layer({x0:-2500,z0:-2690,nx:332,nz:186,cell:15,step:5,mask:function(x,z){return!midR(x,z);},h:H});
     /* the top of the ground as it is actually drawn at a point (the block of whichever layer covers it) */
@@ -112,7 +120,7 @@ W.start({
     [[-1.6,-1.2,P.p1],[0.4,-2,P.p2],[1.8,0.6,P.p3],[-0.6,1.7,P.p4],[2.1,-1.6,P.p1],[-2.2,0.8,P.p2],[0.9,1.9,P.p3]].forEach(function(q){var x=T[0]+T[3]*q[0]-T[4]*q[1],z=T[2]+T[4]*q[0]+T[3]*q[1];
       fg.box(x-0.2,x+0.2,T[1],T[1]+0.5,z-0.2,z+0.2,P.dark);fg.box(x-0.2,x+0.2,T[1]+0.5,T[1]+0.9,z-0.2,z+0.2,q[2]);fg.box(x-0.12,x+0.12,T[1]+0.9,T[1]+1.15,z-0.12,z+0.12,P.cap);});
     /* scrub and small trees on the near slopes, kept off the wall */
-    for(var i=0;i<640;i++){var x=-145+r()*280,z=-195+r()*200;if(wallDist(x,z)<3.2)continue;var big=r()<0.16;
+    for(var i=0;i<640;i++){var x=-145+r()*280,z=-195+r()*200;var big=r()<0.16;if(pathDist(x,z)<(big?5.5:3.6)||Math.hypot(x-PX[IW[3]],z-PZ[IW[3]])<7.5||Math.hypot(x-PX[IW[10]],z-PZ[IW[10]])<7.5)continue;
       W.tree(g,big?'round':'bush',x,H(x,z)-(big?0.5:0.2),z,big?0.42+r()*0.25:0.7+r()*0.7,i*11,{trunk:P.trunk,leaf:big?[P.s1,P.s2]:[P.s2,P.s3,P.s4,P.s5]});}
   }
 });

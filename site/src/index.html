@@ -92,6 +92,20 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:16p
 .dial output{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
 .dial input{width:100%;accent-color:var(--sky)}
 .dial .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.mem{margin:8px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}
+.mem strong{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.mem a{color:var(--sky)}
+.lead2{color:var(--muted);max-width:68ch;margin:0 0 18px}
+.tabwrap{overflow-x:auto;max-width:720px}
+.memtab{width:100%;border-collapse:collapse;font-size:15px}
+.memtab th{text-align:left;font:600 13px var(--body);color:var(--muted);padding:0 14px 8px 0;border-bottom:1px solid var(--line)}
+.memtab td{padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+.memtab .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.memtab .barc{width:42%;padding-right:0}
+.memtab .bar{display:block;height:7px;border-radius:4px;background:var(--sky);opacity:.6}
+.memtab .place{display:block;color:var(--muted);font-size:13px}
+.memtab tr.on td{background:color-mix(in srgb,var(--sky) 9%,transparent)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 section{padding-block:56px 8px}
 h2.sub{font-size:clamp(24px,2.6vw,30px);margin-top:44px}
@@ -111,6 +125,7 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
   .controls{grid-template-columns:minmax(0,1fr)}
   .strip{flex-wrap:nowrap;overflow-x:auto}
   .icons{display:none}.top nav{display:none}
+  .memtab .barc{display:none}
   .menubar .hide-s{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -152,6 +167,7 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
       <label for="hour">Time of day <output id="hour-out" for="hour">5:20 pm</output></label>
       <input type="range" id="hour" min="5" max="23.5" step="0.05" value="17.33">
       <div class="ends"><span>Dawn</span><span>Noon</span><span>Night</span></div>
+      <p class="mem" id="mem">Uses about <strong id="mem-mb">150 MB</strong> of memory per screen. <a href="#memory">All scenes</a></p>
     </div>
   </div>
 
@@ -177,10 +193,19 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
       <div><dt>Follows your clock</dt><dd>Each scene goes from dawn light to golden hour to a moonlit night with your computer's time. You can also pin it to your favourite hour.</dd></div>
       <div><dt>Every place moves</dt><dd>Kites ride thermals over the Taj, starlings swirl above the Colosseum, gondolas glide down the Grand Canal, koi circle the pond and storm waves break on the lighthouse.</dd></div>
       <div><dt>Music for each scene</dt><dd>A gentle score is generated live for every place, with the sounds of water, wind and birds. Turn it up, down or off from the menu bar.</dd></div>
-      <div><dt>Easy on your computer</dt><dd>It pauses when windows cover the desktop, lets you cap the frame rate, and can fill every display or just one.</dd></div>
+      <div><dt>Easy on your computer</dt><dd>It pauses when windows cover the desktop, lets you cap the frame rate, and can fill every display or just one. Each scene needs about 140 to 280 MB of memory per screen.</dd></div>
       <div><dt>Built from real photographs</dt><dd>Every centrepiece was measured against a real photo of the place, so the proportions of the dome, the arches and the cliffs are true to life.</dd></div>
       <div><dt>Free, and stays on your computer</dt><dd>No account and no tracking. The scenes are part of the app and run offline.</dd></div>
     </dl>
+  </section>
+
+  <section id="memory">
+    <h2>Memory use</h2>
+    <p class="lead2">What each scene needs while it plays, measured with the Mac app on one 1920 × 1080 screen. The app itself adds about 65 MB, and every extra screen adds the scene's amount again. Windows should be similar but hasn't been measured yet.</p>
+    <div class="tabwrap"><table class="memtab" id="memtab">
+      <thead><tr><th scope="col">Scene</th><th scope="col" class="num">Memory per screen</th><th scope="col" class="barc"><span class="vh">Compared</span></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
   </section>
 
   <section id="install">
@@ -206,13 +231,20 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
 <script>
 (function(){
 'use strict';
+/* [id, name, place, golden hour, memory in MB per screen measured in the Mac app (WebKit), 1920x1080, 2026-11-16] */
 var SCENES=[
-  ['taj-mahal','Taj Mahal','Agra, India',17.3],['great-wall','Great Wall of China','China',16.4],['petra','Petra','Jordan',17.9],
-  ['colosseum','Colosseum','Rome, Italy',17.3],['chichen-itza','Chichén Itzá','Yucatán, Mexico',17.3],['machu-picchu','Machu Picchu','Cusco, Peru',17.0],
-  ['christ-the-redeemer','Christ the Redeemer','Rio de Janeiro, Brazil',17.2],['venice','Venice','Italy',17.3],['ha-long-bay','Ha Long Bay','Vietnam',17.2],
-  ['yosemite','Yosemite Valley','California',17.2],['angkor-wat','Angkor Wat','Cambodia',17.3],['koi-pond','Koi Pond','Japanese garden',17.2],['lighthouse-storm','Lighthouse in a Storm','Open sea',17.3]];
+  ['taj-mahal','Taj Mahal','Agra, India',17.3,150],['great-wall','Great Wall of China','China',16.4,210],['petra','Petra','Jordan',17.9,160],
+  ['colosseum','Colosseum','Rome, Italy',17.3,190],['chichen-itza','Chichén Itzá','Yucatán, Mexico',17.3,170],['machu-picchu','Machu Picchu','Cusco, Peru',17.0,190],
+  ['christ-the-redeemer','Christ the Redeemer','Rio de Janeiro, Brazil',17.2,280],['venice','Venice','Italy',17.3,190],['ha-long-bay','Ha Long Bay','Vietnam',17.2,190],
+  ['yosemite','Yosemite Valley','California',17.2,230],['angkor-wat','Angkor Wat','Cambodia',17.3,160],['koi-pond','Koi Pond','Japanese garden',17.2,160],['lighthouse-storm','Lighthouse in a Storm','Open sea',17.3,140]];
 var frame=document.getElementById('scene'),strip=document.getElementById('strip'),hour=document.getElementById('hour'),out=document.getElementById('hour-out');
 var where=document.getElementById('where'),mbName=document.getElementById('mb-name'),mbClock=document.getElementById('mb-clock'),current=null;
+var memMb=document.getElementById('mem-mb'),memBody=document.querySelector('#memtab tbody'),MAXMB=0;
+SCENES.forEach(function(s){if(s[4]>MAXMB)MAXMB=s[4];});
+SCENES.forEach(function(s,i){var tr=document.createElement('tr');tr.id='mem-'+s[0];
+  tr.innerHTML='<td><span class="nm"></span><span class="place"></span></td><td class="num"></td><td class="barc"><span class="bar"></span></td>';
+  tr.querySelector('.nm').textContent=s[1];tr.querySelector('.place').textContent=s[2];tr.querySelector('.num').textContent='about '+s[4]+' MB';
+  tr.querySelector('.bar').style.width=Math.round(100*s[4]/MAXMB)+'%';memBody.appendChild(tr);});
 var desk=document.getElementById('desk'),still=document.getElementById('still'),note=document.getElementById('live-note'),watch=0,retried=false;
 /* can this browser draw 3D at all? If not, the stills stand in for the live scenes and no scene page is loaded */
 var can3d=(function(){try{var c=document.createElement('canvas'),g=c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return false;
@@ -234,7 +266,8 @@ function choose(i,push){var s=SCENES[i];current=i;
   [].forEach.call(strip.children,function(b,k){b.setAttribute('aria-pressed',k===i);});
   where.firstChild.nodeValue=s[1];where.lastChild.textContent=s[2];mbName.textContent=s[1];
   hour.value=s[3];out.textContent=fmt(s[3]);mbClock.textContent=fmt(s[3],true);
-  still.src='stills/'+s[0]+'.jpg';
+  still.src='stills/'+s[0]+'.jpg';memMb.textContent=s[4]+' MB';
+  [].forEach.call(memBody.children,function(tr,k){tr.classList.toggle('on',k===i);});
   if(can3d&&!desk.classList.contains('stillonly')){retried=false;load(i);}else stillOnly();
   if(push)try{history.replaceState(null,'','#'+s[0]);}catch(e){}}
 SCENES.forEach(function(s,i){var b=document.createElement('button');b.type='button';b.className='thumb';b.id='scene-'+s[0];b.setAttribute('aria-pressed','false');

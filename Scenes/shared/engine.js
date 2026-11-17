@@ -207,7 +207,15 @@ voxMat.onBeforeCompile=function(sh){
     .replace('#include <color_fragment>','#include <color_fragment>\n{vec3 vc=floor(vVox+0.0005);float hh=fract(sin(dot(vc,vec3(12.9898,78.233,37.719)))*43758.5453);diffuseColor.rgb*=1.0+(hh-0.5)*vMat.x*0.6;}')
     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMat.y*uGlow*1.7;');
 };
-W.voxMat=voxMat;W.glow=glowU;
+/* the ground (heightfields) uses the same look but is pushed a hair back in depth: bushes, trees, walls and rocks are
+   built on their own block grids, and wherever one of their faces lies exactly in a face of the ground, the two used to
+   fight for the pixel and shimmer as the camera drifted. Now the object always wins. */
+var groundMat=new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});
+groundMat.onBeforeCompile=voxMat.onBeforeCompile;
+/* and between the block grids themselves: each grid gets its own fixed priority (finer blocks first, then the order they
+   were made), so where two grids share a face the same one always wins instead of the two flickering */
+function gridMat(rank){var m=new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-rank});m.onBeforeCompile=voxMat.onBeforeCompile;return m;}
+W.voxMat=voxMat;W.groundMat=groundMat;W.glow=glowU;
 
 /* a small voxel model you can move every frame (boats, fish, gondolas...). Built around its own origin. */
 W.model=function(vs,build,opt){var g=new Grid(vs,opt||{});build(g);var geo=meshGrid(g);var m=new T.Mesh(geo,voxMat);m.scale.setScalar(vs);
@@ -409,12 +417,13 @@ W.start=function(cfg){
   var t0=performance.now(),grids=[],quads=0;
   var B={scene:scene,
     grid:function(vs,opt){var g=new Grid(vs||0.5,opt);grids.push(g);return g;},
-    heightfield:function(o){var geo=heightfieldGeo(o),m=new T.Mesh(geo,voxMat);m.position.set(o.x0,0,o.z0);m.scale.set(o.cell,o.step||o.cell,o.cell);
+    heightfield:function(o){var geo=heightfieldGeo(o),m=new T.Mesh(geo,groundMat);m.position.set(o.x0,0,o.z0);m.scale.set(o.cell,o.step||o.cell,o.cell);
       m.receiveShadow=true;m.castShadow=!!o.shadow;scene.add(m);quads+=geo.userData.quads;return m;},
     plane:function(x0,x1,z0,z1,y,hex){var g=new T.PlaneGeometry(x1-x0,z1-z0);g.rotateX(-Math.PI/2);var m=new T.Mesh(g,new T.MeshLambertMaterial({color:hex}));
       m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;scene.add(m);return m;}};
   cfg.build(B);
-  grids.forEach(function(g){var geo=meshGrid(g);g.ch=null;var m=new T.Mesh(geo,voxMat);m.scale.setScalar(g.vs);
+  var gRank=grids.map(function(g,i){return i;}).sort(function(a,b){return grids[a].vs-grids[b].vs||a-b;});    /* finest first */
+  grids.forEach(function(g,gi){var geo=meshGrid(g);g.ch=null;var m=new T.Mesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
     m.castShadow=g.opt.shadow!==false;m.receiveShadow=true;scene.add(m);quads+=geo.userData.quads;});
   W.stats={buildMs:Math.round(performance.now()-t0),quads:quads};
 

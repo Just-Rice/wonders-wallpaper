@@ -38,22 +38,36 @@ function cathedral(x,z){var a=(x-62)-0.3*(-370-z),b=(-345-z)-0.2*(x-62);
    (a fixed place across the frame), so from the river they overlap like stage flats: the nearest furthest out, the next
    showing inside it, down to Half Dome at the head of the valley. [side, toe's place across the frame, distance of its
    highest part, height, half length, steepness of the face] */
-var BUTT=[[-1,0.432,940,150,250,2.2],[1,0.572,1040,185,270,2.4],[-1,0.462,1420,235,310,2.6],[1,0.547,1540,255,320,2.6],[-1,0.486,2000,295,390,2.4],[1,0.532,2140,300,430,2.3]];
-function buttress(x,z){if(z>-620)return 0;var m=0,d=40-z;
-  for(var i=0;i<BUTT.length;i++){var b=BUTT[i],dz=(d-b[2])/b[4];if(dz<-1||dz>1)continue;
-    var e=b[0]*(x-((b[1]-0.5)/0.731-0.0074)*d)+(14+0.01*d)*(W.noise(z*0.011,i*3.7,31)-0.5);if(e<=0)continue;
-    var cap=b[3]*Math.pow(1-dz*dz,0.6)*(0.85+0.3*W.fbm(x*0.006,z*0.006,3,40+i)),e0=cap*0.16;          /* a forested skirt, then the face, then the rim */
-    var h=e<e0?e*0.9:Math.min(cap,e0*0.9+(e-e0)*b[5]);h+=(W.ridge(x*0.012,z*0.012,3,50+i)-0.45)*cap*0.14*W.sm(e0,cap*0.6,e);
-    if(h>m)m=h;}
+var BUTT=[[-1,0.432,940,150,250,5],[1,0.572,1040,185,270,5.5],[-1,0.462,1420,235,310,5.5],[1,0.547,1540,255,320,5],[-1,0.486,2000,295,390,5],[1,0.532,2140,300,430,4.5]];
+/* each buttress, seen from the river: a forested talus at its foot, then a sheer granite face (on the valley side and
+   round its downstream end, so each one shows the camera a prow like El Capitan's), then forest along the rim.
+   BK says which of those the last point fell on (1 forest, 2 granite), for the colouring. */
+var BK=0;
+function buttress(x,z){BK=0;if(z>-620)return 0;var m=0,d=40-z;
+  for(var i=0;i<BUTT.length;i++){var b=BUTT[i],dF=b[2]-b[4],dB=b[2]+b[4];if(d<dF||d>dB)continue;
+    var e=b[0]*(x-((b[1]-0.5)/0.731-0.0074)*d)+(14+0.01*d)*(W.noise(z*0.011,i*3.7,31)-0.5);
+    e=Math.min(e,(d-dF)*1.4+12*(W.noise(x*0.02,i*1.3,33)-0.5),(dB-d)*0.8);if(e<=0)continue;
+    var cap=b[3]*(0.86+0.28*W.fbm(x*0.006,z*0.006,3,40+i)),tH=cap*0.26,e0=tH/0.75,eF=e0+(cap-tH)/b[5],h,k;
+    if(e<e0){h=e*0.75;k=1;}else if(e<eF){h=tH+(e-e0)*b[5];k=2;}else{h=cap+Math.min(25,(e-eF)*0.1);k=1;}
+    h+=(W.ridge(x*0.012,z*0.012,3,50+i)-0.45)*cap*0.08*W.sm(e0,eF,e);
+    if(h>m){m=h;BK=k;}}
   return m;}
 /* the head of the valley: the floor climbs into forested high country around Half Dome */
 function upValley(x,z){if(z>-1700)return 0;return W.sm(-1700,-2700,z)*(100+170*W.sm(40,320,Math.abs(x-60)))*(0.82+0.36*W.ridge(x*0.004+3,z*0.004,3,19));}
-/* Half Dome as it stands from down the valley: the sheer north-west face on the left, the great curve of the back falling
-   away to the right, standing on a shoulder of the rim */
-function halfDome(x,z){var v=(z+2750)/175;if(v<-1||v>1)return 0;var pv=Math.sqrt(1-v*v),u=x-60,sh=250;
-  if(u<-70)return Math.max(0,sh-(-70-u)*1.1)*pv;
-  if(u>170)return Math.max(0,sh-(u-170)*0.9)*pv;
-  return(sh+250*Math.sqrt(Math.max(0,1-Math.pow((u+70)/240,2)))*(0.3+0.7*pv))*Math.min(1,0.45+pv);}
+/* Half Dome from down the valley: a forested shoulder, and on it the bare dome, highest at the edge of its sheer face.
+   The face is cut along a plane facing left and a little down the valley, so from the river it forms the dome's sheer
+   left edge, its top curving down at both ends; the back falls away in a smooth curve to the right.
+   About 375 units (1500 m) above the valley floor, the face some 200 tall. DK: 1 forest, 2 granite. */
+var DK=0;
+function halfDome(x,z){DK=0;var u=x-60,v=z+2750,r=Math.hypot(u*0.75,v);if(r>420)return 0;
+  var sh=215*Math.pow(1-r/420,0.7)*(0.9+0.2*W.fbm(x*0.01,z*0.01,3,61)),w=-0.95*u+0.31*v,p=10-w,q=0.31*u+0.95*v,dm=0;
+  if(p>=0){var t=1-Math.pow(p/215,1.6)-Math.pow(q/150,2);if(t>0)dm=170+205*Math.pow(t,0.6);}
+  if(dm>sh){DK=2;return dm;}DK=1;return sh;}
+/* what the far background is made of at a point: 0 not part of it, 1 forest, 2 bare granite */
+var BKC=new Map();
+function bgKind(x,z){if(z>-620)return 0;var k0=key(x,z),c=BKC.get(k0);if(c!==undefined)return c;
+  var h=H(x,z),hb=buttress(x,z),bk=BK,hd=halfDome(x,z),dk=DK,r=0;
+  if(hd>0&&hd>=h-0.5)r=dk;else if(hb>0&&hb>=h-0.5)r=bk;BKC.set(k0,r);return r;}
 function peaks(x,z){if(z>-3000)return 0;return 0.85*(260+(320+120*W.sm(-3000,-4200,z))*Math.pow(W.ridge(x*0.0016+2,z*0.0016,4,21),1.15)*W.sm(-3000,-3500,z));}
 var BED=-2.6;
 function riverBed(x,z){return z>-24+2.2*Math.sin(x*0.05)+1.5*W.noise(x*0.1,1,2);}
@@ -74,9 +88,11 @@ function mkTop(cell){return function(x,z,y){
   if(riverBed(x,z)&&z>-30){var b=W.noise(x*0.15,z*0.15,5);return b>0.62?P.b1:P.b3;}
   if(z>-31){var g=W.hash(Math.floor(x*1.5),6,Math.floor(z*1.5));return g>0.66?P.r3:(g>0.33?P.r1:P.r2);}       /* the gravel bar */
   if(z>-50&&y<3){var m=W.noise(x*0.12,z*0.4,10);return m>0.6?P.m1:(m>0.35?P.m2:P.m3);}                        /* the golden meadow */
+  var bk=bgKind(x,z);if(bk===2)return granite(x,y,z);if(bk===1)return forest(x,z);
   var dr=(H(x,z)-Math.min(H(x+cell,z),H(x-cell,z),H(x,z+cell),H(x,z-cell)))/cell;
   if(dr>1.6||(y>120&&W.noise(x*0.03,z*0.03,7)>0.62))return granite(x,y,z);return forest(x,z);};}
-function mkSide(cell){return function(x,y,z,f){var dr=(H(x,z)-H(x+DX[f]*cell,z+DZ[f]*cell))/cell;
+function mkSide(cell){return function(x,y,z,f){var dr=(H(x,z)-H(x+DX[f]*cell,z+DZ[f]*cell))/cell,bk=bgKind(x,z);
+  if(bk===2||(bk===1&&dr>3&&y>8))return granite(x,y,z);if(bk===1)return W.hash(Math.floor(x),Math.floor(y),Math.floor(z))>0.5?P.f1:P.f2;
   if(dr>1.2&&y>8)return granite(x,y,z);if(y<0)return P.b3;if(z>-31)return P.r2;return W.hash(Math.floor(x),Math.floor(y),Math.floor(z))>0.5?P.f1:P.f2;};}
 function hBump(x,z){var h=H(x,z);if(h<1||h>140||riverBed(x,z)||z>-60)return h;var dr=Math.abs(H(x+3,z)-H(x-3,z))+Math.abs(H(x,z+3)-H(x,z-3));if(dr>12)return h;
   return h+(W.hash(Math.floor(x/3),2,Math.floor(z/3))>0.45?3:1)+(W.hash(Math.floor(x/3),7,Math.floor(z/3))>0.8?2:0);}   /* the forest canopy */
