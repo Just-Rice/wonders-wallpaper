@@ -148,7 +148,7 @@ W.start({
     var tg=B.grid(0.25);
     [[12.6,0,9],[24,4.5,9.5],[38,2,11]].forEach(function(row,ri){for(z=72+row[1];z<=156;z+=row[2]){[1,-1].forEach(function(s){var h=5.2+W.hash(ri,Math.floor(z),s)*1.4;cypress(tg,s*row[0]+(W.hash(ri,Math.floor(z),s+4)-0.5)*1.2,z+(W.hash(ri,Math.floor(z),s+2)-0.5)*1.6,h,0.9+W.hash(ri,Math.floor(z),s+9)*0.2,Math.floor(z)*3+ri+s);});}});
     /* a few round trees and flowering shrubs beyond the cypresses, and bushes at the foot of the plinth terrace */
-    for(i=0;i<22;i++){var tx=(i%2?1:-1)*(52+W.hash(i,1,2)*60),tz=72+W.hash(i,3,2)*100;W.tree(g,'round',tx,1,tz,1.1+W.hash(i,4,2)*0.5,i*13+2,{trunk:P.trunk,leaf:[P.leaf1,P.leaf2,P.leaf3]});}
+    for(i=0,f=0;i<60&&f<22;i++){var tx=(i%2?1:-1)*(52+W.hash(i,1,2)*60),tz=72+W.hash(i,3,2)*100;if(W.place(g,function(t){W.tree(t,'round',tx,1,tz,1.1+W.hash(i,4,2)*0.5,i*13+2,{trunk:P.trunk,leaf:[P.leaf1,P.leaf2,P.leaf3]});}))f++;}
     for(i=0;i<16;i++){var bx=(i%2?1:-1)*(9+W.hash(i,5,2)*18),bz=63.5+W.hash(i,6,2)*2;g.ellipsoid(bx,1.8,bz,1.3,0.8,1.0,function(){return W.hash(bx,i,4)>0.5?P.leaf1:P.leaf2;});}
   }
 });

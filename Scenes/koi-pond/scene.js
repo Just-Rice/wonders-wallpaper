@@ -70,9 +70,12 @@ W.start({
     (function(){var x=-24,z=-35,y=ground(x,z);g.box(x-0.25,x+0.25,y,y+1.6,z-0.25,z+0.25,P.stone2);g.box(x-0.7,x+0.7,y+1.6,y+1.9,z-0.7,z+0.7,P.stone);
       g.fill(x-0.55,x+0.55,y+1.9,y+2.8,z-0.55,z+0.55,function(px,py,pz){return(Math.abs(px-x)<0.2||Math.abs(pz-z)<0.2)&&py>y+2.1&&py<y+2.6?P.lamp:P.stone;});
       g.fill(x-1.5,x+1.5,y+2.8,y+3.5,z-1.5,z+1.5,function(px,py,pz){var r=Math.hypot(px-x,pz-z);return r<1.5-(py-y-2.8)*1.6?P.stone:-1;});})();
+    /* each goes in with W.place so that no two grow into each other; one that has no room steps back (or, at the sides,
+       sideways) up to three times, then is left out */
     for(i=0;i<20;i++){var px=-56+i*5.8+W.hash(i,1,3)*3,pz=-38-W.hash(i,2,3)*14,kind=i%3;
-      W.tree(g,kind?'umbrella':'round',px,ground(px,pz),pz,0.6+W.hash(i,3,3)*0.3,i*7+1,{trunk:P.bark,leaf:kind?[P.pine,P.pine2,P.pine3]:(i%2?[P.m3,P.m4,P.m5]:[P.m6,P.m4,P.m2])});}
-    for(i=0;i<12;i++){var qx=(i<6?-66:44)+W.hash(i,8,3)*20,qz=-22+W.hash(i,9,3)*40;W.tree(g,'round',qx,ground(qx,qz),qz,0.8,i*11+5,{trunk:P.bark,leaf:i%3?[P.pine,P.shrub,P.m1]:[P.m3,P.m4,P.m6]});}
+      for(var k=0;k<4;k++){var pz2=pz-k*5;if(W.place(g,function(t){W.tree(t,kind?'umbrella':'round',px,ground(px,pz2),pz2,0.6+W.hash(i,3,3)*0.3,i*7+1,{trunk:P.bark,leaf:kind?[P.pine,P.pine2,P.pine3]:(i%2?[P.m3,P.m4,P.m5]:[P.m6,P.m4,P.m2])});}))break;}}
+    for(i=0;i<12;i++){var qx=(i<6?-66:44)+W.hash(i,8,3)*20,qz=-22+W.hash(i,9,3)*40;
+      for(k=0;k<4;k++){var qx2=qx+(i<6?-1:1)*k*4;if(W.place(g,function(t){W.tree(t,'round',qx2,ground(qx2,qz),qz,0.8,i*11+5,{trunk:P.bark,leaf:i%3?[P.pine,P.shrub,P.m1]:[P.m3,P.m4,P.m6]});}))break;}}
     /* the wooded hill behind the garden: a canopy of pines and maples, green, gold and red */
     function hill(x,z){return 6+Math.max(0,-56-z)*0.16+7*W.fbm(x*0.02,z*0.02,3,3);}
     B.heightfield({x0:-260,z0:-360,nx:347,nz:203,cell:1.5,step:0.75,mask:function(x,z){return z<-56;},h:function(x,z){return hill(x,z)+1.5*W.noise(x*0.45,z*0.45,6)+(W.hash(Math.floor(x/1.5),1,Math.floor(z/1.5))>0.6?0.75:0);},

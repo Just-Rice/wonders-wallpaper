@@ -146,9 +146,9 @@ W.start({
     /* llamas on the lawns, the lone tree of the plaza, scrub on the slopes round the citadel */
     function xz(s,t){return[AX+s*UX+t*VX,AZ+s*UZ+t*VZ];}
     [[30,-3,0.5,P.llama],[44,4,2.2,P.llamaB],[70,-2,1.1,P.llama],[84,5,-0.7,P.llama],[16,2,2.9,P.llamaB]].forEach(function(l){var p=xz(l[0],l[1]);llama(rg,p[0],p[1],l[2],l[3],0.5);});
-    (function(){var p=xz(52,3);W.tree(g,'round',p[0],H(p[0],p[1]),p[1],0.55,3,{trunk:P.trunk,leaf:[P.f2,P.f3]});})();
-    for(var i=0;i<110;i++){var s=-70+r()*230,t=r()<0.5?-46-r()*26:87+r()*30,p=xz(s,t);if(r()<0.25){s=128+r()*40;t=-50+r()*100;p=xz(s,t);}
-      if(isSite(p[0],p[1]))continue;W.tree(g,r()<0.3?'bush':'round',p[0],H(p[0],p[1])-0.5,p[1],0.5+r()*0.5,i*7,{trunk:P.trunk,leaf:[P.fD,P.f1,P.f2]});}
+    (function(){var p=xz(52,3);W.place(g,function(t){W.tree(t,'round',p[0],H(p[0],p[1]),p[1],0.55,3,{trunk:P.trunk,leaf:[P.f2,P.f3]});});})();
+    for(var i=0,n=0;i<400&&n<106;i++){var s=-70+r()*230,t=r()<0.5?-46-r()*26:87+r()*30,p=xz(s,t);if(r()<0.25){s=128+r()*40;t=-50+r()*100;p=xz(s,t);}
+      if(isSite(p[0],p[1]))continue;if(W.place(g,function(gg){W.tree(gg,r()<0.3?'bush':'round',p[0],H(p[0],p[1])-0.5,p[1],0.5+r()*0.5,i*7,{trunk:P.trunk,leaf:[P.fD,P.f1,P.f2]});}))n++;}
   }
 });
 })();

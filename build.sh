@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "${0:A:h}"
 NAME="Wonders Wallpaper"
-VERSION="0.4.14"
+VERSION="0.4.15"
 [[ -n "${WW_VERSION:-}" ]] && VERSION="$WW_VERSION"   # a different version for testing the updater
 APP="build/$NAME.app"
 rm -rf "$APP" build/dmg "build/$NAME.dmg"

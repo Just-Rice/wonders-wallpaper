@@ -138,9 +138,10 @@ W.start({
     var ROCKS=[[1,30,1.25,0.75,1.05],[6.5,26,1.1,0.65,0.95],[-2.5,22,0.9,0.55,0.8],[10,20,0.8,0.5,0.7],[-7,16,0.75,0.45,0.7],[3,13,0.7,0.45,0.65],[14,10,0.75,0.45,0.65]];
     for(i=0;i<150;i++){var rx=-70+r()*140,rz=-27+r()*52;if(Math.hypot(rx,rz-40)<9)continue;var rs=(0.22+r()*0.5)*(1+Math.max(0,rz)/40);ROCKS.push([rx,rz,rs*1.2,rs*0.6,rs]);}
     for(i=0;i<60;i++){var gx=-90+r()*180,gz=-26-r()*4;ROCKS.push([gx,gz,0.4+r()*0.6,0.4+r()*0.3,0.4+r()*0.5]);}           /* stones along the gravel bar */
-    ROCKS.forEach(function(q,k){W.rock(fg,q[0],q[3]*0.35-0.1,q[1],q[2],q[3],q[4],k<7?[P.k2,P.k1,P.kt]:(k%3?[P.k1,P.k3,P.k2]:[P.k2,P.k1,P.kt]),k*7+1);});
+    /* (W.place with no gap: stones may touch, but none sits inside another) */
+    ROCKS.forEach(function(q,k){W.place(fg,function(t){W.rock(t,q[0],q[3]*0.35-0.1,q[1],q[2],q[3],q[4],k<7?[P.k2,P.k1,P.kt]:(k%3?[P.k1,P.k3,P.k2]:[P.k2,P.k1,P.kt]),k*7+1);},{gap:0});});
     /* many small dark stones breaking the surface across the river, as in the photo */
-    for(i=0;i<130;i++){var sx=-85+r()*170,sz=-26+r()*38,ss=0.18+r()*0.26;if(Math.hypot(sx,sz-40)<10)continue;W.rock(fg,sx,ss*0.2-0.08,sz,ss*1.3,ss*0.55,ss,[P.k1,P.k3,P.k2],i*13+5);}
+    for(i=0;i<130;i++){var sx=-85+r()*170,sz=-26+r()*38,ss=0.18+r()*0.26;if(Math.hypot(sx,sz-40)<10)continue;W.place(fg,function(t){W.rock(t,sx,ss*0.2-0.08,sz,ss*1.3,ss*0.55,ss,[P.k1,P.k3,P.k2],i*13+5);},{gap:0});}
     /* low gravel shoals just clear of the water, and driftwood stranded on the bar and among the rocks */
     [[20,0,11,3.2],[-27,-9,9,2.6],[45,-17,13,3]].forEach(function(q){for(var k=0;k<170;k++){var a=r()*6.283,d=Math.sqrt(r()),px=q[0]+Math.cos(a)*d*q[2],pz=q[1]+Math.sin(a)*d*q[3],sz=0.2+r()*0.3,c=r();
       fg.box(px-sz,px+sz,-0.25,r()<0.25*(1-d)?0.5:0.25,pz-sz*0.8,pz+sz*0.8,c<0.3?P.r1:c<0.55?P.r2:c<0.75?P.r3:c<0.9?P.k2:P.b2);}});
@@ -161,19 +162,29 @@ W.start({
     /* the far bank: tufts of gold and green grass along the top of the gravel, willow scrub behind it, a few cottonwoods */
     var GC=[P.m1,P.m2,P.m3,P.gr,P.gr2];
     for(i=0;i<200;i++){var ux=-95+r()*190,uz=-30.5-r()*7,ub=H(ux,uz);if(ub<0.3)continue;fg.line(ux,ub,uz,ux+(r()-0.5)*0.5,ub+0.6+r()*1.3,uz+(r()-0.5)*0.3,0.13,GC[(r()*5)|0]);}
-    for(i=0;i<28;i++){var wx=-92+r()*184,wz=-35-r()*13,red=r()<0.2;W.tree(g,'bush',wx,H(wx,wz)-0.2,wz,0.8+r()*0.9,i*7+301,{trunk:P.trunk,leaf:red?[P.wl4,P.wl1]:[P.wl1,P.wl2,P.wl3]});}
-    for(i=0;i<11;i++){var cx2=-78+r()*156,cz2=-54-r()*38;if(Math.abs(cx2+8)<14)continue;W.tree(g,'round',cx2,H(cx2,cz2)-0.3,cz2,0.85+r()*0.6,i*9+501,{trunk:P.trunk,leaf:[P.f5,P.m3,P.yl]});}
+    /* every tree and bush goes in with W.place, so that none grows into another (they used to fuse into blobs): the
+       willows and cottonwoods first, then the pines, the far pines and the small trees, each loop trying until it has
+       about as many as the view had before */
+    var n;
+    for(i=0,n=0;i<80&&n<26;i++){var wx=-92+r()*184,wz=-35-r()*13,red=r()<0.2,ws=0.8+r()*0.9;
+      if(W.place(g,function(t){W.tree(t,'bush',wx,H(wx,wz)-0.2,wz,ws,i*7+301,{trunk:P.trunk,leaf:red?[P.wl4,P.wl1]:[P.wl1,P.wl2,P.wl3]});}))n++;}
+    for(i=0,n=0;i<40&&n<10;i++){var cx2=-78+r()*156,cz2=-54-r()*38,cs=0.85+r()*0.6;if(Math.abs(cx2+8)<14)continue;
+      if(W.place(g,function(t){W.tree(t,'round',cx2,H(cx2,cz2)-0.3,cz2,cs,i*9+501,{trunk:P.trunk,leaf:[P.f5,P.m3,P.yl]});}))n++;}
     /* slender pines along the meadow (tiers of short drooping branches round a straight trunk), shorter in the middle so
        the gap to Half Dome stays open, and the forest canopy behind */
     function pine(G,x,y,z,h,sd){var rr=W.rng(sd),rmax=h*(0.11+rr()*0.03),base=y+h*(0.22+rr()*0.12),cols=[P.pn1,P.pn2,P.pn3];
       G.box(x-0.3,x+0.3,y,y+h,z-0.3,z+0.3,rr()<0.5?P.trunk:P.trunk2);
       for(var yy=base;yy<y+h;yy+=0.5){var t=(yy-base)/(y+h-base),rad=rmax*(1-t)*(0.75+0.25*Math.sin(yy*2.3+sd))+0.4,ph=rr()*6.28;
         G.fill(x-rad,x+rad,yy,yy+0.5,z-rad,z+rad,function(px,py,pz){var dx=px-x,dz=pz-z,dd=Math.hypot(dx,dz);if(dd>rad)return -1;var a=Math.atan2(dz,dx);
-          return(Math.cos(a*5+ph+yy)>-0.2||dd<rad*0.5)&&W.hash(Math.floor(px*2),Math.floor(py*2),Math.floor(pz*2))>0.18?cols[(Math.floor(dd*1.5)+Math.floor(yy))%3]:-1;});}}
-    for(i=0;i<240;i++){var tx=-150+r()*300,tz=-50-r()*140,ax=Math.abs(tx+8),th=H(tx,tz);if(th>5||riverBed(tx,tz)||Math.abs(tx)>(40-tz)*0.7+8)continue;
-      var hgt=(ax<16?10:(ax<32?15:(ax<58?21:26)))*(0.7+r()*0.5)*(tz>-80?1.1:1);pine(g,tx,th-0.3,tz,hgt,i*11+3);}
-    for(i=0;i<48;i++){var fd=230+r()*300,fx=(r()-0.5)*2*(0.2*fd+12),fz=40-fd,fh=H(fx,fz);if(fh>6)continue;pine(g,fx,fh-0.3,fz,(13+r()*13)*(Math.abs(fx+8)<fd*0.05?0.75:1),i*17+901);}
-    for(i=0;i<16;i++){var dx2=-60+r()*120,dz2=-42-r()*8;W.tree(g,'round',dx2,H(dx2,dz2)-0.3,dz2,0.35+r()*0.25,i*5+77,{trunk:P.trunk,leaf:[P.f4,P.f5,P.m3]});}
+          return(Math.cos(a*5+ph+yy)>-0.2||dd<rad*0.5)&&W.hash(Math.floor(px*2),Math.floor(py*2),Math.floor(pz*2))>0.18?cols[(Math.floor(dd*1.5)+Math.floor(yy))%3]:-1;});}
+      /* a green leader at the top, so the trunk doesn't stick out of the crown */
+      G.box(x-0.3,x+0.3,y+h-2,y+h+0.5,z-0.3,z+0.3,cols[0]);}
+    for(i=0,n=0;i<1200&&n<215;i++){var tx=-150+r()*300,tz=-50-r()*140,ax=Math.abs(tx+8),th=H(tx,tz);if(th>5||riverBed(tx,tz)||Math.abs(tx)>(40-tz)*0.7+8)continue;
+      var hgt=(ax<16?10:(ax<32?15:(ax<58?21:26)))*(0.7+r()*0.5)*(tz>-80?1.1:1);if(W.place(g,function(t){pine(t,tx,th-0.3,tz,hgt,i*11+3);}))n++;}
+    for(i=0,n=0;i<200&&n<44;i++){var fd=230+r()*300,fx=(r()-0.5)*2*(0.2*fd+12),fz=40-fd,fh=H(fx,fz),fs=(13+r()*13)*(Math.abs(fx+8)<fd*0.05?0.75:1);if(fh>6)continue;
+      if(W.place(g,function(t){pine(t,fx,fh-0.3,fz,fs,i*17+901);}))n++;}
+    for(i=0,n=0;i<60&&n<15;i++){var dx2=-60+r()*120,dz2=-42-r()*8,ds=0.35+r()*0.25;
+      if(W.place(g,function(t){W.tree(t,'round',dx2,H(dx2,dz2)-0.3,dz2,ds,i*5+77,{trunk:P.trunk,leaf:[P.f4,P.f5,P.m3]});}))n++;}
   },
   extras:function(E){var T=E.T,Mt=new T.Matrix4();
     /* Bridalveil Fall: a long ribbon down the face of Cathedral Rocks below the notch, with spray at its foot */

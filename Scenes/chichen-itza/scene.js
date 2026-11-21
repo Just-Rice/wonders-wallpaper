@@ -72,15 +72,18 @@ W.start({
     serpentHead(fg,-5.1,TS+TOP-0.4,1);serpentHead(fg,5.1,TS+TOP-0.4,1);
     /* the Temple of the Warriors and the group of a thousand columns */
     var TX=92,TZ=-62;
+    /* (drawn through W.place, so that the jungle trees below keep clear of them instead of growing through) */
+    W.place(g,function(g){
     g.fill(TX-20,TX+20,0,12,TZ-20,TZ+20,function(x,y,z){var m=Math.max(Math.abs(x-TX),Math.abs(z-TZ)),k=Math.floor(y/3),s=19.5-k*2.6-(y-k*3)*0.3;if(m>s)return -1;
       if(Math.abs(x-TX)<4&&z>TZ&&y<=12-(z-TZ-(19.5-4*2.6))*1.1)return P.stair;return W.hash(x,y,z)>0.5?P.lime:P.limeD;});
     g.fill(TX-9,TX+9,12,17,TZ-9,TZ+9,function(x,y,z){var lx=x-TX,lz=z-TZ,m=Math.max(Math.abs(lx),Math.abs(lz));if(m>8)return -1;if(m<7&&y<16.5)return 0;
       if(lz>7&&y<15&&Math.abs(lx)<6&&(Math.floor(lx+20)%3)!==0)return 0;return y>16?P.lime2:P.lime;});
     for(var cx=60;cx<=118;cx+=4)for(var cz=-36;cz<=-24;cz+=4){var hh=3+W.hash(cx,1,cz)*1.6;g.cyl(cx,cz,0.75,0,hh,P.lime);g.box(cx-0.9,cx+0.9,hh,hh+0.5,cz-0.9,cz+0.9,P.lime2);}
+    },{gap:0});
     /* jungle trees ringing the plaza */
-    for(var i=0;i<90;i++){var a=W.hash(i,2,9)*6.283,r=95+W.hash(i,3,9)*55,tx=Math.cos(a)*r,tz=Math.sin(a)*r;
+    for(var i=0,n=0;i<240&&n<85;i++){var a=W.hash(i,2,9)*6.283,r=95+W.hash(i,3,9)*55,tx=Math.cos(a)*r,tz=Math.sin(a)*r;
       if(tx>35&&tz>40&&Math.atan2(tz,tx)>0.6&&Math.atan2(tz,tx)<1.0)continue;
-      W.tree(g,W.hash(i,4,9)>0.8?'palm':'jungle',tx,0,tz,1.1+W.hash(i,5,9)*0.6,i*17,{trunk:P.trunk,trunk2:P.limeD,leaf:[P.j1,P.j2,P.j3,P.j4]});}
+      if(W.place(g,function(t){W.tree(t,W.hash(i,4,9)>0.8?'palm':'jungle',tx,0,tz,1.1+W.hash(i,5,9)*0.6,i*17,{trunk:P.trunk,trunk2:P.limeD,leaf:[P.j1,P.j2,P.j3,P.j4]});}))n++;}
   }
 });
 })();

@@ -122,8 +122,9 @@ W.start({
     [[-1.6,-1.2,P.p1],[0.4,-2,P.p2],[1.8,0.6,P.p3],[-0.6,1.7,P.p4],[2.1,-1.6,P.p1],[-2.2,0.8,P.p2],[0.9,1.9,P.p3]].forEach(function(q){var x=T[0]+T[3]*q[0]-T[4]*q[1],z=T[2]+T[4]*q[0]+T[3]*q[1];
       fg.box(x-0.2,x+0.2,T[1],T[1]+0.5,z-0.2,z+0.2,P.dark);fg.box(x-0.2,x+0.2,T[1]+0.5,T[1]+0.9,z-0.2,z+0.2,q[2]);fg.box(x-0.12,x+0.12,T[1]+0.9,T[1]+1.15,z-0.12,z+0.12,P.cap);});
     /* scrub and small trees on the near slopes, kept off the wall */
-    for(var i=0;i<640;i++){var x=-145+r()*280,z=-195+r()*200;var big=r()<0.16;if(pathDist(x,z)<(big?5.5:3.6)||Math.hypot(x-PX[IW[3]],z-PZ[IW[3]])<7.5||Math.hypot(x-PX[IW[10]],z-PZ[IW[10]])<7.5)continue;
-      W.tree(g,big?'round':'bush',x,H(x,z)-(big?0.5:0.2),z,big?0.42+r()*0.25:0.7+r()*0.7,i*11,{trunk:P.trunk,leaf:big?[P.s1,P.s2]:[P.s2,P.s3,P.s4,P.s5]});}
+    /* (W.place: no bush grows into another; it keeps trying until there are about as many as before) */
+    for(var i=0,n=0;i<1800&&n<600;i++){var x=-145+r()*280,z=-195+r()*200;var big=r()<0.16;if(pathDist(x,z)<(big?5.5:3.6)||Math.hypot(x-PX[IW[3]],z-PZ[IW[3]])<7.5||Math.hypot(x-PX[IW[10]],z-PZ[IW[10]])<7.5)continue;
+      if(W.place(g,function(t){W.tree(t,big?'round':'bush',x,H(x,z)-(big?0.5:0.2),z,big?0.42+r()*0.25:0.7+r()*0.7,i*11,{trunk:P.trunk,leaf:big?[P.s1,P.s2]:[P.s2,P.s3,P.s4,P.s5]});}))n++;}
   }
 });
 })();

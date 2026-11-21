@@ -126,9 +126,11 @@ W.start({
     /* a few fallen blocks */
     for(var i=0;i<14;i++){var a=W.hash(i,1,1)*6.283,r=1.06+W.hash(i,2,1)*0.18;var bx=Math.cos(a)*A*r,bz=Math.sin(a)*BZ*r;g.box(bx-0.75,bx+0.75,0.5,1.5,bz-0.5,bz+0.5,P.travD);}
     /* umbrella pines, kept out of the line of sight */
-    for(i=0;i<34;i++){var pa=W.hash(i,9,3)*6.283,pr=1.45+W.hash(i,8,3)*1.6,px=Math.cos(pa)*A*pr,pz=Math.sin(pa)*BZ*pr;
-      if(Math.cos(Math.atan2(pz,px)-PHC)>0.55&&pr<2.6)continue;W.tree(g,'umbrella',px,0,pz,1.1+W.hash(i,7,3)*0.4,i*13,{trunk:P.trunk,leaf:[P.pine,P.pine2]});}
-    /* the Arch of Constantine */
+    /* (W.place: no two grow into each other; it keeps trying until there are as many as before) */
+    for(var n=0,i=0;i<90&&n<27;i++){var pa=W.hash(i,9,3)*6.283,pr=1.45+W.hash(i,8,3)*1.6,px=Math.cos(pa)*A*pr,pz=Math.sin(pa)*BZ*pr;
+      if(Math.cos(Math.atan2(pz,px)-PHC)>0.55&&pr<2.6)continue;if(W.place(g,function(t){W.tree(t,'umbrella',px,0,pz,1.1+W.hash(i,7,3)*0.4,i*13,{trunk:P.trunk,leaf:[P.pine,P.pine2]});}))n++;}
+    /* the Arch of Constantine (through W.place, so that the umbrella pines below keep clear of it) */
+    W.place(g,function(g){
     g.fill(-52.5,-27.5,0,21,105,112,function(x,y,z){var lx=x+40;
       if(Math.abs(lx)<3.3&&y<8.2+(Math.abs(lx)<3.3?Math.sqrt(Math.max(0,3.3*3.3-lx*lx)):0))return 0;
       [-8.2,8.2].forEach(function(c){});
@@ -136,9 +138,10 @@ W.start({
       if(y>15&&y<20&&Math.abs(lx)<8&&z>111.5)return P.travD;
       if(y>14.5&&y<15)return P.trav2;return W.hash(x*2,y*2,z*2)>0.5?P.marble:P.trav;});
     [-11,-5.6,5.6,11].forEach(function(c){g.cyl(-40+c,112.6,0.75,2,14.5,P.marble);g.box(-40+c-1,-40+c+1,0,2,111.6,113.6,P.trav2);});
+    },{gap:0});
     /* ruined colonnade of the Temple of Venus and Roma: column stumps on a platform */
     g.box(-34,6,0,1,64,96,P.travD);for(var cx=-31;cx<=4;cx+=5)for(var cz=67;cz<=93;cz+=13){var hh=2+W.hash(cx,2,cz)*9;g.cyl(cx,cz,0.9,1,1+hh,P.marble);if(hh>8)g.box(cx-1.2,cx+1.2,1+hh,1.6+hh,cz-1.2,cz+1.2,P.trav);}
-    for(i=0;i<10;i++){var tx=-95+W.hash(i,4,4)*45,tz=70+W.hash(i,5,4)*60;W.tree(g,'umbrella',tx,0,tz,1.15,i*29+3,{trunk:P.trunk,leaf:[P.pine,P.pine2]});}
+    for(i=0,n=0;i<40&&n<10;i++){var tx=-95+W.hash(i,4,4)*45,tz=70+W.hash(i,5,4)*60;if(W.place(g,function(t){W.tree(t,'umbrella',tx,0,tz,1.15,i*29+3,{trunk:P.trunk,leaf:[P.pine,P.pine2]});}))n++;}
   }
 });
 })();

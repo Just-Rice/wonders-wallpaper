@@ -99,3 +99,13 @@ of each `scene.js`); keep new work faithful to a real reference image, centrepie
   short lines (`depth` = how far away, as fractions of the camera's distance to `center`), swallows `dart`, starlings `murmur`.
 - `pattern: 'hang'` makes gulls face into `wind` and hang on it; `storm: true` keeps birds out in a storm.
 - Paths repeat every 60 s and never come within 1.5 wingspans of each other; birds fly in from the sides and leave at night.
+
+### Scattered things never grow into each other (engine v2.3, 2026-11-21)
+
+Trees, bushes and rocks scattered by a loop go in through `W.place(g, function(t){ W.tree(t, ...); })`. The engine draws
+the thing on a scratch grid and keeps it only if none of its blocks lands on, or right beside, something placed before
+it the same way (`{gap:0}` lets things touch but not overlap; `{also:[otherGrid]}` checks another grid too). It returns
+whether the thing went in, so loops try until they have the count they want:
+`for(i=0,n=0;i<600&&n<200;i++){...; if(W.place(g,function(t){...}))n++;}`. A building drawn through `W.place` (with
+`{gap:0}`) becomes something trees keep clear of. Without this, neighbouring trees fuse into one blob (Yosemite's pines,
+0.4.14). Every scene's scattered trees use it since 0.4.15; dense jungle fringes meant to read as one canopy may skip it.

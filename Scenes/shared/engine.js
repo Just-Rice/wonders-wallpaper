@@ -261,6 +261,22 @@ W.tree=function(g,kind,x,y,z,s,seed,col){var r=rng((seed|0)+7),R,h,cy,i;s=s||1;
 W.rock=function(g,x,y,z,rx,ry,rz,cols,seed){g.fill(x-rx*1.3,x+rx*1.3,y-ry*1.3,y+ry*1.3,z-rz*1.3,z+rz*1.3,function(px,py,pz){
   var dx=(px-x)/rx,dy=(py-y)/ry,dz=(pz-z)/rz,d=dx*dx+dy*dy+dz*dz;var n=noise3(px*0.35,py*0.35,pz*0.35,seed);
   return d<0.75+0.5*n?cols[Math.min(cols.length-1,Math.floor(clamp(n*1.2-0.1+(py-y)/ry*0.15,0,0.999)*cols.length))]:-1;});};
+/* Scattered things (trees, bushes, rocks) go only where there is room for them. W.place(g,draw) runs draw(t) on a
+   scratch grid with g's block size, and copies what it drew into g only if none of its blocks lands on, or right beside
+   (opt.gap blocks, default 1), a block of anything placed before it this way, in g or in the grids listed in opt.also.
+   Returns whether it was placed. Without this, neighbouring trees grow into each other and fuse into one blob. */
+W.place=function(g,draw,opt){opt=opt||{};var s=g.vs,t=new Grid(s),gap=opt.gap==null?1:opt.gap,also=opt.also||[],V=[],ok=true;draw(t);
+  var occ=g._occ||(g._occ=new Grid(s)),D=[[0,0,0]];
+  for(var q=1;q<=gap;q++)D.push([q,0,0],[-q,0,0],[0,q,0],[0,-q,0],[0,0,q],[0,0,-q]);
+  t.ch.forEach(function(C,key){var cz=key%4096-2048,rest=Math.floor(key/4096),cy=rest%4096-2048,cx=Math.floor(rest/4096)-2048;
+    for(var n=0;n<4096;n++)if(C[n])V.push(cx*16+(n&15),cy*16+(n>>8),cz*16+((n>>4)&15),C[n]);});
+  for(var v=0;v<V.length&&ok;v+=4){for(var d=0;d<D.length;d++){var i=V[v]+D[d][0],j=V[v+1]+D[d][1],k=V[v+2]+D[d][2];
+      if(occ.getI(i,j,k)){ok=false;break;}
+      for(var a=0;a<also.length;a++){var o=also[a]._occ;if(o&&o.get((i+0.5)*s,(j+0.5)*s,(k+0.5)*s)){ok=false;break;}}
+      if(!ok)break;}}
+  if(!ok)return false;
+  for(v=0;v<V.length;v+=4){g.setI(V[v],V[v+1],V[v+2],V[v+3]);occ.setI(V[v],V[v+1],V[v+2],1);}
+  return true;};
 
 /* ---------------- shaders ---------------- */
 var SKY_FS=[
@@ -426,7 +442,7 @@ W.start=function(cfg){
       m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;scene.add(m);return m;}};
   cfg.build(B);
   var gRank=grids.map(function(g,i){return i;}).sort(function(a,b){return grids[a].vs-grids[b].vs||a-b;});    /* finest first */
-  grids.forEach(function(g,gi){var geo=meshGrid(g);g.ch=null;var m=new T.Mesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
+  grids.forEach(function(g,gi){var geo=meshGrid(g);g.ch=null;g._occ=null;var m=new T.Mesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
     m.castShadow=g.opt.shadow!==false;m.receiveShadow=true;scene.add(m);quads+=geo.userData.quads;});
   afterBuild.forEach(function(f){try{f();}catch(e){}});afterBuild.length=0;
   W.stats={buildMs:Math.round(performance.now()-t0),quads:quads};

@@ -96,8 +96,8 @@ W.start({
     for(i=0;i<46;i++){var px=-17+r()*34,pz=-4+r()*38;if(!onT(px*1.12,pz+1.5)||(Math.abs(px)<7&&pz<8))continue;var sc=[P.s1,P.s2,P.s3,P.s4,P.s5][Math.floor(r()*5)];
       fg.box(px-0.2,px+0.2,0,0.75,pz-0.2,pz+0.2,P.s4);fg.box(px-0.25,px+0.25,0.75,1.5,pz-0.25,pz+0.25,sc);fg.box(px-0.15,px+0.15,1.5,1.75,pz-0.15,pz+0.15,P.skin);}
     /* trees and scrub clinging to the crest round the terrace */
-    for(i=0;i<90;i++){var a=r()*6.283,d=22+r()*60,tx=Math.cos(a)*d*1.1,tz=Math.sin(a)*d-4;if(onT(tx*0.9,tz*0.9))continue;var hh=H(tx,tz);if(hh<-70)continue;
-      W.tree(g,r()<0.3?'bush':'jungle',tx,hh-0.5,tz,0.9+r()*0.7,i*7,{trunk:P.trunk,leaf:[P.f1,P.f2,P.f3,P.f5]});}
+    for(var n=0,i=0;i<300&&n<56;i++){var a=r()*6.283,d=22+r()*60,tx=Math.cos(a)*d*1.1,tz=Math.sin(a)*d-4;if(onT(tx*0.9,tz*0.9))continue;var hh=H(tx,tz);if(hh<-70)continue;
+      if(W.place(g,function(t){W.tree(t,r()<0.3?'bush':'jungle',tx,hh-0.5,tz,0.9+r()*0.7,i*7,{trunk:P.trunk,leaf:[P.f1,P.f2,P.f3,P.f5]});}))n++;}
   }
 });
 })();

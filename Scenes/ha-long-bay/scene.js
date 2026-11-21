@@ -81,7 +81,8 @@ W.start({
     /* the summit's own trees along the bottom of the view, one taller on the right as in the photo */
     for(var i=0;i<64;i++){var tx=-36+i*1.15+r()*1.5,tz=-14-r()*8;W.tree(fg,r()<0.25?'bush':'jungle',tx,H(tx,tz)-0.5,tz,0.6+r()*0.38,i*7+1,{trunk:P.trunk,leaf:[P.l1,P.l2,P.l3,P.j2]});}
     W.tree(fg,'jungle',11,H(11,-20)-0.5,-20,1.5,77,{trunk:P.trunk,leaf:[P.l1,P.l2,P.l3]});
-    for(i=0;i<60;i++){var a=r()*6.283,d=26+r()*50,bx0=Math.cos(a)*d,bz0=Math.sin(a)*d;if(bz0>-8)continue;W.tree(g,'jungle',bx0,H(bx0,bz0)-0.5,bz0,1.1+r()*0.8,i*13+5,{trunk:P.trunk,leaf:[P.j1,P.j2,P.j3,P.l2]});}
+    for(var n=0,i=0;i<240&&n<24;i++){var a=r()*6.283,d=26+r()*50,bx0=Math.cos(a)*d,bz0=Math.sin(a)*d;if(bz0>-8)continue;
+      if(W.place(g,function(t){W.tree(t,'jungle',bx0,H(bx0,bz0)-0.5,bz0,1.1+r()*0.8,i*13+5,{trunk:P.trunk,leaf:[P.j1,P.j2,P.j3,P.l2]});}))n++;}
     /* a few boats stay at anchor close under the islands; the rest are under way (see extras) */
     var roofs=[P.boatB,P.boatR,P.boatG,P.boatW,P.boatB];
     [[-196,-296],[-168,-304],[-142,-298],[44,-346],[343,-492],[-10,-560]].forEach(function(q,k){tourBoat(g,q[0],q[1],r()*3.14,6.5+r()*3,roofs[k%5]);});
