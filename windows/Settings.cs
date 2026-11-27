@@ -12,6 +12,8 @@ namespace WondersWallpaper
         public string Scene = "taj-mahal";
         public bool FollowClock = true;
         public double Hour = 17.3;
+        public string TimeName = "golden"; // a named time of day (dawn, noon, golden...), worked out by the scene; "" = use Hour
+        public string Season = "auto";     // auto (by the date at the scene's place), spring, summer, autumn or winter
         public double Volume = 0.35;     // 0 = music off
         public int Fps = 30;
         public bool AllDisplays = true;
@@ -34,6 +36,8 @@ namespace WondersWallpaper
                 if (d.TryGetValue("scene", out var v)) s.Scene = v;
                 if (d.TryGetValue("followClock", out v)) s.FollowClock = v == "1";
                 if (d.TryGetValue("hour", out v)) double.TryParse(v, NumberStyles.Float, ci, out s.Hour);
+                s.TimeName = d.TryGetValue("timeName", out v) ? v : "";   // settings from before 0.5.0 keep their hour
+                if (d.TryGetValue("season", out v) && Array.IndexOf(new[] { "auto", "spring", "summer", "autumn", "winter" }, v) >= 0) s.Season = v;
                 if (d.TryGetValue("volume", out v)) double.TryParse(v, NumberStyles.Float, ci, out s.Volume);
                 if (d.TryGetValue("fps", out v)) int.TryParse(v, out s.Fps);
                 if (d.TryGetValue("allDisplays", out v)) s.AllDisplays = v == "1";
@@ -52,7 +56,7 @@ namespace WondersWallpaper
                 Directory.CreateDirectory(Folder);
                 var ci = CultureInfo.InvariantCulture;
                 File.WriteAllLines(FilePath, new[] {
-                    "scene=" + Scene, "followClock=" + (FollowClock ? "1" : "0"), "hour=" + Hour.ToString(ci), "volume=" + Volume.ToString(ci),
+                    "scene=" + Scene, "followClock=" + (FollowClock ? "1" : "0"), "hour=" + Hour.ToString(ci), "timeName=" + TimeName, "season=" + Season, "volume=" + Volume.ToString(ci),
                     "fps=" + Fps, "allDisplays=" + (AllDisplays ? "1" : "0"), "pauseWhenCovered=" + (PauseWhenCovered ? "1" : "0"), "autoUpdate=" + (AutoUpdate ? "1" : "0") });
             }
             catch (Exception e) { Log.Write("settings: " + e.Message); }

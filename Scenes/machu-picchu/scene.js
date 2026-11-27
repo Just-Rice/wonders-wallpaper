@@ -10,8 +10,17 @@
    terraces dropping to the gorge. Buildings are roofless gabled stone houses in 1/4-unit blocks. */
 (function(){
 var W=Wonder;
+/* ---- seasons (0.5.0), Machu Picchu (13.2 S): the rains from November to March, the dry season from May to September
+     (southern seasons: summer is December to February)
+     summer: the rains: cloud wrapping the peaks and drifting below Huayna Picchu, a light rain, the terraces lush
+     autumn: the rains ending: green terraces, cloud still clinging low in the morning
+     winter: as before (the reference photo): the dry season's clear blue sky and sharp light
+     spring: dry and warm before the rains: a hazy sky, the grass on the terraces yellowing */
+var SEA=W.season(-13.16),SUM=SEA==='summer',AUT=SEA==='autumn',SPR=SEA==='spring';
+function by(o){return o[SEA]!==undefined?o[SEA]:o.winter;}
 var P=W.pal({
-  plaza:[0x86ad4c,0.07],plaza2:[0x79a144,0.07],terr:[0x73994a,0.09],terr2:[0x668b40,0.09],dry:[0x98a058,0.08],path:[0xb3a482,0.06],
+  plaza:[by({winter:0x86ad4c,summer:0x6fae44,autumn:0x7cb04a,spring:0x9cac58}),0.07],plaza2:[by({winter:0x79a144,summer:0x62a03e,autumn:0x70a444,spring:0x8e9e50}),0.07],
+  terr:[by({winter:0x73994a,summer:0x5e9a40,autumn:0x689e46,spring:0x8a9650}),0.09],terr2:[by({winter:0x668b40,summer:0x528c3a,autumn:0x5c903e,spring:0x7c8848}),0.09],dry:[0x98a058,0.08],path:[0xb3a482,0.06],
   stone:[0x9c9484,0.07,0.07],stone2:[0x857e70,0.07,0.07],stone3:[0xb1a998,0.06,0.08],stoneD:[0x6b665b,0.08],floor:[0x5f5749,0.07],
   fD:[0x1c3221,0.12],f1:[0x264229,0.12],f2:[0x32562f,0.12],f3:[0x446a37,0.11],
   rkA:[0x4a4640,0.09],rkB:[0x5c574c,0.09],rkC:[0x716a5c,0.08],hz1:[0x35503a,0.08],hz2:[0x2a4331,0.08],hzR:[0x5a5a55,0.08],
@@ -79,13 +88,18 @@ function llama(g,x,z,rot,col,sc){var y=H(x,z),ca=Math.cos(rot),sa=Math.sin(rot);
 
 W.start({
   camera:{pos:[0,25.5,0],target:[0,20.3,-100],fov:42,yawSway:0.01,riseSway:0.5},
-  fog:{near:200,far:1900},
+  fog:by({winter:{near:200,far:1900},summer:{near:90,far:900},autumn:{near:150,far:1400},spring:{near:160,far:1300}}),
   shadow:{center:[-8,4,-112],r:150},
-  sun:{az:[2.4,-0.7],tint:[1,0.9,0.74],amt:0.5,boost:1.3,ambient:1.3},
-  sky:{zenith:'#3c7fd6',zamt:0.6,horizon:'#dfeaf2',amt:0.6},
+  sun:by({winter:{az:[2.4,-0.7],tint:[1,0.9,0.74],amt:0.5,boost:1.3,ambient:1.3},summer:{az:[2.4,-0.7],tint:[1,0.92,0.82],amt:0.45,boost:1.0,ambient:1.45},
+    autumn:{az:[2.4,-0.7],tint:[1,0.9,0.76],amt:0.5,boost:1.2,ambient:1.35},spring:{az:[2.4,-0.7],tint:[1,0.86,0.68],amt:0.55,boost:1.25,ambient:1.3}}),
+  sky:by({winter:{zenith:'#3c7fd6',zamt:0.6,horizon:'#dfeaf2',amt:0.6},summer:{zenith:'#9aa6b2',zamt:0.8,horizon:'#dfe2e2',amt:0.8},
+    autumn:{zenith:'#5a8cc8',zamt:0.6,horizon:'#e2e8ec',amt:0.6},spring:{zenith:'#7c9cc0',zamt:0.6,horizon:'#ecdcc6',amt:0.7}}),
+  storm:SUM?{level:0.35,rain:{n:2200,center:[0,40,-40],size:[160,80,180]}}:null,
   birds:{kind:'eagle',n:3,center:[-12,-140],ringR:70,ringH:48,spreadH:12,scale:1.2},
-  clouds:{n:20,y:[240,400],z:[-1700,-600],span:2600,size:3.2,seed:5},
-  music:{root:64,scale:[0,2,4,7,9],step:0.7,density:0.38,lead:'flute',second:'pluck',tone2:{bright:0.7,decay:0.995},pad:true,padLp:500,nature:['wind','birds']},
+  /* in the wet months the clouds come down among the peaks (Huayna Picchu's top is at 92) */
+  clouds:by({winter:{n:20,y:[240,400],z:[-1700,-600],span:2600,size:3.2,seed:5},summer:{n:34,y:[55,170],z:[-900,-330],span:1600,size:3.4,seed:5,stormColor:0xd8dcdf},
+    autumn:{n:26,y:[70,220],z:[-1100,-340],span:1800,size:3.2,seed:5},spring:{n:10,y:[260,420],z:[-1700,-600],span:2600,size:3,seed:5}}),
+  music:{root:64,scale:[0,2,4,7,9],step:0.7,density:0.38,lead:'flute',second:'pluck',tone2:{bright:0.7,decay:0.995},pad:true,padLp:500,nature:SUM?['rain','wind','birds']:['wind','birds']},
   loopHour:9.5,
   build:function(B){
     function nearR(x,z){return x>-132&&x<204&&z>-348&&z<12;}

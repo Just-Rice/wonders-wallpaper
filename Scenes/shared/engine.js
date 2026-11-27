@@ -19,10 +19,15 @@
      clouds          {n, y:[a,b], z:[a,b], span, size, seed} or null
      lamps           {pts:[[x,y,z]], color, size, flicker}
      storm           {level, rain:{center:[x,y,z], size:[w,h,d]}, lightning:true}
+     snow            {n, center:[x,y,z], size:[w,h,d], flake, sway}   falling snow
      aurora          true
      loopHour        hour used by the one-minute loop (default 17.3)
      extras(E)       returns update(env) called every frame (env.tt is seconds, periodic over 60 s in loop mode)
-   Every time-based motion in the engine repeats exactly every 60 s, so the loop is seamless. */
+   Every time-based motion in the engine repeats exactly every 60 s, so the loop is seamless.
+   Seasons: a scene that calls W.season(lat) first gets the real sun for its place and day, and named hours (see
+   W.season, sunFor and setEnv; SCENE_API.md "Seasons").
+   Block faces the camera can never see are left out when the scene is built (see MB), so scene code must not move the
+   camera; ?cull=0 draws everything. Voxel geometries share one index buffer, so they are never disposed. */
 (function(){
 'use strict';
 var T=window.THREE;
@@ -55,6 +60,29 @@ W.pal=function(defs){var o={};Object.keys(defs).forEach(function(n){var d=defs[n
   PAL.push([(c>>16)&255,(c>>8)&255,c&255]);JIT.push(d[1]==null?0.07:d[1]);EMI.push(d[2]||0);});
   if(PAL.length>255)throw new Error('palette has more than 254 colours');return o;};
 
+/* ---------------- seasons ----------------
+   var S=W.season(lat) at the top of a scene (before W.pal) gives 'spring', 'summer', 'autumn' or 'winter' for a place at
+   latitude lat (degrees, south negative), and turns on the real sun for that place and day (see sunFor).
+   ?season=auto (the default) follows today's date: meteorological seasons (Mar-May spring, Jun-Aug summer, Sep-Nov
+   autumn, Dec-Feb winter), the other way round in the southern hemisphere. ?season=spring|summer|autumn|winter forces
+   one, on its middle day (15 Apr, 15 Jul, 15 Oct, 15 Jan in the north; six months on in the south). ?date=YYYY-MM-DD
+   stands in for today, for testing. Sets W.SEASON, W.LAT, W.DATE (the day the sun is worked out for), W.MONTH (0-11, for
+   wet and dry seasons) and W.SEASON_AUTO. Scenes that never call it keep the old fixed sun. */
+var SEASONS=['winter','spring','summer','autumn'];
+function seasonOf(d,lat){var k=Math.floor(((d.getMonth()+1)%12)/3);return SEASONS[lat<0?(k+2)%4:k];}
+function testDate(){var q=new URLSearchParams(location.search).get('date');if(q&&/^\d{4}-\d\d-\d\d$/.test(q)){var p=q.split('-');return new Date(+p[0],+p[1]-1,+p[2],12);}return null;}
+function seasonDate(lat){var q=(new URLSearchParams(location.search).get('season')||'auto').toLowerCase(),d=testDate()||new Date(),i=SEASONS.indexOf(q);
+  if(i<0)return{season:seasonOf(d,lat),date:d,auto:true};
+  return{season:q,date:new Date(d.getFullYear(),([0,3,6,9][i]+(lat<0?6:0))%12,15,12),auto:false};}
+W.season=function(lat){var s=seasonDate(lat);W.SEASON=s.season;W.LAT=lat;W.DATE=s.date;W.MONTH=s.date.getMonth();W.SEASON_AUTO=s.auto;return s.season;};
+/* the sun on a day at a latitude: sunrise and sunset in local solar hours (the sun's centre 0.833 degrees under the
+   horizon, for refraction), the clock's summer-time shift that day, and el(s): its height (radians) at solar hour s */
+function sunFor(date,lat){var y=date.getFullYear(),doy=Math.round((Date.UTC(y,date.getMonth(),date.getDate())-Date.UTC(y,0,1))/864e5)+1;
+  var dec=23.44*Math.PI/180*Math.sin(2*Math.PI*(284+doy)/365),ph=lat*Math.PI/180,sp=Math.sin(ph)*Math.sin(dec),cp=Math.cos(ph)*Math.cos(dec);
+  var H0=clamp(Math.acos(clamp((Math.sin(-0.833*Math.PI/180)-sp)/cp,-1,1))*12/Math.PI,0.5,11.5);   /* (never quite polar day or night) */
+  var jan=new Date(y,0,1).getTimezoneOffset(),jul=new Date(y,6,1).getTimezoneOffset();
+  return{rise:12-H0,set:12+H0,dst:(Math.max(jan,jul)-date.getTimezoneOffset())/60,el:function(s){return Math.asin(clamp(sp+cp*Math.cos((s-12)*Math.PI/12),-1,1));}};}
+
 /* ---------------- sparse voxel grid ----------------
    World units. Block i spans [i*vs,(i+1)*vs]. Shapes fill every block whose centre lies inside them. */
 function ck(cx,cy,cz){return((cx+2048)*4096+(cy+2048))*4096+(cz+2048);}
@@ -82,36 +110,83 @@ Grid.prototype.onion=function(cx,cz,y0,R,H,c){this.lathe(cx,cz,y0,y0+H,function(
 Grid.prototype.line=function(x0,y0,z0,x1,y1,z1,r,c){var L=Math.hypot(x1-x0,y1-y0,z1-z0),n=Math.max(1,Math.ceil(L/(this.vs*0.5)));
   for(var i=0;i<=n;i++){var t=i/n,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t,z=z0+(z1-z0)*t;if(r<=this.vs*0.5)this.set(x,y,z,c);else this.sphere(x,y,z,r,c);}};
 
-/* ---------------- greedy mesher ---------------- */
-var AOV=[0.52,0.68,0.85,1];
-function MB(){this.n=0;this.cap=0;this.grow(8192);}
-MB.prototype.grow=function(c){var p=new Int16Array(c*12),no=new Int8Array(c*12),co=new Uint8Array(c*12),ma=new Uint8Array(c*8),fl=new Uint8Array(c);
-  if(this.n){p.set(this.p.subarray(0,this.n*12));no.set(this.no.subarray(0,this.n*12));co.set(this.co.subarray(0,this.n*12));ma.set(this.ma.subarray(0,this.n*8));fl.set(this.fl.subarray(0,this.n));}
-  this.p=p;this.no=no;this.co=co;this.ma=ma;this.fl=fl;this.cap=c;};
+/* ---------------- greedy mesher ----------------
+   Each block face is a quad of 4 corners, 12 bytes per corner, in two attributes whose rows are a whole multiple of
+   4 bytes. The graphics layer (ANGLE, under both WebKit and Chrome) uses rows like that as they are; with the old
+   3-component rows it kept a converted copy of every scene's geometry, about half of a scene's memory.
+     position (also bound as pw)  Int16 x4: the corner in block units; w = face direction (0-5: +x -x +y -y +z -z) + 8 * glow (0-255)
+     vcol                         Uint8 x4: the colour with its corner shading; a = the block's brightness jitter
+   The corners of every quad are stored in the order that makes the fixed pattern (0,1,2)(0,2,3) cut it along the
+   diagonal the corner shading needs, so all the meshes share one index buffer (see sharedIndex). */
+var AOV=[0.52,0.68,0.85,1],QX=[0,0,0,0],QY=[0,0,0,0],QZ=[0,0,0,0],QA=[0,0,0,0];
+/* Faces that can't be seen are left out of what is drawn (cull: localBox of W.start's VIS). The camera only sways a
+   little about its place, so:
+     - the view draws a face if it points towards somewhere the camera can be (lo..hi, in the mesh's own units) and
+       some corner of it lies inside the widest view the camera can have (VIS.pl: the view widened for the sway and for
+       screens up to VIS.amax wide);
+     - the reflection draws a face if it reaches above the water (or nearly: the water's clipping plane lets a sliver
+       of what lies just under it through), points towards somewhere the reflection's camera
+       (the camera's mirror image under the water) can be (rlo..rhi), and its mirror image lies where the view can see
+       water (VIS.wpl, widened for the ripples, which shift what the water shows).
+   Everything else was only ever dropped by the graphics card (back faces, off screen, or drawn into parts of the
+   reflection the water never shows), so the picture is the same, with less than half the faces to draw.
+   A mesh keeps its quads in the order: view only | both | reflection only, so each pass draws one stretch of the same
+   buffer (geometry.userData.ranges: main, refl, all).
+   With shadow set, left-out faces that can still cast a sun shadow (all but the upward ones, because the shadow map is
+   drawn from back faces and the sun is above, and only those near the shadow area) go to a second, shadow-only mesh
+   (geometry.userData.shadowGeo), which is drawn only when the shadows are redrawn. */
+function MB(cull,shadow){this.n=0;this.cap=0;this.cull=cull||null;
+  if(cull){this.parts=[new MB(),new MB(),new MB()];this.sh=shadow?new MB():null;}else this.grow(8192);}
+MB.prototype.grow=function(c){var p=new Int16Array(c*16),co=new Uint8Array(c*16);
+  if(this.n){p.set(this.p.subarray(0,this.n*16));co.set(this.co.subarray(0,this.n*16));}
+  this.p=p;this.co=co;this.cap=c;};
+var WX=[0,0,0,0],WY=[0,0,0,0],WZ=[0,0,0,0];
+/* true when all four corners (world units) lie outside one of the planes P [nx,ny,nz,slack]; mir: test their mirror images */
+function offView(V,P,mir){var c=V.c;for(var i=0;i<P.length;i++){var n=P[i],k;
+  for(k=0;k<4;k++){var y=mir?2*V.wy-WY[k]:WY[k];if(n[0]*(WX[k]-c[0])+n[1]*(y-c[1])+n[2]*(WZ[k]-c[2])>=-n[3])break;}
+  if(k===4)return true;}return false;}
+/* does a face (normal nx,ny,nz; lying in the plane through x0,y0,z0) point towards some part of the box lo..hi? */
+function facing(lo,hi,nx,ny,nz,x0,y0,z0){return nx?(nx>0?hi[0]>x0:lo[0]<x0):ny?(ny>0?hi[1]>y0:lo[1]<y0):(nz>0?hi[2]>z0:lo[2]<z0);}
 MB.prototype.quad=function(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,c,a0,a1,a2,a3){
+  var cu=this.cull;
+  if(cu){var V=cu.V,o=cu.o,sc=cu.s;
+    WX[0]=o[0]+x0*sc[0];WX[1]=o[0]+x1*sc[0];WX[2]=o[0]+x2*sc[0];WX[3]=o[0]+x3*sc[0];WY[0]=o[1]+y0*sc[1];WY[1]=o[1]+y1*sc[1];WY[2]=o[1]+y2*sc[1];WY[3]=o[1]+y3*sc[1];
+    WZ[0]=o[2]+z0*sc[2];WZ[1]=o[2]+z1*sc[2];WZ[2]=o[2]+z2*sc[2];WZ[3]=o[2]+z3*sc[2];
+    var vm=facing(cu.lo,cu.hi,nx,ny,nz,x0,y0,z0)&&!offView(V,V.pl,false);
+    var vr=!!cu.rlo&&Math.max(WY[0],WY[1],WY[2],WY[3])>V.wy-1&&facing(cu.rlo,cu.rhi,nx,ny,nz,x0,y0,z0)&&!offView(V,V.wpl,true);
+    if(vm||vr){this.parts[vm?(vr?1:0):2].quad(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,c,a0,a1,a2,a3);return;}
+    if(this.sh&&ny<=0){var mx=(WX[0]+WX[2])/2,my=(WY[0]+WY[2])/2,mz=(WZ[0]+WZ[2])/2,hd=Math.hypot(WX[0]-mx,WY[0]-my,WZ[0]-mz),sh=V.sh;
+      if(Math.hypot(mx-sh[0],my-sh[1],mz-sh[2])-hd<=sh[3])this.sh.quad(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,c,a0,a1,a2,a3);}
+    return;}
   if(this.n>=this.cap)this.grow(this.cap*2);
-  var q=this.n++,o=q*12,P=this.p,N=this.no,Co=this.co,col=PAL[c]||PAL[0];
-  P[o]=x0;P[o+1]=y0;P[o+2]=z0;P[o+3]=x1;P[o+4]=y1;P[o+5]=z1;P[o+6]=x2;P[o+7]=y2;P[o+8]=z2;P[o+9]=x3;P[o+10]=y3;P[o+11]=z3;
-  for(var k=0;k<4;k++){N[o+k*3]=nx*127;N[o+k*3+1]=ny*127;N[o+k*3+2]=nz*127;}
-  var A=AOV[a0];Co[o]=col[0]*A;Co[o+1]=col[1]*A;Co[o+2]=col[2]*A;
-  A=AOV[a1];Co[o+3]=col[0]*A;Co[o+4]=col[1]*A;Co[o+5]=col[2]*A;
-  A=AOV[a2];Co[o+6]=col[0]*A;Co[o+7]=col[1]*A;Co[o+8]=col[2]*A;
-  A=AOV[a3];Co[o+9]=col[0]*A;Co[o+10]=col[1]*A;Co[o+11]=col[2]*A;
-  var m=q*8,j=Math.min(255,JIT[c]*850)|0,e=Math.round(clamp(EMI[c]||0,0,1)*255);
-  for(k=0;k<4;k++){this.ma[m+k*2]=j;this.ma[m+k*2+1]=e;}
-  this.fl[q]=(a0+a2<a1+a3)?1:0;};
+  var o=(this.n++)*16,P=this.p,Co=this.co,col=PAL[c]||PAL[0];
+  var w=(nx>0?0:nx<0?1:ny>0?2:ny<0?3:nz>0?4:5)+8*Math.round(clamp(EMI[c]||0,0,1)*255),j=Math.min(255,JIT[c]*850)|0;
+  QX[0]=x0;QX[1]=x1;QX[2]=x2;QX[3]=x3;QY[0]=y0;QY[1]=y1;QY[2]=y2;QY[3]=y3;QZ[0]=z0;QZ[1]=z1;QZ[2]=z2;QZ[3]=z3;QA[0]=a0;QA[1]=a1;QA[2]=a2;QA[3]=a3;
+  var r=(a0+a2<a1+a3)?1:0;   /* the other diagonal: start the corners one along */
+  for(var k=0;k<4;k++){var s=(k+r)&3,v=o+k*4,A=AOV[QA[s]];
+    P[v]=QX[s];P[v+1]=QY[s];P[v+2]=QZ[s];P[v+3]=w;Co[v]=col[0]*A;Co[v+1]=col[1]*A;Co[v+2]=col[2]*A;Co[v+3]=j;}};
 function freeArr(){this.array=null;}
-MB.prototype.geometry=function(){var n=this.n,g=new T.BufferGeometry(),idx=new Uint32Array(n*6);
-  for(var q=0;q<n;q++){var v=q*4,o=q*6;if(this.fl[q]){idx[o]=v+1;idx[o+1]=v+2;idx[o+2]=v+3;idx[o+3]=v+1;idx[o+4]=v+3;idx[o+5]=v;}
-    else{idx[o]=v;idx[o+1]=v+1;idx[o+2]=v+2;idx[o+3]=v;idx[o+4]=v+2;idx[o+5]=v+3;}}
-  g.setAttribute('position',new T.BufferAttribute(this.p.slice(0,n*12),3));
-  g.setAttribute('normal',new T.BufferAttribute(this.no.slice(0,n*12),3,true));
-  g.setAttribute('color',new T.BufferAttribute(this.co.slice(0,n*12),3,true));
-  g.setAttribute('mat',new T.BufferAttribute(this.ma.slice(0,n*8),2,true));
-  g.setIndex(new T.BufferAttribute(idx,1));
-  g.computeBoundingSphere();
-  ['position','normal','color','mat'].forEach(function(k){g.attributes[k].onUpload(freeArr);});g.index.onUpload(freeArr);
-  g.userData.quads=n;this.p=this.no=this.co=this.ma=this.fl=null;return g;};
+MB.prototype.geometry=function(){var ranges=null,self=this;
+  if(this.parts){var A=this.parts[0],Bq=this.parts[1],Cq=this.parts[2],off=0;this.n=A.n+Bq.n+Cq.n;this.p=new Int16Array(this.n*16);this.co=new Uint8Array(this.n*16);
+    [A,Bq,Cq].forEach(function(m){if(m.n){self.p.set(m.p.subarray(0,m.n*16),off);self.co.set(m.co.subarray(0,m.n*16),off);off+=m.n*16;}m.p=m.co=null;});
+    ranges={main:[0,(A.n+Bq.n)*6],refl:[A.n*6,(Bq.n+Cq.n)*6],all:[0,this.n*6]};this.parts=null;}
+  var n=this.n,g=new T.BufferGeometry(),pa=new T.BufferAttribute(this.p.length===n*16?this.p:this.p.slice(0,n*16),4),ca=new T.BufferAttribute(this.co.length===n*16?this.co:this.co.slice(0,n*16),4,true);
+  g.setAttribute('position',pa);g.setAttribute('pw',pa);g.setAttribute('vcol',ca);
+  g.computeBoundingSphere();pa.onUpload(freeArr);ca.onUpload(freeArr);
+  g.userData.quads=n;g.setDrawRange(0,n*6);useSharedIndex(g);this.p=this.co=null;if(ranges)g.userData.ranges=ranges;
+  if(this.sh&&this.sh.n)g.userData.shadowGeo=this.sh.geometry();this.sh=null;return g;};
+/* the camera boxes in a mesh's own units (world = origin + local * scale), with the views and the mesh's placing */
+function localBox(V,ox,oy,oz,sx,sy,sz){if(!V)return null;
+  function L(a){return[(a[0]-ox)/sx,(a[1]-oy)/sy,(a[2]-oz)/sz];}
+  return{lo:L(V.lo),hi:L(V.hi),rlo:V.rlo&&L(V.rlo),rhi:V.rhi&&L(V.rhi),V:V,o:[ox,oy,oz],s:[sx,sy,sz]};}
+/* one index buffer for every voxel mesh, sized for the largest. Meshes made while the scene builds wait for it, so it
+   is made once at the right size; a later, larger mesh gets a new one. Voxel geometries are never disposed (three.js
+   would delete the shared buffer with them). */
+var IDX=null,IDXQ=-1,idxWait=[];
+function sharedIndex(n){if(n>IDXQ){var a=new Uint32Array(Math.max(n,1)*6);for(var q=0,v=0;q<n;q++,v+=4){var o=q*6;a[o]=v;a[o+1]=v+1;a[o+2]=v+2;a[o+3]=v;a[o+4]=v+2;a[o+5]=v+3;}
+  IDX=new T.BufferAttribute(a,1);IDX.onUpload(freeArr);IDXQ=n;}return IDX;}
+function useSharedIndex(g){if(idxWait)idxWait.push(g);else g.setIndex(sharedIndex(g.userData.quads));}
+function finishIndex(){var w=idxWait,m=0;idxWait=null;if(!w)return;w.forEach(function(g){m=Math.max(m,g.userData.quads);});var I=sharedIndex(m);w.forEach(function(g){g.setIndex(I);});}
 
 var EX=[0,0,0,0],EY=[0,0,0,0],EZ=[0,0,0,0],EU=[0,0,0,0],EV=[0,0,0,0];
 function emitQ(mb,a,sg,p,u0,v0,wd,ht,nx,ny,nz,c,a0,a1,a2,a3){
@@ -120,8 +195,8 @@ function emitQ(mb,a,sg,p,u0,v0,wd,ht,nx,ny,nz,c,a0,a1,a2,a3){
   if(sg>0)mb.quad(EX[0],EY[0],EZ[0],EX[1],EY[1],EZ[1],EX[2],EY[2],EZ[2],EX[3],EY[3],EZ[3],nx,ny,nz,c,a0,a1,a2,a3);
   else mb.quad(EX[0],EY[0],EZ[0],EX[3],EY[3],EZ[3],EX[2],EY[2],EZ[2],EX[1],EY[1],EZ[1],nx,ny,nz,c,a0,a3,a2,a1);}
 var DIRS=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-function meshGrid(g){
-  var mb=new MB(),floorJ=g.opt.floorY!=null?Math.floor(g.opt.floorY/g.vs+1e-6):-1e9,mask=new Int32Array(256),C,bx,by,bz;
+function meshGrid(g,vis,shadow){
+  var mb=new MB(localBox(vis,0,0,0,g.vs,g.vs,g.vs),shadow),floorJ=g.opt.floorY!=null?Math.floor(g.opt.floorY/g.vs+1e-6):-1e9,mask=new Int32Array(256),C,bx,by,bz;
   function S(x,y,z){var lx=x-bx,ly=y-by,lz=z-bz;if(lx>=0&&lx<16&&ly>=0&&ly<16&&lz>=0&&lz<16)return C[(ly<<8)|(lz<<4)|lx]!==0?1:0;return g.getI(x,y,z)!==0?1:0;}
   g.ch.forEach(function(chunk,key){
     C=chunk;var cz=key%4096-2048,cy=Math.floor(key/4096)%4096-2048,cx=Math.floor(key/16777216)-2048;bx=cx*16;by=cy*16;bz=cz*16;
@@ -167,8 +242,8 @@ function meshGrid(g){
 
 /* ---------------- heightfield terrain ----------------
    Voxel columns on a regular grid: o = {x0,z0,nx,nz,cell,step,h(x,z),top(x,z,y),side(x,y,z),mask(x,z),floor} */
-function heightfieldGeo(o){
-  var nx=o.nx,nz=o.nz,cell=o.cell,step=o.step||cell,mb=new MB(),H=new Int32Array(nx*nz),M=new Uint8Array(nx*nz);
+function heightfieldGeo(o,vis){
+  var nx=o.nx,nz=o.nz,cell=o.cell,step=o.step||cell,mb=new MB(localBox(vis,o.x0,0,o.z0,cell,step,cell),!!o.shadow),H=new Int32Array(nx*nz),M=new Uint8Array(nx*nz);
   var fq=Math.floor((o.floor!=null?o.floor:-60)/step),i,k;
   for(k=0;k<nz;k++)for(i=0;i<nx;i++){var x=o.x0+(i+0.5)*cell,z=o.z0+(k+0.5)*cell,id=k*nx+i;
     if(o.mask&&!o.mask(x,z)){H[id]=fq;continue;}M[id]=1;H[id]=Math.max(fq,Math.round(o.h(x,z)/step));}
@@ -201,11 +276,19 @@ var glowU={value:0};
 var voxMat=new T.MeshLambertMaterial({vertexColors:true});
 voxMat.onBeforeCompile=function(sh){
   sh.uniforms.uGlow=glowU;
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 mat;\nvarying vec2 vMat;\nvarying vec3 vVox;')
-    .replace('#include <begin_vertex>','#include <begin_vertex>\nvMat=mat;\nvVox=position-normal*0.5;');
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 pw;\nattribute vec4 vcol;\nvarying vec2 vMat;\nvarying vec3 vVox;\n'+
+      'vec3 faceNormal(float w){float d=mod(w,8.0),a=floor(d*0.5),s=1.0-2.0*(d-2.0*a);return a<0.5?vec3(s,0.0,0.0):a<1.5?vec3(0.0,s,0.0):vec3(0.0,0.0,s);}')
+    .replace('#include <color_vertex>','vColor=vcol.rgb;')
+    .replace('#include <beginnormal_vertex>','vec3 objectNormal=faceNormal(pw.w);')
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvMat=vec2(vcol.a,floor(pw.w/8.0)/255.0);\nvVox=position-objectNormal*0.5;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uGlow;\nvarying vec2 vMat;\nvarying vec3 vVox;')
     .replace('#include <color_fragment>','#include <color_fragment>\n{vec3 vc=floor(vVox+0.0005);float hh=fract(sin(dot(vc,vec3(12.9898,78.233,37.719)))*43758.5453);diffuseColor.rgb*=1.0+(hh-0.5)*vMat.x*0.6;}')
-    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMat.y*uGlow*1.7;');
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMat.y*uGlow*1.7;')
+    /* the soft shadow costs 16 lookups a pixel; a face turned away from the light gets no direct light for it to dim,
+       so it is skipped there (the result is the same: the light it would multiply is zero) */
+    .replace('reflectedLight.directDiffuse *= BRDF_Diffuse_Lambert( diffuseColor.rgb ) * getShadowMask();',
+      'float wwSh=1.0;if(reflectedLight.directDiffuse.r+reflectedLight.directDiffuse.g+reflectedLight.directDiffuse.b>0.0)wwSh=getShadowMask();\n'+
+      'reflectedLight.directDiffuse *= BRDF_Diffuse_Lambert( diffuseColor.rgb ) * wwSh;');
 };
 /* the ground (heightfields) uses the same look but is pushed a hair back in depth: bushes, trees, walls and rocks are
    built on their own block grids, and wherever one of their faces lies exactly in a face of the ground, the two used to
@@ -226,7 +309,20 @@ W.model=function(vs,build,opt){var g=new Grid(vs,opt||{});build(g);var geo=meshG
 
 /* ---------------- trees and rocks ---------------- */
 function pick(arr,x,y,z,seed){var n=noise3(x*0.55,y*0.55,z*0.55,seed);var h=hash3(x*2.1,y*2.1,z*2.1);return arr[Math.min(arr.length-1,Math.floor(clamp(n*0.75+h*0.45-0.1,0,0.999)*arr.length))];}
+/* col.bare: the same kind of tree in winter, without leaves. A round, maple or jungle tree is its trunk, five to seven
+   limbs and their twigs (col.twig, default the trunk colour); a bush is a thicket of thin stems (willow, dogwood). */
 W.tree=function(g,kind,x,y,z,s,seed,col){var r=rng((seed|0)+7),R,h,cy,i;s=s||1;
+  if(col.bare&&(kind==='round'||kind==='maple'||kind==='jungle'||kind==='bush')){var tw=col.twig||col.trunk;
+    if(kind==='bush'){R=(1.1+r()*0.6)*s;var ns=8+(r()*6|0);
+      for(i=0;i<ns;i++){var ba=r()*6.283,bd=R*(0.25+r()*0.6),bh=R*(1.0+r()*0.7);g.line(x+Math.cos(ba)*bd*0.25,y,z+Math.sin(ba)*bd*0.25,x+Math.cos(ba)*bd,y+bh,z+Math.sin(ba)*bd,0.1,i%3?tw:col.trunk);}
+      return;}
+    h=(kind==='jungle'?4.5:3)*s+r()*1.5*s;g.cyl(x,z,0.32*s+0.12,y,y+h+1,col.trunk);
+    var nl=5+(r()*3|0);
+    for(i=0;i<nl;i++){var la=i/nl*6.283+r()*0.5,ly=y+h*(0.5+r()*0.4),L=(2.0+r()*1.2)*s,ex=x+Math.cos(la)*L,ez=z+Math.sin(la)*L,ey=ly+L*(0.7+r()*0.5);
+      g.line(x,ly,z,ex,ey,ez,0.2*s,col.trunk);
+      for(var tk=0;tk<3;tk++){var tb=la+(r()-0.5)*1.6,tl=(0.8+r()*0.9)*s;g.line(ex,ey,ez,ex+Math.cos(tb)*tl,ey+tl*(0.5+r()*0.6),ez+Math.sin(tb)*tl,0.1,tw);}}
+    g.line(x,y+h,z,x+(r()-0.5)*0.8,y+h+1.6*s,z+(r()-0.5)*0.8,0.2*s,col.trunk);
+    return;}
   if(kind==='round'||kind==='maple'||kind==='jungle'){
     h=(kind==='jungle'?4.5:3)*s+r()*1.5*s;g.cyl(x,z,0.32*s+0.12,y,y+h+1,col.trunk);
     var blobs=kind==='jungle'?4:kind==='maple'?3:1;
@@ -431,21 +527,64 @@ W.start=function(cfg){
   var camPos=new T.Vector3().fromArray(CAM.pos),camTgt=new T.Vector3().fromArray(CAM.target),camOff=camPos.clone().sub(camTgt);
   var UPV=new T.Vector3(0,1,0),camRight=new T.Vector3().crossVectors(camTgt.clone().sub(camPos),UPV).normalize(),camFwd=camTgt.clone().sub(camPos).setY(0).normalize();
   var camYaw=Math.atan2(camOff.x,camOff.z);
+  /* what the camera can ever see, for leaving out faces that can't be (see MB). The camera turns about its target by up
+     to 1.6 x yawSway (the loop sways furthest) and rises between -riseSway and +2 x riseSway, looking at the target.
+     lo/hi: the box of camera places; rlo/rhi: their mirror images under the water (the reflection's camera).
+     pl: the planes of the widest view [nx,ny,nz,slack]: the view from the middle place, widened by the most the sway
+     turns it and moved out by the most it moves it, for screens up to amax wide (the field of view is set upright, so a
+     wider screen sees more to the sides); a screen wider than that reloads without leaving anything out.
+     wpl: the same for the part of the view where water can be seen, widened for the ripples; the reflection draws what
+     mirrors into it. sh: [x,y,z,r], a sphere holding every place the sun's shadow camera can see. ?cull=0: all off. */
+  var VIS=null,QS=new URLSearchParams(location.search);
+  if(QS.get('cull')!=='0'){
+    var ySw=(CAM.yawSway!=null?CAM.yawSway:0.03)*1.6,rSw=CAM.riseSway!=null?CAM.riseSway:1.5,vlo=[1e9,camPos.y-rSw,1e9],vhi=[-1e9,camPos.y+2*rSw,-1e9],vp=new T.Vector3();
+    for(var vi=0;vi<=64;vi++){vp.copy(camOff).applyAxisAngle(UPV,ySw*(vi/32-1)).add(camTgt);vlo[0]=Math.min(vlo[0],vp.x);vhi[0]=Math.max(vhi[0],vp.x);vlo[2]=Math.min(vlo[2],vp.z);vhi[2]=Math.max(vhi[2],vp.z);}
+    var cd=camOff.length(),turn=ySw+1.4*rSw/Math.max(cd,1)+0.02,mv=cd*ySw+2*rSw+1,AMAX=4,hfov=(CAM.fov||46)*Math.PI/360,tv=Math.tan(hfov);
+    var vf=camTgt.clone().sub(camPos).normalize(),vr=new T.Vector3().crossVectors(vf,UPV).normalize(),vu=new T.Vector3().crossVectors(vr,vf);
+    var va=hfov+turn,ha=Math.atan(AMAX*tv)+turn,ends=[[vf.x,vf.y,vf.z,mv],[-vf.x,-vf.y,-vf.z,(CAM.far||7000)+mv]],pl=ends.slice();
+    function plane(a,s,ax){if(a<Math.PI/2-0.01)pl.push([vf.x*Math.sin(a)+s*ax.x*Math.cos(a),vf.y*Math.sin(a)+s*ax.y*Math.cos(a),vf.z*Math.sin(a)+s*ax.z*Math.cos(a),mv]);}
+    plane(ha,1,vr);plane(ha,-1,vr);plane(va,1,vu);plane(va,-1,vu);
+    var SH0=cfg.shadow||{center:[0,20,0],r:120},pad=function(a,d){return a.map(function(v){return v+d;});};
+    VIS={lo:pad(vlo,-0.5),hi:pad(vhi,0.5),pl:pl,c:camPos.toArray(),wy:null,amax:AMAX,sh:[SH0.center[0],SH0.center[1],SH0.center[2],SH0.r*3.2]};
+    if(cfg.water){var wy=VIS.wy=cfg.water.y||0,WRS=cfg.water.rects||[[-3000,-3000,3000,3000]];
+      VIS.rlo=[VIS.lo[0],2*wy-VIS.hi[1],VIS.lo[2]];VIS.rhi=[VIS.hi[0],2*wy-VIS.lo[1],VIS.hi[2]];
+      /* where the view meets water, in tangent coordinates (tx right, ty up, both over the distance ahead) */
+      var NX=160,NY=90,txm=AMAX*tv*1.05,tym=tv*1.05,t0x=1e9,t1x=-1e9,t0y=1e9,t1y=-1e9,dv=new T.Vector3();
+      for(var iy=0;iy<=NY;iy++)for(var ix=0;ix<=NX;ix++){var tx=(ix/NX*2-1)*txm,ty=(iy/NY*2-1)*tym;dv.copy(vf).addScaledVector(vr,tx).addScaledVector(vu,ty);
+        if(dv.y>=-1e-9)continue;var tt=(wy-camPos.y)/dv.y,wx=camPos.x+dv.x*tt,wz=camPos.z+dv.z*tt;
+        for(var wq=0;wq<WRS.length;wq++){var R=WRS[wq];if(wx>=R[0]&&wx<=R[2]&&wz>=R[1]&&wz<=R[3]){t0x=Math.min(t0x,tx);t1x=Math.max(t1x,tx);t0y=Math.min(t0y,ty);t1y=Math.max(t1y,ty);break;}}}
+      /* margins: the ripples shift the lookup by up to distort (+ room) of the picture, the grid step, and the sway */
+      var du=(cfg.water.distort!=null?cfg.water.distort:0.035)+0.015,mx=du*2*AMAX*tv+2*txm/NX+turn*(1+txm*txm),my=du*2*tv+2*tym/NY+turn*(1+tym*tym);
+      var wpl=VIS.wpl=ends.slice();
+      function tplane(ax,s,t){var n=new T.Vector3().copy(ax).multiplyScalar(s).addScaledVector(vf,-s*t).normalize();wpl.push([n.x,n.y,n.z,mv]);}
+      if(t0x<=t1x){tplane(vr,1,t0x-mx);tplane(vr,-1,t1x+mx);tplane(vu,1,t0y-my);tplane(vu,-1,t1y+my);}
+      else wpl.push([0,0,0,-1]);}}   /* no water in view: nothing to reflect */
+  /* the shadow-only meshes are hidden except in the frame that redraws the shadows (see render). Then they are drawn in
+     the view too, but every face in them points away from the camera, so the graphics card drops them unseen. (three.js
+     r128 tests layers against the view camera in its shadow pass, so a layer of their own can't do this.) */
+  var shadowMeshes=[];
+  function shadowOnly(m,geo){var sg=geo.userData.shadowGeo;if(!sg)return;var s=new T.Mesh(sg,m.material);s.position.copy(m.position);s.scale.copy(m.scale);
+    s.castShadow=true;s.receiveShadow=false;s.visible=false;scene.add(s);shadowMeshes.push(s);shadowQuads+=sg.userData.quads;}
+  function showShadowOnly(v){for(var i=0;i<shadowMeshes.length;i++)shadowMeshes[i].visible=v;}
+  /* the static block meshes, each drawing its own stretch of its buffer in each pass (see MB) */
+  var ranged=[];
+  function staticMesh(m,geo){var r=geo.userData.ranges;quads+=geo.userData.quads;if(r){ranged.push(m);reflQuads+=r.refl[1]/6;}shadowOnly(m,geo);}
+  function useRanges(k){for(var i=0;i<ranged.length;i++){var m=ranged[i],r=m.geometry.userData.ranges[k],d=m.geometry.drawRange;d.start=r[0];d.count=r[1];m.visible=r[1]>0;}}
 
   /* -------- build -------- */
-  var t0=performance.now(),grids=[],quads=0;
+  var t0=performance.now(),grids=[],quads=0,reflQuads=0,shadowQuads=0;
   var B={scene:scene,
     grid:function(vs,opt){var g=new Grid(vs||0.5,opt);grids.push(g);return g;},
-    heightfield:function(o){var geo=heightfieldGeo(o),m=new T.Mesh(geo,groundMat);m.position.set(o.x0,0,o.z0);m.scale.set(o.cell,o.step||o.cell,o.cell);
-      m.receiveShadow=true;m.castShadow=!!o.shadow;scene.add(m);quads+=geo.userData.quads;return m;},
+    heightfield:function(o){var geo=heightfieldGeo(o,VIS),m=new T.Mesh(geo,groundMat);m.position.set(o.x0,0,o.z0);m.scale.set(o.cell,o.step||o.cell,o.cell);
+      m.receiveShadow=true;m.castShadow=!!o.shadow;scene.add(m);staticMesh(m,geo);return m;},
     plane:function(x0,x1,z0,z1,y,hex){var g=new T.PlaneGeometry(x1-x0,z1-z0);g.rotateX(-Math.PI/2);var m=new T.Mesh(g,new T.MeshLambertMaterial({color:hex}));
       m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;scene.add(m);return m;}};
   cfg.build(B);
   var gRank=grids.map(function(g,i){return i;}).sort(function(a,b){return grids[a].vs-grids[b].vs||a-b;});    /* finest first */
-  grids.forEach(function(g,gi){var geo=meshGrid(g);g.ch=null;g._occ=null;var m=new T.Mesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
-    m.castShadow=g.opt.shadow!==false;m.receiveShadow=true;scene.add(m);quads+=geo.userData.quads;});
+  grids.forEach(function(g,gi){var cast=g.opt.shadow!==false,geo=meshGrid(g,VIS,cast);g.ch=null;g._occ=null;var m=new T.Mesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
+    m.castShadow=cast;m.receiveShadow=true;scene.add(m);staticMesh(m,geo);});
   afterBuild.forEach(function(f){try{f();}catch(e){}});afterBuild.length=0;
-  W.stats={buildMs:Math.round(performance.now()-t0),quads:quads};
+  W.stats={buildMs:Math.round(performance.now()-t0),quads:quads,reflQuads:reflQuads,shadowQuads:shadowQuads};
 
   /* -------- lights -------- */
   var hemi=new T.HemisphereLight(0xffffff,0x554433,0.55);scene.add(hemi);
@@ -481,7 +620,9 @@ W.start=function(cfg){
       var g=new T.PlaneGeometry(r[2]-r[0],r[3]-r[1],segs,segs);g.rotateX(-Math.PI/2);var m=new T.Mesh(g,waterMat);m.position.set((r[0]+r[2])/2,WA.y,(r[1]+r[3])/2);m.renderOrder=2;water.add(m);});
     scene.add(water);
   }
-  function makeRT(w,h){if(rt)rt.dispose();rt=new T.WebGLRenderTarget(Math.max(64,w>>1),Math.max(64,h>>1),{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false});if(waterMat)waterMat.uniforms.tRefl.value=rt.texture;}
+  /* the reflection gets a 24-bit depth buffer (asking for stencil is how three.js r128 gets one; alone it gives 16 bits):
+     with 16 bits over this depth range, faces a little apart tied in the reflection and the draw order chose between them */
+  function makeRT(w,h){if(rt)rt.dispose();rt=new T.WebGLRenderTarget(Math.max(64,w>>1),Math.max(64,h>>1),{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,stencilBuffer:true});if(waterMat)waterMat.uniforms.tRefl.value=rt.texture;}
   var _mw=new T.Vector3(),_cw=new T.Vector3(),_rm=new T.Matrix4(),_la=new T.Vector3(),_tg=new T.Vector3(),_vw=new T.Vector3(),_pl=new T.Plane(),_cp=new T.Vector4(),_q=new T.Vector4(),NRM=new T.Vector3(0,1,0);
   function renderReflection(){
     _mw.set(camera.position.x,WA.y,camera.position.z);_cw.setFromMatrixPosition(camera.matrixWorld);
@@ -698,6 +839,21 @@ W.start=function(cfg){
       vertexShader:'attribute vec4 aD;attribute float aE;uniform float uTime,uH;uniform vec3 uC;varying float vA;void main(){float f=fract(uTime*aD.w/60.0+aD.z);vec3 p=uC+vec3(aD.x+f*6.0+aE*0.6,uH*0.5-uH*f-aE*2.2,aD.y);vA=1.0-aE*0.6;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);}',
       fragmentShader:'uniform float uLight;varying float vA;void main(){gl_FragColor=vec4(vec3(0.75,0.8,0.86)*uLight,0.32*vA);}'});
     rain=new T.LineSegments(rg,rm);rain.frustumCulled=false;scene.add(rain);}
+  /* snow: cfg.snow = {n, center:[x,y,z], size:[w,h,d], flake, sway}. Flakes drift down through the box, each falling
+     its height 1 or 2 times a minute (so the loop repeats) and swaying side to side; soft round dots, fading with
+     distance into the haze */
+  var SN=cfg.snow,snow=null;
+  if(SN){var sn=SN.n||2500,sr=rng(29),sa=new Float32Array(sn*4),sb=new Float32Array(sn*2),spos=new Float32Array(sn*3);
+    for(var si=0;si<sn;si++){sa[si*4]=(sr()-0.5)*SN.size[0];sa[si*4+1]=(sr()-0.5)*SN.size[2];sa[si*4+2]=sr();sa[si*4+3]=sr()<0.7?1:2;sb[si*2]=sr();sb[si*2+1]=0.6+sr()*0.8;}
+    var sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(spos,3));sg.setAttribute('aD',new T.BufferAttribute(sa,4));sg.setAttribute('aS',new T.BufferAttribute(sb,2));
+    var smt=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uC:{value:new T.Vector3().fromArray(SN.center)},uH:{value:SN.size[1]},uLight:{value:1},
+        uSize:{value:(SN.flake||0.35)*(window.innerHeight||900)},uSway:{value:SN.sway!=null?SN.sway:0.8},uFogF:{value:1}},
+      vertexShader:'attribute vec4 aD;attribute vec2 aS;uniform float uTime,uH,uSize,uSway;uniform vec3 uC;varying float vA;'+
+        'void main(){float f=fract(uTime*aD.w/60.0+aD.z);float w=6.2831853*(uTime*(1.0+floor(aS.x*3.0))/60.0+aS.x);'+
+        'vec3 p=uC+vec3(aD.x+uSway*sin(w),uH*0.5-uH*f,aD.y+uSway*0.6*cos(w*0.7));vec4 mv=viewMatrix*vec4(p,1.0);'+
+        'gl_PointSize=uSize*aS.y/max(1.0,-mv.z);vA=smoothstep(0.0,0.06,f)*smoothstep(1.0,0.94,f);gl_Position=projectionMatrix*mv;}',
+      fragmentShader:'uniform float uLight;varying float vA;void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;gl_FragColor=vec4(vec3(0.95,0.97,1.0)*uLight,vA*smoothstep(0.5,0.15,d)*0.9);}'});
+    snow=new T.Points(sg,smt);snow.frustumCulled=false;snow.renderOrder=4;scene.add(snow);}
   if(ST_&&ST_.lightning){var bg=new T.BufferGeometry();bg.setAttribute('position',new T.BufferAttribute(new Float32Array(16*3),3));
     bolt=new T.Line(bg,new T.LineBasicMaterial({color:0xeef3ff,transparent:true,opacity:0,fog:false}));bolt.frustumCulled=false;scene.add(bolt);}
   function flashAt(tt){var win=Math.floor(tt/5),h=hash3(win,77,13);if(h>0.45)return 0;var t0=win*5+0.6+hash3(win,5,9)*3.4,d=tt-t0;if(d<0||d>0.45)return 0;
@@ -719,6 +875,7 @@ W.start=function(cfg){
       timeUs.push(m.uniforms);var me=new T.Mesh(g,m);me.position.set(o.x,(o.top+o.bottom)/2,o.z);me.rotation.y=o.rot||0;me.renderOrder=3;scene.add(me);return me;},
     timeUniforms:timeUs};
   var extra=cfg.extras?cfg.extras(E):null;
+  finishIndex();
 
   /* -------- time of day -------- */
   function C(h){return new T.Color(h);}
@@ -733,12 +890,25 @@ W.start=function(cfg){
   var MOONSKY=new T.Color(0.62,0.74,1.0),MOONGROUND=new T.Color(0.2,0.25,0.38);
   var night=0,glow=0,sunYaw=camYaw+((cfg.sun&&cfg.sun.yaw)||0),storm=ST_?(ST_.level||0.85):0,lastShadow=new T.Vector3(),shadowAge=1e9,env={};
   var SUNC=cfg.sun||{},SKYC=cfg.sky||{};
+  /* The engine's day is an arc: the sun rises at 6, is highest at 12 and sets at 18 (arc hours); colours, golden-hour
+     tints and loopHour are all set on it. A scene that called W.season gets the real sun for its place and day: the
+     clock's hours from sunrise to sunset are spread over the arc's 6 to 18 (and the night over 18 to 6), and the sun
+     stands as high as it really does then. Other scenes keep the old fixed arc, with clock and arc hours the same. */
+  var SUN=W.LAT!=null?sunFor(W.DATE,W.LAT):null;
+  function arcHour(h){if(!SUN)return h;var s=((h-SUN.dst)%24+24)%24,R=SUN.rise,S=SUN.set;
+    if(s>=R&&s<=S)return 6+12*(s-R)/(S-R);return(18+12*((s-S+24)%24)/(24-(S-R)))%24;}
+  function solarOfArc(a){var R=SUN.rise,S=SUN.set;a=((a%24)+24)%24;return a>=6&&a<=18?R+(a-6)/12*(S-R):(S+((a-18+24)%24)/12*(24-(S-R)))%24;}
+  function clockOfArc(a){return SUN?((solarOfArc(a)+SUN.dst)%24+24)%24:((a%24)+24)%24;}
+  /* named times of day, as arc hours: the app's presets use these, so they land on each season's own dawn, sunset... */
+  var NAMED={dawn:6.2,morning:9,noon:12,afternoon:15,golden:cfg.loopHour!=null?cfg.loopHour:17.3,sunset:18,dusk:18.9,night:22};
   function setEnv(h,flash){
-    var th=(h-6)/12*Math.PI,s=Math.sin(th),sp=Math.max(s,0);
+    var th=(h-6)/12*Math.PI,s=Math.sin(th),sp=Math.max(s,0),rel=SUN?SUN.el(solarOfArc(h)):0;
     if(SUNC.az){ /* explicit sun azimuths (radians from the camera side, + towards +x): [at 6h, at 18h]; elevation follows the usual arc */
-      var uu=clamp((h-6)/12,0,1),az=SUNC.az[0]+(SUNC.az[1]-SUNC.az[0])*uu,el=Math.asin(clamp(s*0.9,-1,1));
+      var uu=clamp((h-6)/12,0,1),az=SUNC.az[0]+(SUNC.az[1]-SUNC.az[0])*uu,el=SUN?rel:Math.asin(clamp(s*0.9,-1,1));
       sunDir.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).applyAxisAngle(UPV,camYaw);}
-    else sunDir.set(Math.cos(th)*(0.35+0.45*sp),s*0.9,-0.75+1.3*sp).normalize().applyAxisAngle(UPV,sunYaw);
+    else{sunDir.set(Math.cos(th)*(0.35+0.45*sp),s*0.9,-0.75+1.3*sp).normalize();
+      if(SUN){var hz=Math.hypot(sunDir.x,sunDir.z)||1;sunDir.set(sunDir.x/hz*Math.cos(rel),Math.sin(rel),sunDir.z/hz*Math.cos(rel));}
+      sunDir.applyAxisAngle(UPV,sunYaw);}
     var tm=th-Math.PI;moonDir.set(Math.cos(tm)*0.4+0.12,Math.sin(tm)*0.26,-0.8).normalize().applyAxisAngle(UPV,SUNC.az?camYaw:sunYaw);
     var e=sunDir.y,i=0;while(i<STOPS.length-2&&e>STOPS[i+1].s)i++;
     var A=STOPS[i],Bs=STOPS[i+1],t=clamp((e-A.s)/(Bs.s-A.s),0,1);
@@ -764,6 +934,7 @@ W.start=function(cfg){
     if(lamps){lamps.material.opacity=Math.max(night,storm*0.8)*0.95*(LA.flicker?0.82+0.18*hash3(Math.floor(performance.now()/90),3,1):1);lamps.visible=lamps.material.opacity>0.01;}
     if(cloudMesh){var cm=cloudMesh.material,dayK=1-night;if(storm)cm.color.setHex(CL.stormColor||0x7d838c);else cm.color.setRGB(1,1,1).lerp(sunC,0.35*low);cm.emissive.copy(cm.color).multiplyScalar(0.5*dayK*(1-storm*0.45));}
     if(rain)rain.material.uniforms.uLight.value=0.4+hi;
+    if(snow)snow.material.uniforms.uLight.value=Math.min(1.1,0.35+hi*0.9+si*0.3);
     timeUs.forEach(function(tu){tu.uLight.value=0.35+hi+si*0.4;});
     if(si>0.05){var moved=lastShadow.angleTo(sunDir);if(moved>0.0015||shadowAge>1e8){renderer.shadowMap.needsUpdate=true;lastShadow.copy(sunDir);shadowAge=0;}}
     env.hour=h;env.night=night;env.glow=glow;env.sunDir=sunDir;env.storm=storm;env.flash=flash;env.light=hi;
@@ -778,33 +949,39 @@ W.start=function(cfg){
   var clk={follow:true,base:0,t0:0};
   function rebase(h,f){clk.follow=f;clk.base=f?nowHour():((h%24)+24)%24;clk.t0=Date.now();}
   function curHour(){if(clk.follow&&st.speed===1)return nowHour();return(((clk.base+(Date.now()-clk.t0)/3600000*st.speed)%24)+24)%24;}
-  (function(){var h=parseFloat(Q.get('hour'));if(isFinite(h)&&h>=0)rebase(h,false);else rebase(0,true);})();
-  var dirty=true,audioTicks=0;
+  /* an hour is a clock hour, or a named time of day (see NAMED) */
+  function hourOf(v){if(typeof v==='string'&&NAMED[v.toLowerCase()]!=null)return clockOfArc(NAMED[v.toLowerCase()]);var h=parseFloat(v);return isFinite(h)?h:null;}
+  (function(){var h=hourOf(Q.get('hour'));if(h!=null&&h>=0)rebase(h,false);else rebase(0,true);})();
+  var dirty=true,audioTicks=0,raf=0,timer=0;
   window.WallpaperScene={
-    setMode:function(m){if(m==='live'||m==='loop'||m==='still'){if(m!==st.mode&&birds)birds.hide();st.mode=m;dirty=true;}},
-    setPaused:function(p){st.paused=!!p;dirty=true;},
-    setFPS:function(f){f=+f;if(f>0)st.fps=Math.min(60,f);},
-    setSpeed:function(s){s=+s;if(!(s>0))return;var h=curHour(),f=clk.follow;st.speed=s;rebase(h,false);clk.follow=f;if(f&&s===1)rebase(0,true);dirty=true;},
-    setHour:function(h){if(h===null||h<0)rebase(0,true);else rebase(+h,false);dirty=true;},
+    setMode:function(m){if(m==='live'||m==='loop'||m==='still'){if(m!==st.mode&&birds)birds.hide();st.mode=m;dirty=true;wake(0);}},
+    setPaused:function(p){var was=st.paused;st.paused=!!p;dirty=true;if(was&&!st.paused){last=performance.now();acc=0;}wake(0);},
+    setFPS:function(f){f=+f;if(f>0)st.fps=Math.min(60,f);wake(0);},
+    setSpeed:function(s){s=+s;if(!(s>0))return;var h=curHour(),f=clk.follow;st.speed=s;rebase(h,false);clk.follow=f;if(f&&s===1)rebase(0,true);dirty=true;wake(0);},
+    setHour:function(h){h=h===null?null:hourOf(h);if(h===null||h<0)rebase(0,true);else rebase(h,false);dirty=true;wake(0);},
     setVolume:function(v){if(music)music.setVolume(v);},
     setAudioPaused:function(p){if(music)music.setPaused(p);},
     audioTick:function(){if(!music)return;music.tick();if((++audioTicks)%40===1)post({audio:music.state(),volume:music.level(),scene:document.title,hidden:document.hidden});},
-    state:function(){return{mode:st.mode,fps:st.fps,speed:st.speed,paused:st.paused,hour:curHour(),followClock:clk.follow,birds:birds?birds.state():'none',quads:W.stats.quads,buildMs:W.stats.buildMs,audio:music?music.state():'none',volume:music?music.level():0};}};
+    state:function(){return{mode:st.mode,fps:st.fps,speed:st.speed,paused:st.paused,hour:curHour(),followClock:clk.follow,
+      season:W.SEASON||null,sunrise:SUN?clockOfArc(6):null,sunset:SUN?clockOfArc(18):null,arcHour:arcHour(curHour()),birds:birds?birds.state():'none',quads:W.stats.quads,buildMs:W.stats.buildMs,audio:music?music.state():'none',volume:music?music.level():0};}};
   function post(m){try{window.webkit.messageHandlers.wallpaper.postMessage(m);}catch(e){}}
 
-  function resize(){var w=window.innerWidth||1280,h=window.innerHeight||720;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
-    var pr=renderer.getPixelRatio();if(WA)makeRT(Math.round(w*pr),Math.round(h*pr));dirty=true;}
+  function resize(){var w=window.innerWidth||1280,h=window.innerHeight||720;
+    if(VIS&&w>VIS.amax*h){QS.set('cull','0');location.replace(location.pathname+'?'+QS.toString());return;}   /* wider than the faces were chosen for */
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+    var pr=renderer.getPixelRatio();if(WA)makeRT(Math.round(w*pr),Math.round(h*pr));dirty=true;wake(0);}
   window.addEventListener('resize',resize);resize();
 
   var yawS=CAM.yawSway!=null?CAM.yawSway:0.03,riseS=CAM.riseSway!=null?CAM.riseSway:1.5,_off=new T.Vector3();
   function placeCamera(yaw,rise){_off.copy(camOff).applyAxisAngle(UPV,yaw);camera.position.copy(camTgt).add(_off);camera.position.y+=rise;camera.lookAt(camTgt.x,camTgt.y+rise*0.3,camTgt.z);sky.position.copy(camera.position);}
-  function render(hour,tt,dt,mode,phi){
+  function render(hour,tt,dt,mode,phi){W.stats.frames=(W.stats.frames||0)+1;
     var fl=bolt?flashAt(tt):0;
     setEnv(hour,fl);
     var tw=tt%60;skyMat.uniforms.uTime.value=tw;
     if(waterMat)waterMat.uniforms.uTime.value=tw;
     timeUs.forEach(function(tu){tu.uTime.value=tw;});
     if(rain)rain.material.uniforms.uTime.value=tw;
+    if(snow)snow.material.uniforms.uTime.value=tw;
     if(bolt){placeBolt(tt);bolt.material.opacity=fl>0.2?fl:0;}
     if(mode==='loop'){var w=2*Math.PI*phi;placeClouds(phi*SPAN);placeCamera(yawS*1.6*Math.sin(w),riseS*2*(0.5-0.5*Math.cos(w)));if(birds)birds.loop(phi,dt);}
     else if(mode==='still'){placeClouds(140);placeCamera(0,0);if(birds)birds.hide();}
@@ -813,19 +990,41 @@ W.start=function(cfg){
     if(music){music.env(env,fl>0.5&&lastFlash<=0.5);lastFlash=fl;}
     if(extra)extra(env);
     camera.updateMatrixWorld();
+    /* the shadow map is redrawn by the first render call after setEnv asks for it */
+    /* and then needs every face that can cast one; the extra faces drawn in that frame can't show (see MB) */
+    var shUp=renderer.shadowMap.needsUpdate&&(shadowMeshes.length>0||ranged.length>0);
+    if(shUp){showShadowOnly(true);useRanges('all');}else useRanges('refl');
     if(WA)renderReflection();
+    if(shUp&&!renderer.shadowMap.needsUpdate){showShadowOnly(false);shUp=false;}
+    useRanges(shUp?'all':'main');
     renderer.render(scene,camera);
+    if(shUp)showShadowOnly(false);
   }
-  var last=performance.now(),acc=0,first=true;
-  function tick(now){
-    requestAnimationFrame(tick);
-    if(st.paused||document.hidden){last=now;acc=0;return;}
-    if(st.mode==='still'){last=now;var minute=Math.floor(Date.now()/60000);if(!dirty&&minute===st.lastStill)return;dirty=false;st.lastStill=minute;render(curHour(),12,0,'still',0);}
-    else{acc+=now-last;last=now;if(acc<1000/st.fps-2&&!dirty)return;var dt=Math.min(0.1,acc/1000);acc=0;dirty=false;
+  /* the frame loop asks for a frame only when one is due: at the frame rate in live and loop modes, at the next minute
+     (or at once when something changes) in still mode, and not at all while paused or hidden. It used to ask every
+     display frame and return early, waking the page 60 times a second even while paused. A timer wakes it about half
+     a display frame before the frame is due, so the browser's next frame lands on time. */
+  var last=performance.now(),acc=0,first=true,dayCheck=0,dayKey=W.DATE?W.DATE.toDateString():'';
+  /* once a minute: on a new day the sun moves on to it; when the season itself changes (season=auto), the scene is
+     built afresh for the new one (about a second) */
+  function newDay(){if(!W.SEASON_AUTO)return;var sd=seasonDate(W.LAT);if(sd.season!==W.SEASON){location.reload();return;}
+    if(sd.date.toDateString()!==dayKey){dayKey=sd.date.toDateString();W.DATE=sd.date;SUN=sunFor(sd.date,W.LAT);}}
+  function wake(ms){if(raf)return;if(timer){if(ms>0)return;clearTimeout(timer);timer=0;}
+    if(ms>12)timer=setTimeout(function(){timer=0;if(!raf)raf=requestAnimationFrame(tick);},ms-8);else raf=requestAnimationFrame(tick);}
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){last=performance.now();acc=0;dirty=true;wake(0);}});
+  function tick(now){raf=0;
+    if(st.paused||document.hidden)return;
+    if(st.mode==='still'){last=now;var minute=Math.floor(Date.now()/60000);
+      if(dirty||minute!==st.lastStill){dirty=false;st.lastStill=minute;newDay();render(arcHour(curHour()),12,0,'still',0);}
+      wake(60000-Date.now()%60000+30);}
+    else{acc+=now-last;last=now;var due=1000/st.fps-2;if(acc<due&&!dirty){wake(due-acc);return;}
+      var dt=Math.min(0.1,acc/1000);acc=0;dirty=false;
+      if(now-dayCheck>60000){dayCheck=now;newDay();}
       if(st.mode==='loop'){st.loopT=(st.loopT+dt)%LOOP;render(LOOP_HOUR,st.loopT,dt,'loop',st.loopT/LOOP);}
-      else{st.t+=dt;render(curHour(),st.t,dt,'live',0);}}
+      else{st.t+=dt;render(arcHour(curHour()),st.t,dt,'live',0);}
+      wake(due-(performance.now()-now));}
     if(first){first=false;post({ready:true,scene:document.title});setTimeout(function(){post({ready:true,scene:document.title,audio:music?music.state():'none',volume:music?music.level():0});},4000);}
   }
-  requestAnimationFrame(tick);
+  wake(0);
 };
 })();

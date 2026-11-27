@@ -112,10 +112,12 @@ final class WallpaperWindow: NSWindow, WKScriptMessageHandler {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    func load(_ scene: SceneInfo, mode: String, fps: Int, speed: Double, hour: Double, audio: Bool, volume: Double) {
+    /// hour: "-1" follows the clock, a number is a clock hour, a name (dawn, noon, golden...) is worked out by the scene.
+    /// season: "auto" (by the date at the scene's place) or spring, summer, autumn, winter.
+    func load(_ scene: SceneInfo, mode: String, fps: Int, speed: Double, hour: String, season: String, audio: Bool, volume: Double) {
         var comps = URLComponents(url: scene.folder.appendingPathComponent(scene.entry), resolvingAgainstBaseURL: false)!
         comps.queryItems = [.init(name: "mode", value: mode), .init(name: "fps", value: String(fps)),
-                            .init(name: "speed", value: String(speed)), .init(name: "hour", value: String(hour)),
+                            .init(name: "speed", value: String(speed)), .init(name: "hour", value: hour), .init(name: "season", value: season),
                             .init(name: "audio", value: audio ? "1" : "0"), .init(name: "vol", value: String(volume))]
         web.loadFileURL(comps.url!, allowingReadAccessTo: scene.folder.deletingLastPathComponent())
     }

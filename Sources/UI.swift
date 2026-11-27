@@ -60,6 +60,8 @@ struct PlaybackControls: View {
 
             timeOfDay
 
+            seasonRow
+
             volumeRow
 
             if !compact {
@@ -104,20 +106,21 @@ struct PlaybackControls: View {
                 Text(loop ? "Golden hour" : timeLabel(store.followClock ? currentHour() : store.hour))
                     .font(.system(size: 22, weight: .semibold).monospacedDigit())
                 Spacer()
-                Text(loop ? "fixed" : (store.followClock ? "now" : "set by you"))
+                Text(loop ? "fixed" : (store.followClock ? "now" : (namedTimes.first { $0.1 == store.namedTime }?.0 ?? "set by you")))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Slider(value: Binding(get: { store.followClock ? currentHour() : store.hour },
-                                  set: { store.followClock = false; store.hour = $0 }),
+                                  set: { store.namedTime = nil; store.followClock = false; store.hour = $0 }),
                    in: 0...23.99) {
                 Text("Time of day")
             } minimumValueLabel: { Text("00:00").font(.caption2.monospacedDigit()) }
               maximumValueLabel: { Text("24:00").font(.caption2.monospacedDigit()) }
             .labelsHidden()
             HStack(spacing: 6) {
-                ForEach([("Dawn", 6.0), ("Noon", 12.0), ("Sunset", 18.0), ("Night", 22.0)], id: \.0) { name, h in
-                    Button(name) { store.followClock = false; store.hour = h }
+                ForEach(namedTimes, id: \.1) { label, name in
+                    Button(label) { store.setNamedTime(name) }
                         .controlSize(.small)
+                        .help("\(label) in the season shown: the scene works out the time from its own sunrise and sunset")
                 }
                 Spacer()
             }
@@ -135,6 +138,24 @@ struct PlaybackControls: View {
             }
         }
         .disabled(loop)
+    }
+
+    /// The season: automatic (by the date at the scene's place) or one chosen. Also applies to the loop.
+    var seasonRow: some View {
+        HStack {
+            Text("Season").font(.callout).foregroundStyle(.secondary)
+            Spacer()
+            Picker("Season", selection: $store.season) {
+                ForEach(seasonChoices, id: \.1) { label, value in
+                    if value == "auto", let shown = store.shownSeason {
+                        Text("Automatic (\(shown.prefix(1).uppercased() + shown.dropFirst()))").tag(value)
+                    } else {
+                        Text(label).tag(value)
+                    }
+                }
+            }
+            .labelsHidden().frame(width: 190)
+        }
     }
 
     func currentHour() -> Double {

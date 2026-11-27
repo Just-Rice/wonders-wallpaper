@@ -12,7 +12,15 @@
    camels and candle bags are built in 1/4-unit blocks. */
 (function(){
 var W=Wonder;
+/* ---- seasons (0.5.0), Petra (30.3 N):
+     spring: after the winter rains, green tufts and red poppies at the foot of the cliffs, oleanders in pink flower
+     summer: a hard, bleached light and heat haze, hardly a cloud, the oleanders still flowering
+     autumn: as before (the reference): clear morning light on the Treasury
+     winter: a cool, cloudy sky and softer light, green tufts after the rain, the oleanders in leaf only */
+var S=W.season(30.33),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
+function by(o){return o[S]!==undefined?o[S]:o.autumn;}
 var P=W.pal({
+  ol1:[0x4c6a3a,0.1],ol2:[0x5d7c44,0.1],olF:[0xe27ea2,0.06],olF2:[0xf2a8c0,0.05],pop:[0xd4302a,0.05],tuft:[0x6c8a3c,0.1],tuft2:[0x58763a,0.1],
   /* the carved stone glows faintly after dark, like the facade under the floodlights and candles of Petra by Night */
   face:[0xe0ac8e,0.05,0.3],faceL:[0xeabf9f,0.05,0.34],faceS:[0xc98f74,0.05,0.28],faceD:[0xa9725a,0.06,0.2],dark:[0x2a1c16,0.04],relief:[0xf0c8aa,0.04,0.36],
   r1:[0xcd9479,0.05,0.1],r2:[0xd5a085,0.05,0.1],r3:[0xc48a70,0.05,0.1],r4:[0xdcab8f,0.05,0.1],r5:[0xbb7f67,0.05,0.1],v1:[0x94786c,0.06,0.05],v2:[0xa38577,0.06,0.05],v3:[0xa0897b,0.07,0.05],
@@ -41,13 +49,16 @@ var COLS=[-17.6,-11.3,-5.9,5.9,11.3,17.6];
 
 W.start({
   camera:{pos:[0,3.6,74],target:[0,34,-14],fov:50,yawSway:0.012,riseSway:0.8},
-  fog:{near:240,far:900},
   shadow:{center:[0,34,10],r:95},
-  sun:{az:[1.0,-1.0],tint:[1,0.82,0.62],amt:0.6,boost:1.25,ambient:1.35},
-  birds:{kind:'swallow',n:12,center:[0,22],ringR:24,rz:18,ringH:24,spreadH:12,scale:1.25},
-  clouds:{n:8,y:[150,210],z:[-300,-30],span:900},
+  sun:by({autumn:{az:[1.0,-1.0],tint:[1,0.82,0.62],amt:0.6,boost:1.25,ambient:1.35},spring:{az:[1.0,-1.0],tint:[1,0.86,0.7],amt:0.55,boost:1.2,ambient:1.35},
+    summer:{az:[1.0,-1.0],tint:[1,0.86,0.68],amt:0.5,boost:1.45,ambient:1.3},winter:{az:[1.0,-1.0],tint:[1,0.86,0.72],amt:0.55,boost:1.05,ambient:1.4}}),
+  sky:by({autumn:undefined,spring:{horizon:'#eadfd0',amt:0.5},summer:{horizon:'#f0dcc0',amt:0.75,zenith:'#7ea6cc',zamt:0.6},winter:{horizon:'#dedad6',amt:0.6,zenith:'#7d98b8',zamt:0.6}}),
+  fog:by({autumn:{near:240,far:900},summer:{near:170,far:720},winter:{near:220,far:850},spring:{near:240,far:900}}),
+  birds:{kind:'swallow',n:WIN?6:12,center:[0,22],ringR:24,rz:18,ringH:24,spreadH:12,scale:1.25},
+  clouds:{n:by({autumn:8,spring:12,summer:2,winter:20}),y:[150,210],z:[-300,-30],span:900,stormColor:0xd8d6d2},
+  storm:WIN?{level:0.22}:null,
   lamps:{pts:CANDLES,color:0xffb060,size:1.6,flicker:true},
-  music:{root:50,scale:[0,1,4,5,7,8,10],step:0.5,density:0.38,lead:'pluck',tone:{bright:0.35,decay:0.995,lp:2400},drone:true,nature:['wind','crickets']},
+  music:{root:50,scale:[0,1,4,5,7,8,10],step:0.5,density:0.38,lead:'pluck',tone:{bright:0.35,decay:0.995,lp:2400},drone:true,nature:WIN?['wind']:['wind','crickets']},
   loopHour:10.5,
   build:function(B){
     B.plane(-3000,3000,-3000,3000,-0.5,0xc9a57c);
@@ -110,6 +121,12 @@ W.start({
     /* camels resting in the plaza, and the candles of Petra by Night */
     camelAt(fg,-15,22,0.6,true,P.blanketR);camelAt(fg,-23,31,2.3,true,0);camelAt(fg,14,27,-0.4,false,P.blanketY);camelAt(fg,24,36,2.9,true,P.blanketR);
     CANDLES.forEach(function(c){fg.box(c[0]-0.25,c[0]+0.25,0,0.5,c[2]-0.25,c[2]+0.25,P.candle);});
+    /* oleanders at the sides of the plaza, in flower from spring to autumn */
+    var olf=SPR||SUM?[P.ol1,P.olF,P.ol2,P.olF2]:S==='autumn'?[P.ol1,P.ol2,P.ol1,P.olF]:[P.ol1,P.ol2];
+    [[-37,16],[-35,30],[-38,46],[36,20],[37,38],[35,54]].forEach(function(q,k){W.place(g,function(t){W.tree(t,'bush',q[0],0,q[1],1.7+0.3*W.hash(k,1,9),k*17+3,{trunk:P.camel2,leaf:olf});},{gap:0});});
+    /* after the rains: green tufts at the foot of the cliffs and round the plaza's edges, and in spring red poppies */
+    if(SPR||WIN)for(i=0;i<160;i++){var tx=(W.hash(i,1,5)-0.5)*84,tz=1+W.hash(i,2,5)*56;if(Math.abs(tx)<26&&tz>3)continue;var th=0.25+W.hash(i,3,5)*0.5;
+      fg.box(tx-0.25,tx+0.25,0,th,tz-0.25,tz+0.25,W.hash(i,4,5)>0.5?P.tuft:P.tuft2);if(SPR&&W.hash(i,6,5)>0.55)fg.box(tx-0.125,tx+0.125,th,th+0.25,tz-0.125,tz+0.125,P.pop);}
   }
 });
 })();

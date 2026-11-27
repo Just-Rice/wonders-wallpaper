@@ -63,7 +63,9 @@ namespace WondersWallpaper
             ("chichen-itza", "Chichén Itzá"), ("machu-picchu", "Machu Picchu"), ("christ-the-redeemer", "Christ the Redeemer"),
             ("venice", "Venice"), ("ha-long-bay", "Ha Long Bay"), ("yosemite", "Yosemite Valley"), ("angkor-wat", "Angkor Wat"),
             ("koi-pond", "Koi Pond"), ("lighthouse-storm", "Lighthouse in a Storm") };
-        static readonly (string name, double hour)[] Times = { ("Dawn", 6.2), ("Morning", 9), ("Noon", 12.5), ("Golden hour", 17.3), ("Dusk", 18.9), ("Night", 22.5) };
+        /// Times of day by name: each scene works out the clock time from its own sunrise and sunset in the season shown.
+        static readonly (string label, string name)[] Times = { ("Dawn", "dawn"), ("Morning", "morning"), ("Noon", "noon"), ("Golden hour", "golden"), ("Sunset", "sunset"), ("Dusk", "dusk"), ("Night", "night") };
+        static readonly (string label, string id)[] Seasons = { ("Automatic (by the date there)", "auto"), ("Spring", "spring"), ("Summer", "summer"), ("Autumn", "autumn"), ("Winter", "winter") };
         static readonly (string name, double vol)[] Volumes = { ("Off", 0), ("Quiet", 0.2), ("Medium", 0.4), ("Loud", 0.7) };
 
         readonly Settings S;
@@ -125,11 +127,13 @@ namespace WondersWallpaper
         string Url(bool withMusic)
         {
             var ci = CultureInfo.InvariantCulture;
-            double h = S.FollowClock ? -1 : S.Hour;
             bool music = withMusic && S.Volume > 0.001;
-            return "https://scenes.wonders.local/" + S.Scene + "/scene.html?mode=live&fps=" + S.Fps + "&speed=1&hour=" + h.ToString(ci)
-                + "&audio=" + (music ? "1" : "0") + "&vol=" + S.Volume.ToString(ci);
+            return "https://scenes.wonders.local/" + S.Scene + "/scene.html?mode=live&fps=" + S.Fps + "&speed=1&hour=" + HourParam
+                + "&season=" + S.Season + "&audio=" + (music ? "1" : "0") + "&vol=" + S.Volume.ToString(ci);
         }
+
+        /// -1 follows the clock; a name is worked out by the scene; otherwise the hour set before 0.5.0.
+        string HourParam => S.FollowClock ? "-1" : (S.TimeName != "" ? S.TimeName : S.Hour.ToString(CultureInfo.InvariantCulture));
 
         /// Music plays from the first display only, so it is never doubled.
         void LoadAll() { for (int i = 0; i < forms.Count; i++) forms[i].LoadScene(Url(i == 0)); }
@@ -165,13 +169,21 @@ namespace WondersWallpaper
             time.DropDownItems.Add(new ToolStripSeparator());
             foreach (var t in Times)
             {
-                double h = t.hour;
-                time.DropDownItems.Add(Item(t.name, !S.FollowClock && Math.Abs(S.Hour - h) < 0.01, () =>
+                string n = t.name;
+                time.DropDownItems.Add(Item(t.label, !S.FollowClock && S.TimeName == n, () =>
                 {
-                    S.FollowClock = false; S.Hour = h; S.Save(); CallAll("setHour(" + h.ToString(CultureInfo.InvariantCulture) + ")");
+                    S.FollowClock = false; S.TimeName = n; S.Save(); CallAll("setHour('" + n + "')");
                 }));
             }
             menu.Items.Add(time);
+
+            var season = new ToolStripMenuItem("Season");
+            foreach (var se in Seasons)
+            {
+                string id = se.id;
+                season.DropDownItems.Add(Item(se.label, S.Season == id, () => { if (S.Season == id) return; S.Season = id; S.Save(); LoadAll(); }));
+            }
+            menu.Items.Add(season);
 
             var music = new ToolStripMenuItem("Music");
             foreach (var v in Volumes) { double vol = v.vol; music.DropDownItems.Add(Item(v.name, Math.Abs(S.Volume - vol) < 0.01, () => SetVolume(vol))); }

@@ -10,12 +10,19 @@
    of weathered travertine and tufa instead of red brick. The camera stands back so the whole oval fits, as in the photo. */
 (function(){
 var W=Wonder;
+/* ---- seasons (0.5.0), Rome (41.9 N):
+     spring: the lawns and parks fresh green, a clear spring sky, swifts back over the arches
+     summer: the grass burnt to straw, a hot hazy sky, swifts screaming round the walls at dusk
+     autumn: as before (the reference): warm dusk light, the starlings' murmurations beginning
+     winter: green lawns again after the rains, a cool grey-blue sky, the great starling murmurations Rome is known for */
+var S=W.season(41.89),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
+function by(o){return o[S]!==undefined?o[S]:o.autumn;}
 var P=W.pal({
   trav:[0xdccdb2,0.06],trav2:[0xcfbfa2,0.06],travD:[0xa3927a,0.07],brick:[0xb39474,0.08],brick2:[0x9a7d62,0.08],marble:[0xe8e2d4,0.04],
   glowS:[0x7a6248,0.06,1],revS:[0x8a7a60,0.06,1],travM:[0xbdac8e,0.07],travL:[0xeadfc8,0.05],soot:[0x9a8f7c,0.08],brickA:[0xa98568,0.07],brickB:[0x9c785c,0.07],brickC:[0xb89174,0.07],
-  dirt:[0x8d7258,0.1],plank:[0x7a5838,0.08],grassT:[0x6e8a48,0.12],pave:[0xb9ab90,0.08],gr1:[0xd9c08e,0.06],gr2:[0xc9ac7c,0.06],gr3:[0xe4d0a4,0.06],lawn:[0x6f8f45,0.12],lawn2:[0x5f8039,0.12],dark:[0x3a332c,0.04],
+  dirt:[0x8d7258,0.1],plank:[0x7a5838,0.08],grassT:[0x6e8a48,0.12],pave:[0xb9ab90,0.08],gr1:[0xd9c08e,0.06],gr2:[0xc9ac7c,0.06],gr3:[0xe4d0a4,0.06],lawn:[by({autumn:0x6f8f45,spring:0x6e9c44,summer:0xa8975a,winter:0x648c42}),0.12],lawn2:[by({autumn:0x5f8039,spring:0x5e8c3a,summer:0x9a874e,winter:0x557d38}),0.12],dark:[0x3a332c,0.04],
   roofT:[0xb5653f,0.1],roofT2:[0xa45736,0.1],wallC:[0xdcc9a6,0.08],wallC2:[0xcfb68e,0.08],win:[0xa8804c,0.06,1],
-  pine:[0x3f5f33,0.14],pine2:[0x4d6e3a,0.14],trunk:[0x6a5038,0.08],grass:[0x6d8a4a,0.12]});
+  pine:[0x3f5f33,0.14],pine2:[0x4d6e3a,0.14],trunk:[0x6a5038,0.08],grass:[by({autumn:0x6d8a4a,spring:0x6c9446,summer:0x9c8e58,winter:0x648a46}),0.12]});
 var A=78,BZ=64,L=71,N=80,BAY=5.59,PHC=Math.atan2(124,104),PHB=-0.15,AHW=1.75,TOPY=45.4,DIN=-4.6;
 var SHELL=1-3.2/L;
 function dph(phi){return Math.atan2(Math.sin(phi-PHB),Math.cos(phi-PHB));}
@@ -99,16 +106,20 @@ var LAMPS=[];(function(){for(var k=0;k<N;k++){var th=(k+0.5)/N*2*Math.PI,x=Math.
 
 W.start({
   camera:{pos:[80,4.5,96],target:[-6,24,0],fov:54,yawSway:0.012,riseSway:0.5},
-  fog:{near:260,far:1700},
+  fog:by({autumn:{near:260,far:1700},spring:{near:300,far:2000},summer:{near:220,far:1400},winter:{near:240,far:1600}}),
   shadow:{center:[20,20,30],r:130},
-  sun:{az:[1.2,-0.55],tint:[1,0.8,0.58],amt:0.7,boost:1.3,ambient:1.3},
-  sky:{horizon:'#f4c8a2',amt:0.7},
-  birds:{kind:'starling',n:120,center:[-10,0],ringR:42,rz:34,ringH:56,spreadH:8,scale:1.3},
+  sun:by({autumn:{az:[1.2,-0.55],tint:[1,0.8,0.58],amt:0.7,boost:1.3,ambient:1.3},spring:{az:[1.2,-0.55],tint:[1,0.85,0.66],amt:0.65,boost:1.25,ambient:1.3},
+    summer:{az:[1.2,-0.55],tint:[1,0.78,0.52],amt:0.75,boost:1.4,ambient:1.25},winter:{az:[1.2,-0.55],tint:[1,0.84,0.68],amt:0.6,boost:1.15,ambient:1.35}}),
+  sky:by({autumn:{horizon:'#f4c8a2',amt:0.7},spring:{horizon:'#eedfcc',amt:0.6,zenith:'#5f92cc',zamt:0.6},summer:{horizon:'#f2d6b4',amt:0.8,zenith:'#8fb0cf',zamt:0.7},
+    winter:{horizon:'#e2dcd4',amt:0.7,zenith:'#7f9cbd',zamt:0.7}}),
+  /* starlings gather over Rome from autumn to late winter; swifts fill the summer sky */
+  birds:SPR||SUM?{kind:'swallow',n:22,center:[-10,0],ringR:46,rz:38,ringH:40,spreadH:14,scale:1.6}:{kind:'starling',n:WIN?150:120,center:[-10,0],ringR:42,rz:34,ringH:56,spreadH:8,scale:1.3},
   lamps:{pts:LAMPS,color:0xffc070,size:4.2},
-  music:{root:57,scale:[0,2,3,5,7,9,10],step:0.75,density:0.35,lead:'pluck',tone:{bright:0.5,decay:0.997},pad:true,padLp:800,nature:['birds','crickets']},
+  clouds:by({autumn:undefined,spring:{n:14,size:1.2},summer:{n:5},winter:{n:22,size:1.3}}),
+  music:{root:57,scale:[0,2,3,5,7,9,10],step:0.75,density:0.35,lead:'pluck',tone:{bright:0.5,decay:0.997},pad:true,padLp:800,nature:WIN?['birds','wind']:['birds','crickets']},
   loopHour:17.6,
   build:function(B){
-    B.plane(-3000,3000,-3000,3000,-0.02,0x6d8a4a);
+    B.plane(-3000,3000,-3000,3000,-0.02,by({autumn:0x6d8a4a,spring:0x6c9446,summer:0x9c8e58,winter:0x648a46}));
     /* Rome beyond: blocks of buildings with lit windows at night */
     B.heightfield({x0:-900,z0:-900,nx:300,nz:300,cell:6,step:3,mask:function(x,z){var r=Math.hypot(x/1.2,z);return r>230&&r<760&&(x-80)*-0.64+(z-96)*-0.77>70;},
       h:function(x,z){var bx=((x%22)+22)%22,bz=((z%22)+22)%22;if(bx<4||bz<4)return 0;var hh=W.hash(Math.floor(x/22),3,Math.floor(z/22));

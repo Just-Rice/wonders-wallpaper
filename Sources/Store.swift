@@ -19,6 +19,13 @@ enum Mode: String, CaseIterable, Identifiable {
 
 let clockSpeeds: [(String, Double)] = [("Real time", 1), ("A day per hour", 24), ("A day per minute", 1440)]
 
+/// Seasons: "auto" follows the date at the scene's own place (southern scenes the other way round).
+let seasonChoices: [(String, String)] = [("Automatic", "auto"), ("Spring", "spring"), ("Summer", "summer"), ("Autumn", "autumn"), ("Winter", "winter")]
+
+/// Times of day by name. Each scene works out the clock time from its own sunrise and sunset in the season shown,
+/// so "Sunset" is at sunset in winter and in summer alike.
+let namedTimes: [(String, String)] = [("Dawn", "dawn"), ("Noon", "noon"), ("Golden", "golden"), ("Sunset", "sunset"), ("Night", "night")]
+
 final class Store: ObservableObject {
     private let d = UserDefaults.standard
     private var windows: [WallpaperWindow] = []
@@ -32,7 +39,14 @@ final class Store: ObservableObject {
     @Published var speed: Double { didSet { d.set(speed, forKey: "speed"); windows.forEach { $0.call("setSpeed(\(speed))") } } }
     /// When true the scene follows the Mac's clock; otherwise it starts at `hour` and moves on at `speed`.
     @Published var followClock: Bool { didSet { d.set(followClock, forKey: "followClock"); pushHour() } }
-    @Published var hour: Double { didSet { d.set(hour, forKey: "hour"); if !followClock { pushHour() } } }
+    @Published var hour: Double { didSet { d.set(hour, forKey: "hour"); if !followClock && !syncingHour && namedTime == nil { pushHour() } } }
+    /// A named time of day (see namedTimes) chosen with a preset, or nil when the hour was set by hand.
+    @Published var namedTime: String? { didSet { d.set(namedTime, forKey: "namedTime") } }
+    /// "auto" or a season (see seasonChoices). Changing it builds the scene afresh for that season.
+    @Published var season: String { didSet { d.set(season, forKey: "season"); if season != oldValue { rebuildWindows() } } }
+    /// What the scene reports: the season it is showing (for "Automatic"), nil before it has said.
+    @Published var shownSeason: String?
+    private var syncingHour = false
     /// Music volume, 0...1. Only the wallpaper on the menu-bar display plays sound.
     @Published var volume: Double { didSet { d.set(volume, forKey: "volume"); windows.first?.call("setVolume(\(volume))") } }
     @Published var allDisplays: Bool { didSet { d.set(allDisplays, forKey: "allDisplays"); rebuildWindows() } }
@@ -54,6 +68,8 @@ final class Store: ObservableObject {
         followClock = d.bool(forKey: "followClock")
         hour = d.double(forKey: "hour")
         allDisplays = d.bool(forKey: "allDisplays")
+        namedTime = d.string(forKey: "namedTime")
+        season = d.string(forKey: "season") ?? "auto"
         pauseWhenCovered = d.bool(forKey: "pauseWhenCovered")
     }
 
@@ -104,18 +120,41 @@ final class Store: ObservableObject {
             let w = WallpaperWindow(screen: s)
             NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged),
                                                    name: NSWindow.didChangeOcclusionStateNotification, object: w)
-            w.load(scene, mode: mode.rawValue, fps: fps, speed: speed, hour: followClock ? -1 : hour, audio: i == 0, volume: volume)
+            w.load(scene, mode: mode.rawValue, fps: fps, speed: speed, hour: hourParam, season: season, audio: i == 0, volume: volume)
             w.orderBack(nil)
             windows.append(w)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.applyPause() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.readSceneState() }
+    }
+
+    /// The hour as the scene takes it: -1 follows the clock, a name is worked out by the scene, else the hour itself.
+    private var hourParam: String { followClock ? "-1" : (namedTime ?? String(hour)) }
+
+    /// Choose a named time of day (a preset).
+    func setNamedTime(_ name: String) {
+        namedTime = name
+        if followClock { followClock = false } else { pushHour() }   // followClock's didSet pushes too
+    }
+
+    /// Ask the scene which clock hour a named time came to and which season it shows, for the controls.
+    func readSceneState() {
+        windows.first?.web.evaluateJavaScript("window.WallpaperScene ? JSON.stringify(WallpaperScene.state()) : null") { [weak self] v, _ in
+            guard let self, let str = v as? String, let data = str.data(using: .utf8),
+                  let st = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+            self.shownSeason = st["season"] as? String
+            if !self.followClock, self.namedTime != nil, let h = st["hour"] as? Double {
+                self.syncingHour = true; self.hour = h; self.syncingHour = false
+            }
+        }
     }
 
     @objc private func occlusionChanged() { applyPause() }
 
     func pushHour() {
-        let h = followClock ? -1 : hour
+        let h = followClock ? "-1" : (namedTime.map { "'\($0)'" } ?? String(hour))
         windows.forEach { $0.call("setHour(\(h))") }
+        if namedTime != nil && !followClock { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.readSceneState() } }
     }
 
     func applyPause() {

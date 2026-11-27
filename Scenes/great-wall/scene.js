@@ -11,11 +11,29 @@
    ridge that always runs under it, covered in summer scrub with patches of bare earth. */
 (function(){
 var W=Wonder;
-var P=W.pal({
+/* ---- seasons (0.5.0), at Jinshanling (40.7 N), from what the wall is known for through the year:
+     spring: pale new green on the slopes, wild apricot in blossom here and there (pink and white), a hazy sky
+     summer: as before (the reference photo): the slopes in deep summer green
+     autumn: the smoke trees and maples on the ridges red and orange among gold and olive, a clear hard blue sky
+     winter: bare brown-grey scrub, patchy snow on the slopes and snow along the walkway, a cold pale sky, fewer birds */
+var S=W.season(40.68),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
+var DEF={
   wall:[0xb7a88f,0.05],wall2:[0xa5967e,0.05],wall3:[0xc4b69d,0.05],walk:[0xaea28d,0.04],cap:[0xcabda5,0.04],dark:[0x2e2a26,0.04],
   s1:[0x2c5629,0.11],s2:[0x39692e,0.11],s3:[0x487c35,0.1],s4:[0x5a8f3d,0.1],s5:[0x6ea247,0.09],earth:[0xa3935f,0.07],earth2:[0x8e8054,0.07],trunk:[0x4a3a28,0.06],
   h1:[0x3d6a48,0.07],h2:[0x335c42,0.07],h3:[0x487852,0.07],m1:[0x1a2b42,0.05],m2:[0x142338,0.05],
-  p1:[0xd94a3a,0.02],p2:[0x3a6fd0,0.02],p3:[0xf0e9da,0.02],p4:[0xe0b030,0.02]});
+  p1:[0xd94a3a,0.02],p2:[0x3a6fd0,0.02],p3:[0xf0e9da,0.02],p4:[0xe0b030,0.02],
+  sn1:[0xf0f3f6,0.03],sn2:[0xdde3e9,0.03],sn3:[0xc6cfd9,0.04],bl1:[0xf0c4d0,0.05],bl2:[0xf7e6ea,0.04],bl3:[0xe0a2b8,0.05],twig:[0x6a5646,0.07]};
+var SEAS={
+  s1:{spring:0x416f30,autumn:0x4b5530,winter:0x584c42},s2:{spring:0x538436,autumn:0x7e3825,winter:0x66594c},s3:{spring:0x6b9c40,autumn:0xa85230,winter:0x756656},
+  s4:{spring:0x86b24c,autumn:0xbf7e36,winter:0x847460},s5:{spring:0xa0c65c,autumn:0xae9a52,winter:0x92826a},
+  earth:{winter:0x9a8c6e},earth2:{winter:0x857862},
+  h1:{spring:0x52845a,autumn:0x7a6440,winter:0x7a746a},h2:{spring:0x46744e,autumn:0x6a5638,winter:0x6c665e},h3:{spring:0x5e9264,autumn:0x8c7448,winter:0x888276},
+  m1:{winter:0x2a3a52},m2:{winter:0x223248}};
+Object.keys(SEAS).forEach(function(k){var v=SEAS[k][S];if(v!=null)DEF[k][0]=v;});
+var P=W.pal(DEF);
+function snowy(x,z){var h=W.hash(Math.floor(x*0.8),4,Math.floor(z*0.8));return h>0.75?P.sn2:(h>0.2?P.sn1:P.sn3);}
+/* winter snow lies in drifts: on the open hills, and in patches on the scrub (none on the far blue range) */
+function snowAt(x,z){return W.noise(x*0.035,z*0.035,41)*0.7+W.noise(x*0.2,z*0.2,42)*0.3>0.47;}
 /* the wall: waypoints [x, walkway height, z], joined by a Catmull-Rom spline */
 var WP=[[22,-14,-14],[28,-22,-34],[27.8,-27,-46.6],[34.5,-31,-80],[56.8,-4.3,-140],[87,1,-150],[100,-12,-190],[92,-28,-235],[69,-34,-260],[23,-36,-280],[-30,-31,-300],
   [-62,-40,-318],[-95,-70,-300],[-111,-87,-290],[-167,-96,-265],[-190,-89,-280],[-184,-75,-290],[-164,-63,-300],[-178,-32,-330],[-230,-25,-385],[-300,-40,-470],[-380,-30,-600],
@@ -61,19 +79,23 @@ function pathDist(x,z){var cx=Math.floor(x/4),cz=Math.floor(z/4),best=1e9;
   return best;}
 function scrub(x,z){var e=W.noise(x*0.05+3,z*0.05,14);if(e>0.75&&W.noise(x*0.37,z*0.37,2)>0.38&&wallDist(x,z)<110)return e>0.81?P.earth:P.earth2;
   var n=W.noise(x*0.09,z*0.09,3)*0.55+W.noise(x*0.33,z*0.33,8)*0.45-0.22*W.sm(-80,-108,H(x,z));return n>0.66?P.s5:n>0.55?P.s4:n>0.44?P.s3:n>0.33?P.s2:P.s1;}
-function topC(x,z,y){if(z<-1350&&y>-40)return W.noise(x*0.01,z*0.01,4)>0.5?P.m1:P.m2;
+function topC(x,z,y){var c=topPlain(x,z,y);if(WIN&&c!==P.m1&&c!==P.m2&&snowAt(x,z))return snowy(x,z);return c;}
+function topPlain(x,z,y){if(z<-1350&&y>-40)return W.noise(x*0.01,z*0.01,4)>0.5?P.m1:P.m2;
   if(Math.hypot(x,z+150)>420){var n=W.noise(x*0.012,z*0.012,6);return n>0.62?P.h3:(n>0.38?P.h1:P.h2);}return scrub(x,z);}
 function sideC(x,y,z){if(z<-1350&&y>-40)return P.m2;if(Math.hypot(x,z+150)>420)return P.h2;var c=scrub(x,z);return c===P.s5?P.s4:c===P.s4?P.s3:c===P.s3?P.s2:c===P.s2?P.s1:c===P.earth?P.earth2:c;}
 
+function by(o){return o[S]!==undefined?o[S]:o.summer;}
 W.start({
   camera:{pos:[0,0,0],target:[0,-17.6,-100],fov:50,yawSway:0.008,riseSway:0.5},
-  fog:{near:260,far:3400},
+  fog:by({summer:{near:260,far:3400},spring:{near:220,far:2700},autumn:{near:320,far:4200},winter:{near:240,far:3100}}),
   shadow:{center:[40,-25,-95],r:125},
-  sun:{az:[1.1,-0.9],tint:[1,0.9,0.76],amt:0.5,boost:1.2,ambient:1.3},
-  sky:{zenith:'#5f81ad',zamt:0.6,horizon:'#dfe7ec',amt:0.6},
-  birds:{kind:'eagle',n:5,center:[50,-120],ringR:60,ringH:20,spreadH:9,scale:0.9},
-  clouds:{n:38,y:[250,500],z:[-2700,-800],span:4600,size:4.8,seed:9},
-  music:{root:62,scale:[0,2,4,7,9],step:0.65,density:0.4,lead:'pluck',tone:{bright:0.7,decay:0.996},pad:true,padLp:600,nature:['wind','birds']},
+  sun:by({summer:{az:[1.1,-0.9],tint:[1,0.9,0.76],amt:0.5,boost:1.2,ambient:1.3},spring:{az:[1.1,-0.9],tint:[1,0.88,0.72],amt:0.5,boost:1.1,ambient:1.35},
+    autumn:{az:[1.1,-0.9],tint:[1,0.82,0.6],amt:0.6,boost:1.3,ambient:1.25},winter:{az:[1.1,-0.9],tint:[1,0.88,0.74],amt:0.55,boost:1.15,ambient:1.35}}),
+  sky:by({summer:{zenith:'#5f81ad',zamt:0.6,horizon:'#dfe7ec',amt:0.6},spring:{zenith:'#7891b0',zamt:0.6,horizon:'#e6e2d6',amt:0.65},
+    autumn:{zenith:'#3c6db6',zamt:0.7,horizon:'#e0e6ea',amt:0.55},winter:{zenith:'#7f98b8',zamt:0.65,horizon:'#e8ecef',amt:0.6}}),
+  birds:{kind:'eagle',n:WIN?2:5,center:[50,-120],ringR:60,ringH:20,spreadH:9,scale:0.9},
+  clouds:{n:by({summer:38,spring:30,autumn:18,winter:24}),y:[250,500],z:[-2700,-800],span:4600,size:4.8,seed:9},
+  music:{root:62,scale:[0,2,4,7,9],step:0.65,density:WIN?0.32:0.4,lead:'pluck',tone:{bright:0.7,decay:0.996},pad:true,padLp:600,nature:WIN?['wind']:['wind','birds']},
   loopHour:15.5,
   build:function(B){
     function nearR(x,z){return x>-150&&x<140&&z>-200&&z<10;}
@@ -103,8 +125,8 @@ W.start({
     function wall(G,vs,i0,i1,deep){var st=Math.max(1,Math.round(vs*4));
       for(var i=i0;i<i1;i+=st){var a=Math.max(0,i-4),b=Math.min(PX.length-1,i+4),tx=PX[b]-PX[a],tz=PZ[b]-PZ[a],tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;var nx=-tz,nz=tx,yT=Math.round(PY[i]/vs)*vs,s=PS[i];
         for(var w=-1.5;w<=1.5;w+=vs/2){var x=PX[i]+nx*w,z=PZ[i]+nz*w,gy=Math.min(H(x,z)-deep,groundTop(x,z)-vs),edge=Math.abs(w)>1.5-Math.max(vs,0.5);
-          for(var y=Math.floor(gy/vs)*vs;y<yT;y+=vs)G.set(x,y+vs/2,z,y>=yT-vs&&!edge?P.walk:brick(s,y,w>0?2:1));
-          if(edge){var mer=(Math.floor(s/(vs>=1?2:0.9))&1)===0?(vs>=1?1:1.25):(vs>=1?0:0.75);for(y=yT;y<yT+mer;y+=vs)G.set(x,y+vs/2,z,y>=yT+mer-vs?P.cap:brick(s,y,3));}}}}
+          for(var y=Math.floor(gy/vs)*vs;y<yT;y+=vs)G.set(x,y+vs/2,z,y>=yT-vs&&!edge?(WIN&&W.hash(Math.floor(x*2),9,Math.floor(z*2))>0.12?snowy(x,z):P.walk):brick(s,y,w>0?2:1));
+          if(edge){var mer=(Math.floor(s/(vs>=1?2:0.9))&1)===0?(vs>=1?1:1.25):(vs>=1?0:0.75);for(y=yT;y<yT+mer;y+=vs)G.set(x,y+vs/2,z,y>=yT+mer-vs?(WIN?P.sn1:P.cap):brick(s,y,3));}}}}
     wall(fg,0.25,0,IW[5],2);wall(g,0.5,IW[5],IW[11],4);wall(g1,1,IW[11],PX.length-1,8);
     /* a watchtower astride the wall: solid base, an upper storey with arched windows, a crenellated platform */
     function tower(G,vs,i,half,ruin){var a=Math.max(0,i-6),b=Math.min(PX.length-1,i+6),tx=PX[b]-PX[a],tz=PZ[b]-PZ[a],tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;var nx=-tz,nz=tx,Y=Math.round(PY[i]/vs)*vs,top=Y+4.75;
@@ -113,8 +135,8 @@ W.start({
         for(var y=Math.floor(Math.min(H(x,z)-3,groundTop(x,z)-vs)/vs)*vs;y<hTop;y+=vs){var c=brick(lat+u*0.3,y,5);
           if(edge&&y>=Y+1.25&&y<Y+3.25&&Math.abs(((lat+half)%2.2)-1.1)<0.5&&Math.abs(lat)<half-0.8&&(y<Y+2.75||Math.abs(((lat+half)%2.2)-1.1)<0.3))c=P.dark;   // arched windows
           if(m<=1.2&&au>aw===false&&y>=Y&&y<Y+2.25&&edge)c=P.dark;                                                                                     // the doorway the walkway passes through
-          if(y>=top-vs)c=edge?P.cap:P.walk;G.set(x,y+vs/2,z,c);}
-        if(edge&&!ruin){var mer=(Math.floor((lat+half)/(vs>=1?2:1))&1)===0?1.25:0.5;for(y=top;y<top+mer;y+=vs)G.set(x,y+vs/2,z,y>=top+mer-vs?P.cap:brick(lat,y,6));}}
+          if(y>=top-vs)c=WIN?P.sn1:(edge?P.cap:P.walk);G.set(x,y+vs/2,z,c);}
+        if(edge&&!ruin){var mer=(Math.floor((lat+half)/(vs>=1?2:1))&1)===0?1.25:0.5;for(y=top;y<top+mer;y+=vs)G.set(x,y+vs/2,z,y>=top+mer-vs?(WIN?P.sn1:P.cap):brick(lat,y,6));}}
       return[PX[i],top,PZ[i],tx,tz];}
     var T=tower(fg,0.25,IW[3],3.5,0);
     tower(g,0.5,IW[10],3.5,3);tower(g1,1,IW[16],4,0);tower(g1,1,IW[18],4,0);tower(g1,1,IW[20],4,0);tower(g1,1,IW[12],3,5);tower(g1,1,IW[23],4,0);
@@ -124,7 +146,8 @@ W.start({
     /* scrub and small trees on the near slopes, kept off the wall */
     /* (W.place: no bush grows into another; it keeps trying until there are about as many as before) */
     for(var i=0,n=0;i<1800&&n<600;i++){var x=-145+r()*280,z=-195+r()*200;var big=r()<0.16;if(pathDist(x,z)<(big?5.5:3.6)||Math.hypot(x-PX[IW[3]],z-PZ[IW[3]])<7.5||Math.hypot(x-PX[IW[10]],z-PZ[IW[10]])<7.5)continue;
-      if(W.place(g,function(t){W.tree(t,big?'round':'bush',x,H(x,z)-(big?0.5:0.2),z,big?0.42+r()*0.25:0.7+r()*0.7,i*11,{trunk:P.trunk,leaf:big?[P.s1,P.s2]:[P.s2,P.s3,P.s4,P.s5]});}))n++;}
+      var bloom=SPR&&W.hash(i,13,7)<(big?0.55:0.18),col=WIN?{bare:true,trunk:P.twig,twig:P.s3}:{trunk:P.trunk,leaf:bloom?[P.bl1,P.bl2,P.bl3]:(big?[P.s1,P.s2]:[P.s2,P.s3,P.s4,P.s5])};
+      if(W.place(g,function(t){W.tree(t,big?'round':'bush',x,H(x,z)-(big?0.5:0.2),z,big?0.42+r()*0.25:0.7+r()*0.7,i*11,col);}))n++;}
   }
 });
 })();

@@ -9,6 +9,13 @@
    Facades are built window by window (Gothic, round-arched or shuttered, with balconies) in 1/4-unit blocks nearby. */
 (function(){
 var W=Wonder;
+/* ---- seasons (0.5.0), Venice (45.4 N):
+     spring: clearer, bluer light and fresh green on the trees
+     summer: as before (the reference): warm haze over the canal, umbrellas open along the Riva del Vin
+     autumn: a golden haze, the plane tree turning yellow
+     winter: the lagoon fog (nebbia) closing in, a grey sky, the umbrellas furled, the tree bare, colder water */
+var S=W.season(45.44),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
+function by(o){return o[S]!==undefined?o[S]:o.summer;}
 var P=W.pal({
   oc:[0xd9a95a,0.05],ocD:[0xc4934a,0.05],sa:[0xdb9a84,0.05],saD:[0xc7846f,0.05],te:[0xb9573f,0.05],teD:[0xa3492f,0.05],cr:[0xe6d6b6,0.04],crD:[0xd3c2a0,0.04],
   pk:[0xe2b8a4,0.04],pkD:[0xd0a48f,0.04],wh:[0xe9e4d8,0.04],whD:[0xd4cdbf,0.04],br:[0xa9644a,0.05],brD:[0x955640,0.05],ye:[0xe2c06a,0.05],yeD:[0xcfab58,0.05],gy:[0xd6cfc0,0.04],gyD:[0xc2baaa,0.04],
@@ -16,7 +23,8 @@ var P=W.pal({
   roof:[0xb0603f,0.07],roof2:[0x9a5034,0.07],roof3:[0xc27550,0.07],chim:[0xd8cfc0,0.04],brick:[0x9a4a36,0.07],green:[0x6f8f78,0.05],gold:[0xd9a640,0.04],street:[0x5a554c,0.05],
   pole:[0x6a5a48,0.05],pole1:[0xc23b2e,0.03],pole2:[0xf0ece2,0.03],pole3:[0x2c4f8a,0.03],boat:[0x161616,0.03],seat:[0x8a2a2a,0.04],steel:[0xc8ccd0,0.03],lamp:[0xffd08a,0,1],skin:[0xc99a7a,0.04],
   blueB:[0x2f5f9a,0.05],white:[0xf0eee8,0.03],awn:[0x9e3438,0.04],awn2:[0xb8453f,0.04],umb:[0xefe8d8,0.03],deckW:[0x8a6a4a,0.05],vapY:[0xd8c06a,0.04],pont:[0x7d8a80,0.04],
-  s1:[0xd94a3a,0.02],s2:[0x3a6fd0,0.02],s3:[0xf0e9da,0.02],s4:[0x2f2f38,0.02],leaf:[0x2f5a35,0.1],leaf2:[0x3c6b3c,0.1],trunk:[0x4f3d2a,0.06]});
+  s1:[0xd94a3a,0.02],s2:[0x3a6fd0,0.02],s3:[0xf0e9da,0.02],s4:[0x2f2f38,0.02],
+  leaf:[by({summer:0x2f5a35,spring:0x5f9a46,autumn:0xc9a03a}),0.1],leaf2:[by({summer:0x3c6b3c,spring:0x76ac52,autumn:0xb8822e}),0.1],trunk:[0x4f3d2a,0.06]});
 var WALLS=[['oc','ocD'],['sa','saD'],['te','teD'],['cr','crD'],['pk','pkD'],['wh','whD'],['br','brD'],['ye','yeD'],['gy','gyD']];
 var CAMX=24.7;
 function xc(z){return z>-105?20*Math.pow((z+105)/105,1.2):0;}
@@ -103,13 +111,16 @@ function vaporetto(E){return E.model(0.25,function(g){vapShape(g,0,0);});}
 
 W.start({
   camera:{pos:[CAMX,25,0],target:[3.2,7.2,-97.7],fov:30,yawSway:0.006,riseSway:0.5},
-  fog:{near:320,far:1700},
+  fog:by({summer:{near:320,far:1700},spring:{near:380,far:2000},autumn:{near:280,far:1500},winter:{near:60,far:640}}),
   shadow:{center:[0,10,-150],r:210},
-  water:{y:0,rects:[[-500,-1500,600,90]],deep:0x2c4743,shallow:0x587a71,refl:0.85,clarity:0.94,steep:0.04,len:3.2,dir:1.5,distort:0.03},
-  sun:{az:[-0.5,2.2],tint:[1,0.78,0.52],amt:0.8,boost:1.25,ambient:1.3},
-  sky:{horizon:'#f0ece4',amt:0.85,zenith:'#b4c5d4',zamt:0.8},
-  birds:{kind:'gull',n:10,center:[0,-150],ringR:22,rz:70,ringH:27,spreadH:7,scale:1.1},
-  clouds:{n:14,y:[160,300],z:[-1500,-500],span:2200,size:2.6,seed:3},
+  water:{y:0,rects:[[-500,-1500,600,90]],deep:WIN?0x2a3c3c:0x2c4743,shallow:WIN?0x55696a:0x587a71,refl:0.85,clarity:0.94,steep:0.04,len:3.2,dir:1.5,distort:0.03},
+  sun:by({summer:{az:[-0.5,2.2],tint:[1,0.78,0.52],amt:0.8,boost:1.25,ambient:1.3},spring:{az:[-0.5,2.2],tint:[1,0.84,0.62],amt:0.75,boost:1.2,ambient:1.3},
+    autumn:{az:[-0.5,2.2],tint:[1,0.74,0.46],amt:0.85,boost:1.25,ambient:1.3},winter:{az:[-0.5,2.2],tint:[1,0.86,0.72],amt:0.6,boost:0.95,ambient:1.4}}),
+  sky:by({summer:{horizon:'#f0ece4',amt:0.85,zenith:'#b4c5d4',zamt:0.8},spring:{horizon:'#eef0ee',amt:0.7,zenith:'#8fb3d6',zamt:0.75},
+    autumn:{horizon:'#f2e2c6',amt:0.85,zenith:'#aabccc',zamt:0.8},winter:{horizon:'#d9dcdc',amt:0.9,zenith:'#aeb7bf',zamt:0.85}}),
+  birds:{kind:'gull',n:WIN?7:10,center:[0,-150],ringR:22,rz:70,ringH:27,spreadH:7,scale:1.1},
+  clouds:{n:by({summer:14,spring:12,autumn:16,winter:24}),y:[160,300],z:[-1500,-500],span:2200,size:2.6,seed:3,stormColor:0xd6dade},
+  storm:WIN?{level:0.3}:null,
   lamps:{pts:LAMPS,color:0xffc070,size:3.4},
   music:{root:55,scale:[0,2,4,5,7,9,11],step:0.36,density:0.5,lead:'pluck',tone:{bright:0.8,decay:0.994},pad:true,padLp:1100,nature:['water','birds']},
   loopHour:18.0,
@@ -128,8 +139,9 @@ W.start({
     /* the Riva del Vin: awnings over the restaurant fronts, cream umbrellas along the water, a tree */
     BLD.forEach(function(b){if(b.face!=='x-'||b.back||b.a1<-205||b.a1>-50)return;var col=(b.seed&1)?P.awn:P.awn2;
       fg.fill(b.X-3.5,b.X,3,4,b.a0+1,b.a1-1,function(x,y,z){var d=b.X-x,top=3.9-d*0.22;return(y<top&&y>top-0.3)?((b.seed&2)&&(Math.floor(z)&1)?P.umb:col):-1;});});
-    for(z=-64;z>-204;z-=5.2){var ux=bankR(z)+2.6;if(z<-104&&z>-152)continue;fg.box(ux-1.6,ux+1.6,3.6,3.85,z-1.6,z+1.6,P.umb);fg.box(ux-0.9,ux+0.9,3.85,4.1,z-0.9,z+0.9,P.umb);fg.box(ux-0.1,ux+0.1,1.25,3.6,z-0.1,z+0.1,P.pole);}
-    W.tree(g,'round',bankR(-186)+5,1.25,-186,1.5,5,{trunk:P.trunk,leaf:[P.leaf,P.leaf2]});
+    for(z=-64;z>-204;z-=5.2){var ux=bankR(z)+2.6;if(z<-104&&z>-152)continue;if(WIN){fg.box(ux-0.1,ux+0.1,1.25,4.1,z-0.1,z+0.1,P.pole);fg.box(ux-0.3,ux+0.3,2.4,3.9,z-0.3,z+0.3,P.umb);continue;}     /* winter: furled */
+      fg.box(ux-1.6,ux+1.6,3.6,3.85,z-1.6,z+1.6,P.umb);fg.box(ux-0.9,ux+0.9,3.85,4.1,z-0.9,z+0.9,P.umb);fg.box(ux-0.1,ux+0.1,1.25,3.6,z-0.1,z+0.1,P.pole);}
+    W.tree(g,'round',bankR(-186)+5,1.25,-186,1.5,5,WIN?{bare:true,trunk:P.trunk,twig:P.trunk}:{trunk:P.trunk,leaf:[P.leaf,P.leaf2]});
     /* the left quay: two vaporetto stops (floating pontoons with flat roofs), kiosks */
     [[-92,16],[-116,16]].forEach(function(q){var px=bankL(q[0]);fg.box(px,px+6,0.2,0.9,q[0]-q[1]/2,q[0]+q[1]/2,P.pont);
       fg.fill(px+0.5,px+5.5,0.9,3.6,q[0]-q[1]/2+0.5,q[0]+q[1]/2-0.5,function(x,y,zz){if(y>3.2)return P.pont;if(y>2.9)return P.vapY;var e=x<px+0.75||x>px+5.25||zz<q[0]-q[1]/2+0.75||zz>q[0]+q[1]/2-0.75;if(!e)return -1;return(y>1.6&&(Math.floor(zz*0.8)&1))?P.winDark:P.white;});});

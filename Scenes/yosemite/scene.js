@@ -14,7 +14,19 @@
    bank, cottonwoods, and tall pines flanking the view. */
 (function(){
 var W=Wonder;
-var P=W.pal({
+/* ---- seasons (0.5.0) ----
+   The valley follows the date there (37.7 N), or the season picked in the app. From photographs of Valley View and the
+   valley through the year (Wikimedia Commons: "Yosemite Valley May 2011", "Valley View Yosemite August 2013", "Yosemite
+   Valley in Autumn" (panoramio), "Winter Morning Sunrise Tunnel View"), and what the valley is known for:
+     spring: the snowmelt flood (the Merced over its bars and into the trees), new yellow-green leaves on the cottonwoods
+       and willows, a green meadow with wildflowers, Bridalveil Fall at its widest in a cloud of spray, more cloud
+     summer: as before (the reference photo): a green-gold meadow, low clear water over the stones, a slimmer fall
+     autumn: a tan meadow, the cottonwoods and willows yellow and orange, Bridalveil down to a thread, warm haze
+     winter: snow on everything that isn't sheer (meadow, bars, boulders, the forest, the rims and ledges and the hills),
+       the bare granite faces dark against it, bare cottonwoods and red willow stems, snow falling, a grey sky, a thin
+       fall with an ice cone at its foot, one eagle, and no birdsong */
+var S=W.season(37.74),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
+var DEF={
   g1:[0xcfc9bb,0.05],g2:[0xbdb6a6,0.05],g3:[0xe0dbcf,0.04],gD:[0x8d877b,0.06],gW:[0xa89e8a,0.05],
   hg1:[0x527a33,0.08],hg2:[0x5c8538,0.08],hg3:[0x4a6e2f,0.08],hg4:[0x67903e,0.07],hgS:[0x3c5d27,0.08],
   f1:[0x1d3923,0.1],f2:[0x274628,0.1],f3:[0x325431,0.1],f4:[0x3e6337,0.1],f5:[0x4d7140,0.09],
@@ -23,7 +35,25 @@ var P=W.pal({
   b1:[0x6e5a3e,0.08],b2:[0x8a7450,0.08],b3:[0x5a4a34,0.08],
   s1:[0xf0f3f6,0.03],s2:[0xdde4ea,0.03],trunk:[0x4a3a28,0.06],trunk2:[0x6a4a30,0.06],
   gr0:[0x3d5a28,0.08],gr3:[0x9cbc50,0.07],k1:[0x4a443c,0.07],k2:[0x5e574c,0.07],k3:[0x37332e,0.07],kt:[0x8d8475,0.06],log:[0xa59c8a,0.05],
-  wl1:[0x5f7a36,0.08],wl2:[0x728b3c,0.08],wl3:[0x889a44,0.08],wl4:[0x7a5c38,0.08],yl:[0x94a846,0.08]});
+  wl1:[0x5f7a36,0.08],wl2:[0x728b3c,0.08],wl3:[0x889a44,0.08],wl4:[0x7a5c38,0.08],yl:[0x94a846,0.08],
+  s3:[0xc9d3dd,0.04],fl1:[0xe9c63a,0.06],fl2:[0x8c6cc4,0.06],fl3:[0xf1eee2,0.04],ice:[0xd6e8f2,0.04],ice2:[0xb4d2e4,0.05],
+  cwT:[0x7c7364,0.06],cwW:[0x9c907c,0.06],wlR:[0x8a3e2a,0.07],wlR2:[0x6e4a32,0.07]};
+/* each season's colours where they differ from summer's: the meadow and its grass, the hills, the willows (wl), the
+   cottonwoods (yl, and the meadow and forest greens they mix in through their own entries below) */
+var SEAS={
+  m1:{spring:0x8cb04c,autumn:0xc8b27a},m2:{spring:0x79a344,autumn:0xb49c64},m3:{spring:0x689a3e,autumn:0xa08b5a},
+  gr:{spring:0x6aa63c,autumn:0x9c8c52,winter:0x8e7c52},gr2:{spring:0x8cc04a,autumn:0xb6a262,winter:0xa89264},gr3:{spring:0xacd25e,autumn:0xcab274,winter:0xc2aa7a},gr0:{winter:0x4c4632},
+  hg1:{spring:0x5c8a36,autumn:0x9a9050},hg2:{spring:0x6a983c,autumn:0xab9c58},hg3:{spring:0x527c32,autumn:0x857e46},hg4:{spring:0x7aa846,autumn:0xbaa862},hgS:{spring:0x426a2a,autumn:0x6c6838},
+  wl1:{spring:0x86b448,autumn:0xc9a03a},wl2:{spring:0x98c050,autumn:0xd48a30},wl3:{spring:0xaacc5c,autumn:0xb88a32},wl4:{spring:0x7a8a40,autumn:0x9a5a2c},
+  yl:{spring:0xb2d264,autumn:0xe2bc3c}};
+Object.keys(SEAS).forEach(function(k){var v=SEAS[k][S];if(v!=null)DEF[k][0]=v;});
+var P=W.pal(DEF);
+/* leaves of the cottonwoods and the small round trees, and the willows, by season (winter: bare) */
+var CW=SPR?[0xa6cc5c,0x94c052,0xb8d470]:AUT?[0xe6c03e,0xd6a232,0xc98a2a]:null,cwLeaf;
+if(CW){var CWP=W.pal({cw1:[CW[0],0.08],cw2:[CW[1],0.08],cw3:[CW[2],0.08]});cwLeaf=[CWP.cw1,CWP.cw2,CWP.cw3];}else cwLeaf=[P.f5,P.m3,P.yl];
+var smallLeaf=SPR?[P.wl1,P.wl2,P.f5]:AUT?[P.wl2,P.wl4,P.wl1]:[P.f4,P.f5,P.m3];
+/* snow, in three whites by a coarse hash so it reads as drifts, not noise */
+function snowy(x,z){var h=W.hash(Math.floor(x*0.7),3,Math.floor(z*0.7));return h>0.72?P.s2:(h>0.16?P.s1:P.s3);}
 var NX=-82,NZ=-428,FX=-0.94,FZ=0.34,IX=-0.34,IZ=-0.94;     /* El Capitan: its prow, the direction along its south face, the direction into the rock */
 function elcap(x,z){var dx=x-NX,dz=z-NZ,u=dx*FX+dz*FZ,v=dx*IX+dz*IZ;
   u+=10*(W.noise(v*0.012,3,3)-0.5);v+=16*(W.noise(u*0.011,5,5)-0.5)+6*(W.noise(u*0.05,2,7)-0.5);
@@ -96,33 +126,65 @@ function forest(x,z){var n=W.noise(x*0.09,z*0.09,4)*0.6+W.noise(x*0.3,z*0.3,8)*0
 /* the hills' surface: grass in several greens, with clumps of forest */
 function hillTop(x,z){var n=W.noise(x*0.0045,z*0.0045,91)*0.7+W.noise(x*0.02,z*0.02,92)*0.3;if(n>0.56)return forest(x,z);
   var g=W.noise(x*0.03,z*0.03,93);return g>0.68?P.hg4:g>0.48?P.hg2:g>0.3?P.hg1:P.hg3;}
-function mkTop(cell){return function(x,z,y){
+/* winter: snow lies on every top that isn't a sheer face; on the forest it shows between the dark crowns */
+function wTop(t,x,y,z,dr){if(t===P.gD||t===P.gW||t===P.g1||t===P.g2||t===P.g3)return dr>3&&W.hash(Math.floor(x),Math.floor(y),Math.floor(z))>0.55?t:snowy(x,z);
+  if(t===P.f1||t===P.f2||t===P.f3||t===P.f4||t===P.f5)return W.hash(Math.floor(x*0.8),5,Math.floor(z*0.8))>0.42?snowy(x,z):(t===P.f5||t===P.f4?P.f2:P.f1);
+  return snowy(x,z);}
+function mkTop(cell){var plain=mkTopPlain(cell);return WIN?function(x,z,y){if(riverBed(x,z)&&z>-30)return plain(x,z,y);
+  var t=plain(x,z,y),dr=(H(x,z)-Math.min(H(x+cell,z),H(x-cell,z),H(x,z+cell),H(x,z-cell)))/cell;
+  if(z>-50&&y<3&&W.hash(Math.floor(x*2),9,Math.floor(z*2))>0.96)return P.gr;    /* a few dry stems through the snow */
+  return wTop(t,x,y,z,dr);}:plain;}
+function mkTopPlain(cell){return function(x,z,y){
   if(riverBed(x,z)&&z>-30){var b=W.noise(x*0.15,z*0.15,5);return b>0.62?P.b1:P.b3;}
   if(z>-31){var g=W.hash(Math.floor(x*1.5),6,Math.floor(z*1.5));return g>0.66?P.r3:(g>0.33?P.r1:P.r2);}       /* the gravel bar */
-  if(z>-50&&y<3){var m=W.noise(x*0.12,z*0.4,10);return m>0.6?P.m1:(m>0.35?P.m2:P.m3);}                        /* the golden meadow */
+  if(z>-50&&y<3){if(SPR){var fl=W.hash(Math.floor(x*2),11,Math.floor(z*2));if(fl>0.962)return fl>0.987?P.fl2:(fl>0.975?P.fl1:P.fl3);}   /* spring flowers */
+    var m=W.noise(x*0.12,z*0.4,10);return m>0.6?P.m1:(m>0.35?P.m2:P.m3);}                                        /* the golden meadow */
   var bk=bgKind(x,z);if(bk===2)return granite(x,y,z);if(bk===1)return forest(x,z);if(bk===3)return hillTop(x,z);
   var dr=(H(x,z)-Math.min(H(x+cell,z),H(x-cell,z),H(x,z+cell),H(x,z-cell)))/cell;
   if(dr>1.6||(y>120&&W.noise(x*0.03,z*0.03,7)>0.62))return granite(x,y,z);return forest(x,z);};}
-function mkSide(cell){return function(x,y,z,f){var dr=(H(x,z)-H(x+DX[f]*cell,z+DZ[f]*cell))/cell,bk=bgKind(x,z);
+/* winter sides: the risers of gentle ground (meadow, bars, hills) are snow too; cliffs and the forest's edges stay dark */
+function mkSide(cell){var plain=mkSidePlain(cell);return WIN?function(x,y,z,f){var t=plain(x,y,z,f);if(y<0)return t;
+  var dr=(H(x,z)-H(x+DX[f]*cell,z+DZ[f]*cell))/cell,bk=bgKind(x,z);
+  if(bk===3&&(t===P.hg3||t===P.hgS))return W.hash(Math.floor(x),Math.floor(y),Math.floor(z))>0.3?P.s3:P.hgS;
+  if((t===P.f1||t===P.f2)&&bk!==1&&dr<1.2&&y<8)return P.s3;
+  if(t===P.f1||t===P.f2){var hs=W.hash(Math.floor(x),Math.floor(y*1.5),Math.floor(z));return hs>0.52?(hs>0.8?P.s2:P.s3):P.f1;}   /* snow-laden forest edges */
+  if(t===P.r2&&dr<1.2)return W.hash(Math.floor(x*2),Math.floor(y*2),Math.floor(z*2))>0.4?P.s3:P.r2;
+  return t;}:plain;}
+function mkSidePlain(cell){return function(x,y,z,f){var dr=(H(x,z)-H(x+DX[f]*cell,z+DZ[f]*cell))/cell,bk=bgKind(x,z);
   if(bk===2||(bk===1&&dr>3&&y>8))return granite(x,y,z);if(bk===1)return W.hash(Math.floor(x),Math.floor(y),Math.floor(z))>0.5?P.f1:P.f2;
   if(bk===3){var t=hillTop(x,z);return t===P.hg4||t===P.hg2?P.hg3:t===P.hg1||t===P.hg3?P.hgS:P.f2;}
   if(dr>1.2&&y>8)return granite(x,y,z);if(y<0)return P.b3;if(z>-31)return P.r2;return W.hash(Math.floor(x),Math.floor(y),Math.floor(z))>0.5?P.f1:P.f2;};}
 function hBump(x,z){var h=H(x,z);if(h<1||h>140||riverBed(x,z)||z>-60)return h;var dr=Math.abs(H(x+3,z)-H(x-3,z))+Math.abs(H(x,z+3)-H(x,z-3));if(dr>12)return h;
   return h+(W.hash(Math.floor(x/3),2,Math.floor(z/3))>0.45?3:1)+(W.hash(Math.floor(x/3),7,Math.floor(z/3))>0.8?2:0);}   /* the forest canopy */
 
+/* the weather, the water and the sounds by season (summer is the scene as it was) */
+function by(o){return o[S]!==undefined?o[S]:o.summer;}
+var FALLW=by({spring:11,summer:7,autumn:1.8,winter:3});      /* Bridalveil's width */
 W.start({
   /* the sway is kept small: the camera turns about a point 540 away, so a wider swing would carry the near bank's grass and
      boulders right across the picture */
   camera:{pos:[0,3,40],target:[-4,61,-500],fov:42,near:2,far:9500,yawSway:0.0025,riseSway:0.2},
-  fog:{near:400,far:7800},
+  fog:by({summer:{near:400,far:7800},spring:{near:340,far:6600},autumn:{near:330,far:6200},winter:{near:240,far:4600}}),
   shadow:{center:[0,10,-60],r:140},
   /* the surface sits a touch above 0 so that no block face of a stone or shoal (all on a 0.25 grid) lies exactly in it */
-  water:{y:0.04,rects:[[-420,-28,420,320]],deep:0x22384a,shallow:0x51707a,refl:1.1,clarity:0.9,steep:0.025,len:3.2,dir:1.6,distort:0.02},
-  sun:{az:[1.2,-0.35],tint:[1,0.8,0.52],amt:0.85,boost:1.3,ambient:1.2},
-  sky:{zenith:'#2d6fc4',zamt:0.7,horizon:'#d9e6ee',amt:0.5},
-  birds:{kind:'eagle',n:3,center:[-10,-520],ringR:120,ringH:150,spreadH:20,scale:1.6},
-  clouds:{n:10,y:[420,600],z:[-3200,-1200],span:4200,size:6,seed:11},
-  music:{root:50,scale:[0,2,4,7,9],step:0.9,density:0.3,lead:'pluck',tone:{bright:0.6,decay:0.998},pad:true,padLp:600,nature:['water','wind','birds']},
+  /* spring: the snowmelt has the river half a unit higher, over the shoals and the low stones, and greener (0.55 lies
+     between the block faces at 0.5 and 0.6, so nothing sits in the water's plane) */
+  water:by({summer:{y:0.04,rects:[[-420,-28,420,320]],deep:0x22384a,shallow:0x51707a,refl:1.1,clarity:0.9,steep:0.025,len:3.2,dir:1.6,distort:0.02},
+    spring:{y:0.55,rects:[[-420,-28,420,320]],deep:0x2a463e,shallow:0x5c7c62,refl:0.95,clarity:0.97,steep:0.035,len:3.6,dir:1.6,distort:0.025},
+    autumn:{y:0.04,rects:[[-420,-28,420,320]],deep:0x22384a,shallow:0x55717a,refl:1.15,clarity:0.88,steep:0.02,len:3.2,dir:1.6,distort:0.02},
+    winter:{y:0.04,rects:[[-420,-28,420,320]],deep:0x233648,shallow:0x56707e,refl:1.05,clarity:0.92,steep:0.025,len:3.2,dir:1.6,distort:0.02}}),
+  sun:by({summer:{az:[1.2,-0.35],tint:[1,0.8,0.52],amt:0.85,boost:1.3,ambient:1.2},spring:{az:[1.2,-0.35],tint:[1,0.84,0.6],amt:0.8,boost:1.2,ambient:1.25},
+    autumn:{az:[1.2,-0.35],tint:[1,0.75,0.45],amt:0.9,boost:1.3,ambient:1.2},winter:{az:[1.2,-0.35],tint:[1,0.86,0.72],amt:0.75,boost:1.05,ambient:1.3}}),
+  sky:by({summer:{zenith:'#2d6fc4',zamt:0.7,horizon:'#d9e6ee',amt:0.5},spring:{zenith:'#4f80bd',zamt:0.6,horizon:'#dde6ea',amt:0.5},
+    autumn:{zenith:'#3a72c0',zamt:0.7,horizon:'#e6dcc2',amt:0.6},winter:{zenith:'#6a88ad',zamt:0.7,horizon:'#e2e8ee',amt:0.6}}),
+  birds:{kind:'eagle',n:by({summer:3,spring:3,autumn:2,winter:1}),center:[-10,-520],ringR:120,ringH:150,spreadH:20,scale:1.6},
+  clouds:by({summer:{n:10,y:[420,600],z:[-3200,-1200],span:4200,size:6,seed:11},spring:{n:16,y:[380,580],z:[-3200,-1100],span:4200,size:6.5,seed:12},
+    autumn:{n:6,y:[440,620],z:[-3200,-1200],span:4200,size:5.5,seed:14},winter:{n:20,y:[300,520],z:[-3200,-1000],span:4200,size:6.5,seed:13,stormColor:0xdfe4ea}}),
+  /* winter: a grey sky (a light 'storm': flatter light, no rain) and snow falling through the near valley */
+  storm:WIN?{level:0.3}:null,
+  snow:WIN?{n:5000,center:[0,13,-25],size:[130,32,130],flake:0.11,sway:0.6}:null,
+  music:{root:50,scale:[0,2,4,7,9],step:0.9,density:WIN?0.24:0.3,lead:'pluck',tone:{bright:0.6,decay:0.998},pad:true,padLp:600,
+    nature:by({summer:['water','wind','birds'],spring:['waterfall','water','wind','birds'],autumn:['water','wind','birds'],winter:['water','wind']})},
   loopHour:17.2,
   build:function(B){
     function nearR(x,z){return x>-120&&x<120&&z>-200&&z<60;}
@@ -139,12 +201,13 @@ W.start({
     for(i=0;i<150;i++){var rx=-70+r()*140,rz=-27+r()*52;if(Math.hypot(rx,rz-40)<9)continue;var rs=(0.22+r()*0.5)*(1+Math.max(0,rz)/40);ROCKS.push([rx,rz,rs*1.2,rs*0.6,rs]);}
     for(i=0;i<60;i++){var gx=-90+r()*180,gz=-26-r()*4;ROCKS.push([gx,gz,0.4+r()*0.6,0.4+r()*0.3,0.4+r()*0.5]);}           /* stones along the gravel bar */
     /* (W.place with no gap: stones may touch, but none sits inside another) */
-    ROCKS.forEach(function(q,k){W.place(fg,function(t){W.rock(t,q[0],q[3]*0.35-0.1,q[1],q[2],q[3],q[4],k<7?[P.k2,P.k1,P.kt]:(k%3?[P.k1,P.k3,P.k2]:[P.k2,P.k1,P.kt]),k*7+1);},{gap:0});});
+    ROCKS.forEach(function(q,k){var rc=k<7?[P.k2,P.k1,P.kt]:(k%3?[P.k1,P.k3,P.k2]:[P.k2,P.k1,P.kt]);if(WIN)rc=[rc[0],rc[1],P.s1];     /* winter: a cap of snow */
+      W.place(fg,function(t){W.rock(t,q[0],q[3]*0.35-0.1,q[1],q[2],q[3],q[4],rc,k*7+1);},{gap:0});});
     /* many small dark stones breaking the surface across the river, as in the photo */
-    for(i=0;i<130;i++){var sx=-85+r()*170,sz=-26+r()*38,ss=0.18+r()*0.26;if(Math.hypot(sx,sz-40)<10)continue;W.place(fg,function(t){W.rock(t,sx,ss*0.2-0.08,sz,ss*1.3,ss*0.55,ss,[P.k1,P.k3,P.k2],i*13+5);},{gap:0});}
+    for(i=0;i<130;i++){var sx=-85+r()*170,sz=-26+r()*38,ss=0.18+r()*0.26;if(Math.hypot(sx,sz-40)<10)continue;W.place(fg,function(t){W.rock(t,sx,ss*0.2-0.08,sz,ss*1.3,ss*0.55,ss,WIN?[P.k1,P.k3,P.s2]:[P.k1,P.k3,P.k2],i*13+5);},{gap:0});}
     /* low gravel shoals just clear of the water, and driftwood stranded on the bar and among the rocks */
     [[20,0,11,3.2],[-27,-9,9,2.6],[45,-17,13,3]].forEach(function(q){for(var k=0;k<170;k++){var a=r()*6.283,d=Math.sqrt(r()),px=q[0]+Math.cos(a)*d*q[2],pz=q[1]+Math.sin(a)*d*q[3],sz=0.2+r()*0.3,c=r();
-      fg.box(px-sz,px+sz,-0.25,r()<0.25*(1-d)?0.5:0.25,pz-sz*0.8,pz+sz*0.8,c<0.3?P.r1:c<0.55?P.r2:c<0.75?P.r3:c<0.9?P.k2:P.b2);}});
+      fg.box(px-sz,px+sz,-0.25,r()<0.25*(1-d)?0.5:0.25,pz-sz*0.8,pz+sz*0.8,WIN?(c<0.7?P.s1:c<0.85?P.s2:P.k2):(c<0.3?P.r1:c<0.55?P.r2:c<0.75?P.r3:c<0.9?P.k2:P.b2));}});
     fg.line(-38,1.15,-27.6,-30,1.3,-28.7,0.3,P.log);fg.line(-33,1.2,-28.1,-31.5,1.9,-29.4,0.14,P.log);fg.line(22,1.05,-27.2,31,1.25,-28,0.28,P.log);fg.line(-14.5,0.15,-6,-9.5,0.5,-7.6,0.26,P.log);
     /* the clump of grass on the near bank, bottom left, as in the photo: a dome of fine blades, dark at the root and bright
        at the tip, on a little mound; and a smaller one in the bottom right corner */
@@ -154,44 +217,48 @@ W.start({
       /* the body of the tussock: a ragged dome whose colour runs in vertical streaks (the blades), darker low down */
       tg.fill(cx-R,cx+R,0.2,0.2+hmax,cz-R*0.85,cz+R*0.85,function(x,y,z){var q=Math.hypot((x-cx)/R,(y-0.2)/hmax,(z-cz)/(R*0.85));if(q>1)return -1;
         var ix=Math.floor(x*10),iz=Math.floor(z*10),col=W.hash(ix,7,iz);if(q>0.86&&W.hash(ix,Math.floor(y*5),iz)>0.45+3*(1-q))return -1;
-        var t=(y-0.2)/hmax+(col-0.5)*0.5;return t<0.22?P.gr0:(t<0.55?P.gr:(t<0.92?P.gr2:P.gr3));});
+        var t=(y-0.2)/hmax+(col-0.5)*0.5;if(WIN&&q>0.72&&(y-0.2)/hmax>0.45)return P.s1;return t<0.22?P.gr0:(t<0.55?P.gr:(t<0.92?P.gr2:P.gr3));});
       /* loose blades arching out of it */
       for(var k=0;k<n;k++){var a=rr()*6.283,el=0.25+rr()*1.2,bx=cx+Math.cos(a)*Math.cos(el)*R*0.9,bz=cz+Math.sin(a)*Math.cos(el)*R*0.78,by=0.2+Math.sin(el)*hmax*0.9,len=0.25+rr()*0.4;
         tg.line(bx,by,bz,bx+Math.cos(a)*len*(1.1-el*0.5),by+len*(0.3+el*0.45),bz+Math.sin(a)*len*(1.1-el*0.5),0.05,rr()<0.6?P.gr2:P.gr);}}
     clump(-5.3,31,1.55,130,1.55,5);clump(4.8,33,0.75,45,1.3,6);
     /* the far bank: tufts of gold and green grass along the top of the gravel, willow scrub behind it, a few cottonwoods */
     var GC=[P.m1,P.m2,P.m3,P.gr,P.gr2];
-    for(i=0;i<200;i++){var ux=-95+r()*190,uz=-30.5-r()*7,ub=H(ux,uz);if(ub<0.3)continue;fg.line(ux,ub,uz,ux+(r()-0.5)*0.5,ub+0.6+r()*1.3,uz+(r()-0.5)*0.3,0.13,GC[(r()*5)|0]);}
+    for(i=0;i<200;i++){var ux=-95+r()*190,uz=-30.5-r()*7,ub=H(ux,uz);if(ub<0.3||(WIN&&i%2))continue;fg.line(ux,ub,uz,ux+(r()-0.5)*0.5,ub+0.6+r()*1.3,uz+(r()-0.5)*0.3,0.13,GC[(r()*5)|0]);}
     /* every tree and bush goes in with W.place, so that none grows into another (they used to fuse into blobs): the
        willows and cottonwoods first, then the pines, the far pines and the small trees, each loop trying until it has
        about as many as the view had before */
     var n;
     for(i=0,n=0;i<80&&n<26;i++){var wx=-92+r()*184,wz=-35-r()*13,red=r()<0.2,ws=0.8+r()*0.9;
-      if(W.place(g,function(t){W.tree(t,'bush',wx,H(wx,wz)-0.2,wz,ws,i*7+301,{trunk:P.trunk,leaf:red?[P.wl4,P.wl1]:[P.wl1,P.wl2,P.wl3]});}))n++;}
+      if(W.place(g,function(t){W.tree(t,'bush',wx,H(wx,wz)-0.2,wz,ws,i*7+301,WIN?{bare:true,trunk:P.wlR2,twig:red?P.wlR:P.wlR2}:{trunk:P.trunk,leaf:red?[P.wl4,P.wl1]:[P.wl1,P.wl2,P.wl3]});}))n++;}
     for(i=0,n=0;i<40&&n<10;i++){var cx2=-78+r()*156,cz2=-54-r()*38,cs=0.85+r()*0.6;if(Math.abs(cx2+8)<14)continue;
-      if(W.place(g,function(t){W.tree(t,'round',cx2,H(cx2,cz2)-0.3,cz2,cs,i*9+501,{trunk:P.trunk,leaf:[P.f5,P.m3,P.yl]});}))n++;}
+      if(W.place(g,function(t){W.tree(t,'round',cx2,H(cx2,cz2)-0.3,cz2,cs,i*9+501,WIN?{bare:true,trunk:P.cwT,twig:P.cwW}:{trunk:P.trunk,leaf:cwLeaf});}))n++;}
     /* slender pines along the meadow (tiers of short drooping branches round a straight trunk), shorter in the middle so
        the gap to Half Dome stays open, and the forest canopy behind */
     function pine(G,x,y,z,h,sd){var rr=W.rng(sd),rmax=h*(0.11+rr()*0.03),base=y+h*(0.22+rr()*0.12),cols=[P.pn1,P.pn2,P.pn3];
       G.box(x-0.3,x+0.3,y,y+h,z-0.3,z+0.3,rr()<0.5?P.trunk:P.trunk2);
       for(var yy=base;yy<y+h;yy+=0.5){var t=(yy-base)/(y+h-base),rad=rmax*(1-t)*(0.75+0.25*Math.sin(yy*2.3+sd))+0.4,ph=rr()*6.28;
         G.fill(x-rad,x+rad,yy,yy+0.5,z-rad,z+rad,function(px,py,pz){var dx=px-x,dz=pz-z,dd=Math.hypot(dx,dz);if(dd>rad)return -1;var a=Math.atan2(dz,dx);
-          return(Math.cos(a*5+ph+yy)>-0.2||dd<rad*0.5)&&W.hash(Math.floor(px*2),Math.floor(py*2),Math.floor(pz*2))>0.18?cols[(Math.floor(dd*1.5)+Math.floor(yy))%3]:-1;});}
+          if(!((Math.cos(a*5+ph+yy)>-0.2||dd<rad*0.5)&&W.hash(Math.floor(px*2),Math.floor(py*2),Math.floor(pz*2))>0.18))return -1;
+          if(WIN&&dd>rad*0.3&&Math.floor(yy*2)%2===0&&W.hash(Math.floor(px*2),Math.floor(py*2)+7,Math.floor(pz*2))<0.35+0.4*t)return dd>rad*0.7?P.s1:P.s3;
+          return cols[(Math.floor(dd*1.5)+Math.floor(yy))%3];});}
       /* a green leader at the top, so the trunk doesn't stick out of the crown */
       G.box(x-0.3,x+0.3,y+h-2,y+h+0.5,z-0.3,z+0.3,cols[0]);}
     for(i=0,n=0;i<1200&&n<215;i++){var tx=-150+r()*300,tz=-50-r()*140,ax=Math.abs(tx+8),th=H(tx,tz);if(th>5||riverBed(tx,tz)||Math.abs(tx)>(40-tz)*0.7+8)continue;
       var hgt=(ax<16?10:(ax<32?15:(ax<58?21:26)))*(0.7+r()*0.5)*(tz>-80?1.1:1);if(W.place(g,function(t){pine(t,tx,th-0.3,tz,hgt,i*11+3);}))n++;}
     for(i=0,n=0;i<200&&n<44;i++){var fd=230+r()*300,fx=(r()-0.5)*2*(0.2*fd+12),fz=40-fd,fh=H(fx,fz),fs=(13+r()*13)*(Math.abs(fx+8)<fd*0.05?0.75:1);if(fh>6)continue;
       if(W.place(g,function(t){pine(t,fx,fh-0.3,fz,fs,i*17+901);}))n++;}
+    /* winter: the spray freezes into a cone of ice at the foot of Bridalveil Fall */
+    if(WIN){var IX0=50+0.3*(-340+472)-1.5,IZ0=-471.5,iy=Math.min(16,H(IX0,IZ0))-1;g.cone(IX0,IZ0,iy,6.5,iy+10,0.6,function(x,y,z){return W.hash(Math.floor(x*2),Math.floor(y*2),Math.floor(z*2))>0.6?P.ice2:P.ice;});}
     for(i=0,n=0;i<60&&n<15;i++){var dx2=-60+r()*120,dz2=-42-r()*8,ds=0.35+r()*0.25;
-      if(W.place(g,function(t){W.tree(t,'round',dx2,H(dx2,dz2)-0.3,dz2,ds,i*5+77,{trunk:P.trunk,leaf:[P.f4,P.f5,P.m3]});}))n++;}
+      if(W.place(g,function(t){W.tree(t,'round',dx2,H(dx2,dz2)-0.3,dz2,ds,i*5+77,WIN?{bare:true,trunk:P.trunk,twig:P.cwT}:{trunk:P.trunk,leaf:smallLeaf});}))n++;}
   },
   extras:function(E){var T=E.T,Mt=new T.Matrix4();
     /* Bridalveil Fall: a long ribbon down the face of Cathedral Rocks below the notch, with spray at its foot */
     function fall(bx,bz,nx,nz,run,top,bot,wd){var mid=(top+bot)/2,nh=new T.Vector3(nx,0,nz).normalize(),u=new T.Vector3(0,1,0).addScaledVector(nh,-run).normalize(),n=nh.clone().add(new T.Vector3(0,run,0)).normalize(),xa=new T.Vector3().crossVectors(u,n);
       var m=E.waterfall({x:0,z:0,top:top,bottom:bot,width:wd});Mt.makeBasis(xa,u,n);m.quaternion.setFromRotationMatrix(Mt);m.scale.y=Math.hypot(1,run);m.position.set(bx,0,bz).addScaledVector(nh,-mid*run+2).setY(mid);return m;}
-    var FZ0=-472,FX0=50+0.3*(-340-FZ0);fall(FX0,FZ0,-1,0.3,0.06,124,16,7);
-    var mist=E.points(50,{size:9,color:0xffffff,opacity:0.18,soft:true});
-    return function(env){var a=mist.pos;for(var j=0;j<50;j++){var t=((env.tt/7+j/50)%1+1)%1;a[j*3]=FX0-4-t*(6+W.hash(j,1,1)*10);a[j*3+1]=16+t*(10+W.hash(j,2,1)*16);a[j*3+2]=FZ0+(W.hash(j,3,1)-0.5)*16*t+2;}mist.done();};}
+    var FZ0=-472,FX0=50+0.3*(-340-FZ0);fall(FX0,FZ0,-1,0.3,0.06,124,16,FALLW);
+    var NM=by({summer:50,spring:130,autumn:12,winter:20}),mist=E.points(NM,{size:by({summer:9,spring:13,autumn:6,winter:7}),color:0xffffff,opacity:by({summer:0.18,spring:0.24,autumn:0.12,winter:0.14}),soft:true});
+    return function(env){var a=mist.pos;for(var j=0;j<NM;j++){var t=((env.tt/7+j/50)%1+1)%1;var sp=SPR?1.6:1;a[j*3]=FX0-4-t*(6+W.hash(j,1,1)*10)*sp;a[j*3+1]=16+t*(10+W.hash(j,2,1)*16)*sp;a[j*3+2]=FZ0+(W.hash(j,3,1)-0.5)*16*t*sp+2;}mist.done();};}
 });
 })();

@@ -92,6 +92,12 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:16p
 .dial output{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
 .dial input{width:100%;accent-color:var(--sky)}
 .dial .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.seasons{border:0;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.seasons legend{font-weight:600;padding:0;margin:0 0 6px}
+.seasons button{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 13px/1 var(--body);padding:7px 11px;border-radius:999px;cursor:pointer}
+.seasons button[aria-pressed="true"]{background:var(--sky);border-color:var(--sky);color:var(--sky-ink)}
+.seasons button:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
+.seasons button:disabled{opacity:.45;cursor:default}
 .mem{margin:8px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}
 .mem strong{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .mem a{color:var(--sky)}
@@ -164,6 +170,9 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
   <div class="controls">
     <div class="strip" id="strip" role="group" aria-label="Choose a scene"></div>
     <div class="dial">
+      <fieldset class="seasons" id="seasons"><legend>Season</legend>
+        <button type="button" data-s="auto" aria-pressed="true">Now</button><button type="button" data-s="spring" aria-pressed="false">Spring</button><button type="button" data-s="summer" aria-pressed="false">Summer</button><button type="button" data-s="autumn" aria-pressed="false">Autumn</button><button type="button" data-s="winter" aria-pressed="false">Winter</button>
+      </fieldset>
       <label for="hour">Time of day <output id="hour-out" for="hour">5:20 pm</output></label>
       <input type="range" id="hour" min="5" max="23.5" step="0.05" value="17.33">
       <div class="ends"><span>Dawn</span><span>Noon</span><span>Night</span></div>
@@ -190,7 +199,7 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
   <section id="what">
     <h2>What it does</h2>
     <dl class="does">
-      <div><dt>Follows your clock</dt><dd>Each scene goes from dawn light to golden hour to a moonlit night with your computer's time. You can also pin it to your favourite hour.</dd></div>
+      <div><dt>Follows the day and the year</dt><dd>Each scene goes from dawn to golden hour to a moonlit night with your clock, with the real sunrise and sunset for the date, and changes with the season where it is: snow in Yosemite, cherry blossom at the koi pond, red hills along the Great Wall, the monsoon at the Taj. Pin your favourite hour or pick a season if you like.</dd></div>
       <div><dt>Every place moves</dt><dd>Kites ride thermals over the Taj, starlings swirl above the Colosseum, gondolas glide down the Grand Canal, koi circle the pond and storm waves break on the lighthouse.</dd></div>
       <div><dt>Music for each scene</dt><dd>A gentle score is generated live for every place, with the sounds of water, wind and birds. Turn it up, down or off from the menu bar.</dd></div>
       <div><dt>Easy on your computer</dt><dd>It pauses when windows cover the desktop, lets you cap the frame rate, and can fill every display or just one. Each scene needs about 260 to 570 MB of memory per screen.</dd></div>
@@ -231,12 +240,18 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
 <script>
 (function(){
 'use strict';
-/* [id, name, place, golden hour, memory in MB per screen: WebKit, 1920x1080, scene drawing, higher of two runs, 2026-11-16] */
+/* [id, name, place, golden hour, memory in MB per screen: WebKit, 1920x1080, scene drawing, higher of two runs, 2026-11-16,
+    latitude (as in the scene's W.season call: the season "now" is the one at that place, the other way round in the south)] */
 var SCENES=[
-  ['taj-mahal','Taj Mahal','Agra, India',17.3,320],['great-wall','Great Wall of China','China',16.4,410],['petra','Petra','Jordan',17.9,340],
-  ['colosseum','Colosseum','Rome, Italy',17.3,540],['chichen-itza','Chichén Itzá','Yucatán, Mexico',17.3,380],['machu-picchu','Machu Picchu','Cusco, Peru',17.0,440],
-  ['christ-the-redeemer','Christ the Redeemer','Rio de Janeiro, Brazil',17.2,390],['venice','Venice','Italy',17.3,560],['ha-long-bay','Ha Long Bay','Vietnam',17.2,330],
-  ['yosemite','Yosemite Valley','California',17.2,570],['angkor-wat','Angkor Wat','Cambodia',17.3,380],['koi-pond','Koi Pond','Japanese garden',17.2,340],['lighthouse-storm','Lighthouse in a Storm','Open sea',17.3,260]];
+  ['taj-mahal','Taj Mahal','Agra, India',17.3,320,27.17],['great-wall','Great Wall of China','China',16.4,410,40.68],['petra','Petra','Jordan',17.9,340,30.33],
+  ['colosseum','Colosseum','Rome, Italy',17.3,540,41.89],['chichen-itza','Chichén Itzá','Yucatán, Mexico',17.3,380,20.68],['machu-picchu','Machu Picchu','Cusco, Peru',17.0,440,-13.16],
+  ['christ-the-redeemer','Christ the Redeemer','Rio de Janeiro, Brazil',17.2,390,-22.95],['venice','Venice','Italy',17.3,560,45.44],['ha-long-bay','Ha Long Bay','Vietnam',17.2,330,20.91],
+  ['yosemite','Yosemite Valley','California',17.2,570,37.74],['angkor-wat','Angkor Wat','Cambodia',17.3,380,13.41],['koi-pond','Koi Pond','Japanese garden',17.2,340,36.56],['lighthouse-storm','Lighthouse in a Storm','Open sea',17.3,260,48.47]];
+/* the season shown: 'auto' (now, at the scene's place) or one picked; stills are per scene and season */
+var season='auto',userHour=false,SEAS=['winter','spring','summer','autumn'],seasonBox=document.getElementById('seasons');
+function seasonAt(lat){var k=Math.floor(((new Date().getMonth()+1)%12)/3);return SEAS[lat<0?(k+2)%4:k];}
+function shownSeason(i){return season==='auto'?seasonAt(SCENES[i][5]):season;}
+function cap(w){return w.charAt(0).toUpperCase()+w.slice(1);}
 var frame=document.getElementById('scene'),strip=document.getElementById('strip'),hour=document.getElementById('hour'),out=document.getElementById('hour-out');
 var where=document.getElementById('where'),mbName=document.getElementById('mb-name'),mbClock=document.getElementById('mb-clock'),current=null;
 var memMb=document.getElementById('mem-mb'),memBody=document.querySelector('#memtab tbody'),MAXMB=0;
@@ -250,30 +265,36 @@ var desk=document.getElementById('desk'),still=document.getElementById('still'),
 var can3d=(function(){try{var c=document.createElement('canvas'),g=c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return false;
   var x=g.getExtension('WEBGL_lose_context');if(x)x.loseContext();return true;}catch(e){return false;}})();
 function stillOnly(){clearInterval(watch);desk.classList.remove('live');desk.classList.add('stillonly');note.hidden=false;hour.disabled=true;frame.src='about:blank';}
+/* once the scene has built, show the clock time its golden hour came to in that season */
+function syncHour(){if(userHour)return;var a=api();if(!a||!a.state)return;var h=a.state().hour;if(!(h>=0))return;hour.value=h;out.textContent=fmt(h);mbClock.textContent=fmt(h,true);}
 function sceneState(){try{var d=frame.contentDocument,w=frame.contentWindow;if(!d||!w)return 'wait';var e=d.getElementById('nogl');if(e&&!e.hidden)return 'no-3d';return w.Wonder&&w.Wonder.stats?'ready':'wait';}catch(e){return 'wait';}}
 /* the still shows straight away; the live scene fades in over it once it has built, and if 3D fails to start the still stays */
 function watchScene(){clearInterval(watch);var n=0;watch=setInterval(function(){var st=sceneState();n++;
-  if(st==='ready'){clearInterval(watch);setTimeout(function(){desk.classList.add('live');},350);}
+  if(st==='ready'){clearInterval(watch);syncHour();setTimeout(function(){desk.classList.add('live');},350);}
   else if(st==='no-3d'){clearInterval(watch);if(!retried){retried=true;setTimeout(function(){if(current!==null)load(current);},1500);}else stillOnly();}
   else if(n>150)clearInterval(watch);},200);}
 function load(i){var s=SCENES[i],small=window.matchMedia('(max-width:760px)').matches;desk.classList.remove('live');
-  frame.src='scenes/'+s[0]+'/scene.html?mode=live&hour='+s[3]+'&audio=0&fps='+(small?30:60);watchScene();}
+  frame.src='scenes/'+s[0]+'/scene.html?mode=live&hour='+(userHour?(+hour.value).toFixed(2):'golden')+'&season='+season+'&audio=0&fps='+(small?30:60);watchScene();}
 window.addEventListener('message',function(ev){if(ev.source===frame.contentWindow&&ev.data&&ev.data.wondersScene==='no-3d'&&retried)stillOnly();});
 function fmt(h,cap){var hh=Math.floor(h),mm=Math.round((h-hh)*60);if(mm===60){hh++;mm=0;}var am=hh<12||hh>=24,h12=((hh+11)%12)+1;return h12+':'+(mm<10?'0':'')+mm+' '+(cap?(am?'AM':'PM'):(am?'am':'pm'));}
 function api(){try{return frame.contentWindow&&frame.contentWindow.WallpaperScene;}catch(e){return null;}}
-function setHour(h){out.textContent=fmt(h);mbClock.textContent=fmt(h,true);var a=api();if(a&&a.setHour)a.setHour(h);}
-function choose(i,push){var s=SCENES[i];current=i;
+function setHour(h){userHour=true;out.textContent=fmt(h);mbClock.textContent=fmt(h,true);var a=api();if(a&&a.setHour)a.setHour(h);}
+function choose(i,push){var s=SCENES[i];current=i;userHour=false;
   [].forEach.call(strip.children,function(b,k){b.setAttribute('aria-pressed',k===i);});
   where.firstChild.nodeValue=s[1];where.lastChild.textContent=s[2];mbName.textContent=s[1];
   hour.value=s[3];out.textContent=fmt(s[3]);mbClock.textContent=fmt(s[3],true);
-  still.src='stills/'+s[0]+'.jpg';memMb.textContent=s[4]+' MB';
+  still.src='stills/'+s[0]+'-'+shownSeason(i)+'.jpg';memMb.textContent=s[4]+' MB';seasonBox.firstElementChild.nextElementSibling.textContent='Now ('+cap(seasonAt(s[5]))+')';
   [].forEach.call(memBody.children,function(tr,k){tr.classList.toggle('on',k===i);});
   if(can3d&&!desk.classList.contains('stillonly')){retried=false;load(i);}else stillOnly();
   if(push)try{history.replaceState(null,'','#'+s[0]);}catch(e){}}
 SCENES.forEach(function(s,i){var b=document.createElement('button');b.type='button';b.className='thumb';b.id='scene-'+s[0];b.setAttribute('aria-pressed','false');
   b.innerHTML='<img alt="" loading="lazy" width="104" height="59" src="scenes/'+s[0]+'/thumbnail.png"><span></span>';b.lastChild.textContent=s[1];
   b.addEventListener('click',function(){choose(i,true);});strip.appendChild(b);});
-frame.addEventListener('load',function(){var a=api();if(a&&a.setHour)a.setHour(+hour.value);});
+frame.addEventListener('load',function(){var a=api();if(userHour&&a&&a.setHour)a.setHour(+hour.value);});
+[].forEach.call(seasonBox.querySelectorAll('button'),function(b){b.addEventListener('click',function(){if(season===b.dataset.s)return;season=b.dataset.s;
+  [].forEach.call(seasonBox.querySelectorAll('button'),function(o){o.setAttribute('aria-pressed',o===b?'true':'false');});
+  if(current===null)return;still.src='stills/'+SCENES[current][0]+'-'+shownSeason(current)+'.jpg';
+  if(can3d&&!desk.classList.contains('stillonly')){retried=false;load(current);}});});
 hour.addEventListener('input',function(){setHour(+hour.value);});
 var start=0,h=(location.hash||'').slice(1);SCENES.forEach(function(s,i){if(s[0]===h)start=i;});
 /* only start the 3D scene once the desktop is on screen, so the page itself loads fast */

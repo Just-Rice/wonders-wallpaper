@@ -7,10 +7,17 @@
    its row of rectangular sunk panels, and the temple has the flat roof and banded upper wall of the real one. */
 (function(){
 var W=Wonder;
+/* ---- seasons (0.5.0), Yucatan (20.7 N): a dry season (November to May) and a rainy one (June to October)
+     spring: as before (the reference photo is from March): the dry season's olive scrub and pale grass, a clear morning
+     summer: the rains: the forest at its greenest, towering cumulus building in the morning heat
+     autumn: the end of the rains: green, humid and overcast, with a passing shower
+     winter: the start of the dry season: still green, cooler and crisp under a clear blue sky */
+var S=W.season(20.68),SUM=S==='summer',AUT=S==='autumn',WIN=S==='winter';
+function by(o){return o[S]!==undefined?o[S]:o.spring;}
 var P=W.pal({
   lime:[0xc2baa7,0.06,0.1],lime2:[0xb3ab98,0.06,0.1],limeD:[0x9c9585,0.07,0.08],lichen:[0x6e6a5e,0.07,0.1],stair:[0xc9c1ad,0.07],dark:[0x2b2723,0.04],
-  red:[0x9c3d2c,0.06],grass:[0x76864a,0.1],grass2:[0x6b7b42,0.1],path:[0xc2b294,0.08],trunk:[0x5a4430,0.08],
-  lime3:[0xd6cebb,0.05,0.12],lichen2:[0x8c8677,0.07,0.1],tongue:[0xb04a3c,0.06],j1:[0x2e5a2a,0.14],j2:[0x3f7034,0.14],j3:[0x55823c,0.12],j4:[0x26492a,0.14]});
+  red:[0x9c3d2c,0.06],grass:[by({spring:0x76864a,summer:0x5e8a3e,autumn:0x5a843c,winter:0x6c8a44}),0.1],grass2:[by({spring:0x6b7b42,summer:0x527c36,autumn:0x4e7634,winter:0x607c3e}),0.1],path:[0xc2b294,0.08],trunk:[0x5a4430,0.08],
+  lime3:[0xd6cebb,0.05,0.12],lichen2:[0x8c8677,0.07,0.1],tongue:[0xb04a3c,0.06],j1:[by({spring:0x2e5a2a,summer:0x24602a}),0.14],j2:[by({spring:0x3f7034,summer:0x347a32}),0.14],j3:[by({spring:0x55823c,summer:0x4a923c,winter:0x5e8840}),0.12],j4:[by({spring:0x26492a,summer:0x1e522a}),0.14]});
 var LV=2.6,TOP=9*LV,TS=27-9*2.2;
 function pyramid(x,y,z){var ax=Math.abs(x),az=Math.abs(z),k=Math.min(8,Math.floor(y/LV)),yk=k*LV,s=27-k*2.2-(y-yk)*0.32,m=Math.max(ax,az);
   /* stairways on all four sides */
@@ -48,14 +55,18 @@ function serpentHead(g,cx,cz,dir){/* the great feathered-serpent head at the foo
 
 W.start({
   camera:{pos:[40,8,56],target:[0,18,0],fov:58,yawSway:0.02,riseSway:0.8},
-  fog:{near:240,far:1500},
+  fog:by({spring:{near:240,far:1500},summer:{near:200,far:1300},autumn:{near:180,far:1100},winter:{near:300,far:1800}}),
   shadow:{center:[10,12,-10],r:95},
   birds:{kind:'swallow',n:12,center:[0,22],ringR:34,rz:28,ringH:16,spreadH:8,scale:1.25},
-  music:{root:57,scale:[0,3,5,7,10],step:0.42,density:0.45,lead:'mallet',second:'flute',pad:false,nature:['birds','crickets','wind']},
-  sun:{az:[1.15,-0.7],tint:[1,0.86,0.66],amt:0.6,boost:1.25,ambient:1.2},
+  music:{root:57,scale:[0,3,5,7,10],step:0.42,density:0.45,lead:'mallet',second:'flute',pad:false,nature:AUT?['rain','birds','wind']:['birds','crickets','wind']},
+  sun:by({spring:{az:[1.15,-0.7],tint:[1,0.86,0.66],amt:0.6,boost:1.25,ambient:1.2},summer:{az:[1.15,-0.7],tint:[1,0.88,0.7],amt:0.55,boost:1.3,ambient:1.2},
+    autumn:{az:[1.15,-0.7],tint:[1,0.88,0.72],amt:0.5,boost:1.1,ambient:1.3},winter:{az:[1.15,-0.7],tint:[1,0.86,0.66],amt:0.6,boost:1.2,ambient:1.25}}),
+  sky:by({spring:undefined,summer:{zenith:'#3f78c4',zamt:0.6,horizon:'#e4ecf0',amt:0.5},autumn:{zenith:'#7c90a8',zamt:0.6,horizon:'#dfe2e2',amt:0.6},winter:{zenith:'#2f72cc',zamt:0.7,horizon:'#dbe8f2',amt:0.5}}),
+  clouds:by({spring:undefined,summer:{n:22,y:[110,260],z:[-900,-200],size:2.2,seed:5},autumn:{n:26,y:[100,200],z:[-900,-200],size:1.8,seed:5,stormColor:0xb8bcc0},winter:{n:5}}),
+  storm:AUT?{level:0.32,rain:{n:1800,center:[0,26,20],size:[120,52,120]}}:null,
   loopHour:9.0,
   build:function(B){
-    B.plane(-3000,3000,-3000,3000,-0.02,0x5f7a3c);
+    B.plane(-3000,3000,-3000,3000,-0.02,by({spring:0x5f7a3c,summer:0x4e7a36,autumn:0x4c7634,winter:0x587a3a}));
     /* jungle canopy all round */
     B.heightfield({x0:-1200,z0:-1200,nx:400,nz:400,cell:6,step:1.5,mask:function(x,z){return Math.hypot(x,z)>150;},
       h:function(x,z){return 9+W.fbm(x*0.02,z*0.02,3,4)*12+(W.hash(Math.floor(x/6),1,Math.floor(z/6))>0.5?1.5:0);},

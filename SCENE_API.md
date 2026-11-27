@@ -109,3 +109,44 @@ whether the thing went in, so loops try until they have the count they want:
 `for(i=0,n=0;i<600&&n<200;i++){...; if(W.place(g,function(t){...}))n++;}`. A building drawn through `W.place` (with
 `{gap:0}`) becomes something trees keep clear of. Without this, neighbouring trees fuse into one blob (Yosemite's pines,
 0.4.14). Every scene's scattered trees use it since 0.4.15; dense jungle fringes meant to read as one canopy may skip it.
+
+### Lighter on memory, graphics and the processor (engine v2.4, 2026-11-27, for 0.5.0)
+
+Every change here leaves the picture the same: all 39 test stills (13 scenes at golden hour, noon and night) were
+compared pixel by pixel with 0.4.15. Scenes without water match exactly; water scenes differ by at most 11 single pixels,
+where two faces meet at exactly the same depth on an edge and the drawing order now picks the other one.
+- **Block faces take 12 bytes a corner** (`position`/`pw` Int16×4, `vcol` Uint8×4: face direction and glow ride in
+  position.w, the brightness jitter in vcol.a). The old 3-component rows made the graphics layer keep a converted copy of
+  every scene's geometry. All voxel meshes share one index buffer, so **never dispose a voxel geometry**.
+- **Faces that can't be seen are not drawn.** The camera only sways a little, so a face that points away from every place
+  it can be, or lies outside the widest view it can have (screens up to 4:1; a wider page reloads with `?cull=0`), is left
+  out. The water's reflection draws only what can mirror into the part of the view where water is. Faces left out that
+  can still cast a sun shadow go to shadow-only meshes, drawn only when the shadows are redrawn. This depends on the
+  camera staying where `camera` puts it: **scene code must not move the camera**. `?cull=0` draws everything, for comparison.
+- **The soft shadow is skipped on faces turned away from the sun** (it would dim light that is zero there).
+- **The page wakes only when a frame is due** (at the frame rate; once a minute in still mode; never while paused).
+- `Wonder.stats` now has `quads` (drawn), `reflQuads` (drawn in the reflection), `shadowQuads` and `frames`.
+
+Measured in headless Chrome at 1920×1080, live mode, all 13 scenes together: memory 7.8 → 6.6 GB, GPU busy time
+−22%, GPU power −11% to −20%, still mode about 2% of a CPU core → none. The tools are in `tools/` (see its README).
+
+### Seasons (engine v2.5, 2026-11-27, for 0.5.0)
+
+- `var S=Wonder.season(lat)` at the top of a scene (before `W.pal`) returns `'spring'`, `'summer'`, `'autumn'` or
+  `'winter'` for latitude `lat` (south negative). `?season=auto` (the default) follows today's date there
+  (meteorological seasons, flipped in the south); `?season=winter` etc. forces one on its middle day (15 Jan/Apr/Jul/Oct,
+  six months on in the south); `?date=YYYY-MM-DD` stands in for today, for testing. `W.MONTH` (0-11) is there for wet
+  and dry seasons. Build the scene from `S` (palette, weather, water, music); summer should stay the scene as it was.
+- A scene that calls it gets the **real sun**: the clock's sunrise-to-sunset is spread over the engine's 6-18 day arc
+  and the sun stands as high as it really does. `loopHour` and golden-hour tints stay arc hours, so the loop is golden
+  hour in every season. Times follow the Mac's clock, with its summer time.
+- **Named times**: `?hour=` and `WallpaperScene.setHour()` also take `dawn`, `morning`, `noon`, `afternoon`, `golden`
+  (the scene's loopHour), `sunset`, `dusk`, `night`; they land on each season's own sun. `state()` adds `season`,
+  `sunrise`, `sunset` (clock hours) and `arcHour`.
+- With `season=auto`, a running scene checks once a minute: a new day moves the sun on; a new season reloads the page.
+- `snow:{n, center:[x,y,z], size:[w,h,d], flake, sway}`: flakes drifting down through the box, looping every 60 s.
+- `W.tree(..., {bare:true, trunk, twig})` draws a round, maple or jungle tree as limbs and twigs, a bush as a thicket of
+  stems: the winter form of a leafy tree.
+- A water level that changes with the season must still keep every block face out of the water's plane (Yosemite's
+  spring river is at 0.55, between faces at 0.5 and 0.6); check with the magenta water test.
+- Stills of a seasonal scene: `NAMED=1 EXTRA='&season=winter' tools/stills.sh ...` (named times follow each season).

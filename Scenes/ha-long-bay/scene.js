@@ -8,6 +8,13 @@
    Emerald water, towering cumulus, the summit's own trees along the bottom of the view. Junks with red sails drift by. */
 (function(){
 var W=Wonder;
+/* ---- seasons (0.5.0), Ha Long Bay (20.9 N):
+     spring: the winter mist lifting into a soft, milky haze, light warming
+     summer: as before (the reference photo): emerald water under towering cumulus
+     autumn: the clearest season: a crisp blue sky, fewer clouds, the islands sharp to the horizon
+     winter: the bay's famous mist and drizzle: grey sky and grey-green water, the far islands fading out */
+var S=W.season(20.91),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
+function by(o){return o[S]!==undefined?o[S]:o.summer;}
 var P=W.pal({
   lime:[0xa3a091,0.08],lime2:[0x8e8b7d,0.08],streak:[0x66655c,0.07],notch:[0xb3ab92,0.07],j1:[0x285026,0.13],j2:[0x36642d,0.13],j3:[0x487937,0.11],j4:[0x5d8c41,0.1],moss:[0x6a7a4a,0.1],
   fz1:[0x4f6f63,0.06],fz2:[0x587a6e,0.06],
@@ -60,13 +67,16 @@ function speedboat(E){return E.model(0.25,function(g){
 
 W.start({
   camera:{pos:[0,66,0],target:[0,66.7,-100],fov:50,yawSway:0.012,riseSway:0.6},
-  fog:{near:500,far:5200},
+  fog:by({summer:{near:500,far:5200},spring:{near:300,far:2900},autumn:{near:700,far:6800},winter:{near:120,far:1500}}),
   shadow:{center:[-60,20,-400],r:330},
-  water:{y:0,rects:[[-6000,-6000,6000,400]],deep:0x1c6e44,shallow:0x52b678,refl:0.6,clarity:1,steep:0.05,len:9,dir:0.9,distort:0.03},
-  sun:{az:[1.2,-1.0],tint:[1,0.86,0.66],amt:0.6,boost:1.2,ambient:1.25},
-  sky:{zenith:'#6a7ebb',zamt:0.75,horizon:'#e2eaf0',amt:0.6},
-  birds:{kind:'kite',n:10,center:[-60,-400],ringR:70,ringH:95,spreadH:12,scale:2.3},
-  clouds:{n:22,y:[380,1100],z:[-4200,-1500],span:7600,size:14,seed:6},
+  water:{y:0,rects:[[-6000,-6000,6000,400]],deep:by({summer:0x1c6e44,winter:0x2e5a4c,spring:0x286a50}),shallow:by({summer:0x52b678,winter:0x638c7e,spring:0x5aa686}),refl:0.6,clarity:1,steep:0.05,len:9,dir:0.9,distort:0.03},
+  sun:by({summer:{az:[1.2,-1.0],tint:[1,0.86,0.66],amt:0.6,boost:1.2,ambient:1.25},spring:{az:[1.2,-1.0],tint:[1,0.88,0.72],amt:0.55,boost:1.1,ambient:1.35},
+    autumn:{az:[1.2,-1.0],tint:[1,0.84,0.62],amt:0.6,boost:1.3,ambient:1.2},winter:{az:[1.2,-1.0],tint:[1,0.9,0.8],amt:0.5,boost:0.9,ambient:1.45}}),
+  sky:by({summer:{zenith:'#6a7ebb',zamt:0.75,horizon:'#e2eaf0',amt:0.6},spring:{zenith:'#8a9cb8',zamt:0.7,horizon:'#e8ecee',amt:0.7},
+    autumn:{zenith:'#3c74c4',zamt:0.75,horizon:'#dce8f2',amt:0.5},winter:{zenith:'#a4adb6',zamt:0.85,horizon:'#d8dcdc',amt:0.85}}),
+  storm:WIN?{level:0.3}:null,
+  birds:{kind:'kite',n:WIN?5:10,center:[-60,-400],ringR:70,ringH:95,spreadH:12,scale:2.3},
+  clouds:{n:by({summer:22,spring:18,autumn:9,winter:26}),y:WIN?[260,700]:[380,1100],z:[-4200,-1500],span:7600,size:14,seed:6,stormColor:0xd2d6d8},
   music:{root:60,scale:[0,2,5,7,9],step:0.7,density:0.38,lead:'flute',tone:{glide:true},second:'pluck',tone2:{bright:0.6,decay:0.996},nature:['water','birds']},
   loopHour:14.5,
   build:function(B){

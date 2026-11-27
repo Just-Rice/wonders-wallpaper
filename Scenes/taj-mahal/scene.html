@@ -14,14 +14,24 @@
 <script>
 (function(){
 var W=Wonder,PT=W.pointed,Y0=9;   /* Y0 = top of the marble plinth */
+/* ---- seasons (0.5.0), Agra (27.2 N):
+     spring: dry heat coming on, a warm haze, flame-of-the-forest trees in orange-red flower, the lawns paler
+     summer: the monsoon: heavy clouds, warm rain falling over the garden, lawns and trees at their greenest
+     autumn: as before (the reference): the clear, golden light after the monsoon
+     winter: Agra's famous fog: the tomb softening into the haze, marigolds in the beds, cool and quiet */
+var S=W.season(27.17),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
+function by(o){return o[S]!==undefined?o[S]:o.autumn;}
 var P=W.pal({
   /* marble glows faintly at night, like the moonlit tomb */
   marble:[0xf1e9d9,0.03,0.12],marble2:[0xe7ddca,0.03,0.12],marbleSh:[0xdacfb9,0.04,0.1],trim:[0xf6efe1,0.03,0.12],
   inlay:[0x8f8678,0.04,0.12],inlayD:[0x4c463d,0.05,0.12],inlayRed:[0x9a4b40,0.05,0.12],inlayGreen:[0x58795a,0.05,0.12],jali:[0xbdb29e,0.04,0.12],dark:[0x2c2823,0.04],lampW:[0xffcf86,0,1],
-  sand:[0xb4705a,0.07,0.05],sand2:[0xa4614b,0.07,0.05],sandL:[0xc98467,0.07,0.05],sandJ:[0x8d4f3c,0.06,0.05],gold:[0xe2b24e,0.03,0.2],tile:[0x2b4a4c,0.05],
-  grass:[0x6a9140,0.12],grass2:[0x587f36,0.12],grass3:[0x4a6f2f,0.12],path:[0xa89f8c,0.05],
+  /* monsoon: the red sandstone darker with rain */
+  sand:[SUM?0x9c5e4a:0xb4705a,0.07,0.05],sand2:[SUM?0x8c503e:0xa4614b,0.07,0.05],sandL:[SUM?0xae7056:0xc98467,0.07,0.05],sandJ:[SUM?0x7a4332:0x8d4f3c,0.06,0.05],gold:[0xe2b24e,0.03,0.2],tile:[0x2b4a4c,0.05],
+  grass:[by({autumn:0x6a9140,spring:0x86964a,summer:0x5a9a3c,winter:0x6a8c44}),0.12],grass2:[by({autumn:0x587f36,spring:0x748642,summer:0x4a8a34,winter:0x5a7c3c}),0.12],
+  grass3:[by({autumn:0x4a6f2f,spring:0x62753a,summer:0x3c7a2e,winter:0x4c6c34}),0.12],path:[0xa89f8c,0.05],
   cyp1:[0x153019,0.12],cyp2:[0x1f4425,0.12],cyp3:[0x2c5a31,0.12],trunk:[0x5e4630,0.08],
-  flowerY:[0xe6c040,0.1],flowerW:[0xf3efe4,0.05],flowerR:[0xc4424c,0.1],leaf1:[0x3f7036,0.14],leaf2:[0x50833f,0.14],leaf3:[0x659a4a,0.12]});
+  flowerY:[WIN?0xe89a2a:0xe6c040,0.1],flowerW:[WIN?0xf0c040:0xf3efe4,0.05],flowerR:[0xc4424c,0.1],leaf1:[0x3f7036,0.14],leaf2:[0x50833f,0.14],leaf3:[0x659a4a,0.12],
+  flame:[0xe0582a,0.08],flame2:[0xf08a32,0.08]});
 var SIDES=[[0,1],[0,-1],[1,0],[-1,0]],DIAG=[[1,1],[1,-1],[-1,1],[-1,-1]];
 var HW=27,CHL=7.5,RIM=HW*2-CHL;
 function inT(x,z){var ax=Math.abs(x),az=Math.abs(z);return ax<=HW&&az<=HW&&ax+az<=RIM;}
@@ -53,14 +63,18 @@ function isPool(x,z){return Math.abs(x)<3&&z>=POOL_Z0&&z<=POOL_Z1;}
 
 W.start({
   camera:{pos:[0,4.66,172],target:[0,19.6,0],fov:38,yawSway:0.01,riseSway:0.4},
-  fog:{near:340,far:2600},
+  fog:by({autumn:{near:340,far:2600},spring:{near:260,far:1900},summer:{near:240,far:1700},winter:{near:30,far:520}}),
   shadow:{center:[0,30,70],r:150},
-  sun:{az:[1.05,-0.62],tint:[1,0.72,0.4],amt:0.95,boost:1.5,ambient:1.25},
-  sky:{horizon:'#f6c9a0',amt:0.8,zenith:'#2f7ccc',zamt:0.85},
+  sun:by({autumn:{az:[1.05,-0.62],tint:[1,0.72,0.4],amt:0.95,boost:1.5,ambient:1.25},spring:{az:[1.05,-0.62],tint:[1,0.76,0.48],amt:0.85,boost:1.4,ambient:1.25},
+    summer:{az:[1.05,-0.62],tint:[1,0.8,0.56],amt:0.8,boost:1.35,ambient:1.3},winter:{az:[1.05,-0.62],tint:[1,0.82,0.6],amt:0.8,boost:1.1,ambient:1.4}}),
+  sky:by({autumn:{horizon:'#f6c9a0',amt:0.8,zenith:'#2f7ccc',zamt:0.85},spring:{horizon:'#f0d4b0',amt:0.85,zenith:'#7c9cc0',zamt:0.75},
+    summer:{horizon:'#d8d8d2',amt:0.7,zenith:'#6e86a2',zamt:0.75},winter:{horizon:'#e6dccc',amt:0.95,zenith:'#b8bcc0',zamt:0.85}}),
+  /* the monsoon: rain over the garden from heavy cloud (no lightning) */
+  storm:SUM?{level:0.5,rain:{n:2600,center:[0,30,110],size:[150,60,170]}}:(WIN?{level:0.15}:null),
   water:{y:0.8,rects:[[-3,POOL_Z0,3,POOL_Z1],[-3000,-330,3000,-64]],deep:0x1d2b2c,shallow:0x4e5f56,refl:1.15,clarity:0.97,steep:0.012,len:3,dir:0.5,distort:0.012},
-  birds:{kind:'kite',n:24,center:[0,0],ringR:64,ringH:62,spreadH:9},
-  clouds:{n:8,y:[70,135],z:[-900,-260],span:1500,size:1.3,seed:6},
-  music:{root:50,scale:[0,2,4,6,7,9,11],step:0.55,density:0.42,lead:'pluck',tone:{bright:0.65,decay:0.997},tanpura:true,drone:true,nature:['birds','fountain']},
+  birds:{kind:'kite',n:WIN?12:24,center:[0,0],ringR:64,ringH:62,spreadH:9,storm:true},
+  clouds:{n:by({autumn:8,spring:6,summer:30,winter:6}),y:[70,135],z:[-900,-260],span:1500,size:by({autumn:1.3,summer:1.7}),seed:6,stormColor:SUM?0x8d939a:0xd8d6d0},
+  music:{root:50,scale:[0,2,4,6,7,9,11],step:0.55,density:0.42,lead:'pluck',tone:{bright:0.65,decay:0.997},tanpura:true,drone:true,nature:by({autumn:['birds','fountain'],spring:['birds','fountain'],summer:['rain','fountain'],winter:['fountain']})},
   loopHour:16.6,
   build:function(B){
     var g=B.grid(0.5,{floorY:0}),dg=B.grid(0.25),x,z,i,f;
@@ -148,7 +162,8 @@ W.start({
     var tg=B.grid(0.25);
     [[12.6,0,9],[24,4.5,9.5],[38,2,11]].forEach(function(row,ri){for(z=72+row[1];z<=156;z+=row[2]){[1,-1].forEach(function(s){var h=5.2+W.hash(ri,Math.floor(z),s)*1.4;cypress(tg,s*row[0]+(W.hash(ri,Math.floor(z),s+4)-0.5)*1.2,z+(W.hash(ri,Math.floor(z),s+2)-0.5)*1.6,h,0.9+W.hash(ri,Math.floor(z),s+9)*0.2,Math.floor(z)*3+ri+s);});}});
     /* a few round trees and flowering shrubs beyond the cypresses, and bushes at the foot of the plinth terrace */
-    for(i=0,f=0;i<60&&f<22;i++){var tx=(i%2?1:-1)*(52+W.hash(i,1,2)*60),tz=72+W.hash(i,3,2)*100;if(W.place(g,function(t){W.tree(t,'round',tx,1,tz,1.1+W.hash(i,4,2)*0.5,i*13+2,{trunk:P.trunk,leaf:[P.leaf1,P.leaf2,P.leaf3]});}))f++;}
+    for(i=0,f=0;i<60&&f<22;i++){var tx=(i%2?1:-1)*(52+W.hash(i,1,2)*60),tz=72+W.hash(i,3,2)*100,lf=SPR&&W.hash(i,8,2)<0.45?[P.flame,P.flame2,P.leaf2]:[P.leaf1,P.leaf2,P.leaf3];   /* spring: flame of the forest */
+      if(W.place(g,function(t){W.tree(t,'round',tx,1,tz,1.1+W.hash(i,4,2)*0.5,i*13+2,{trunk:P.trunk,leaf:lf});}))f++;}
     for(i=0;i<16;i++){var bx=(i%2?1:-1)*(9+W.hash(i,5,2)*18),bz=63.5+W.hash(i,6,2)*2;g.ellipsoid(bx,1.8,bz,1.3,0.8,1.0,function(){return W.hash(bx,i,4)>0.5?P.leaf1:P.leaf2;});}
   }
 });

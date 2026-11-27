@@ -8,6 +8,13 @@
    finer mesh, and a low deck of dark cloud covers the sky, as heavy as the rain. */
 (function(){
 var W=Wonder;
+/* ---- seasons (0.5.0), off Ushant (48.5 N): the storms are fiercest in winter and calmest in summer
+     winter: the worst of it: a heavier sea and more foam, driving rain, a darker, colder sky
+     spring: a strong blow, a little lighter
+     summer: a summer gale: lower swell, lighter rain, more light in the sky, the odd flash of lightning still
+     autumn: as before: the storm La Jument is famous for */
+var S=W.season(48.47),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
+function by(o){return o[S]!==undefined?o[S]:o.autumn;}
 var P=W.pal({
   gran:[0xb0a796,0.07],gran2:[0x9c9483,0.07],granD:[0x7b7467,0.07],granL:[0xc9c1b0,0.06],base:[0xa08a64,0.08],base2:[0x8f7a58,0.08],baseD:[0x6e5f48,0.08],stain:[0x5a5248,0.07],
   red:[0xbf2f28,0.05],redD:[0x8f2420,0.05],glass:[0xfff0b8,0.02,1],rail:[0x4a2c28,0.04],dark:[0x22201d,0.04],
@@ -16,13 +23,13 @@ function oct(x,z,r){var ax=Math.abs(x),az=Math.abs(z);return Math.max(ax,az,(ax+
 
 W.start({
   camera:{pos:[-22,8,70],target:[1,20,0],fov:46,yawSway:0.015,riseSway:1.0},
-  fog:{near:120,far:900},
+  fog:by({autumn:{near:120,far:900},winter:{near:90,far:700},spring:{near:140,far:1000},summer:{near:180,far:1300}}),
   shadow:{center:[0,20,0],r:50},
-  water:{y:0,rects:[[-330,-450,330,130]],deep:0x14242b,shallow:0x3a5a5e,refl:0.45,clarity:1,steep:0.22,len:52,dir:2.2,distort:0.05,swell:1,foam:0.6,segs:2,speed:0.8},
-  birds:{kind:'gull',pattern:'hang',storm:true,wind:[-1,-0.2],n:7,center:[-6,-4],ringR:22,rz:18,ringH:24,spreadH:7,scale:1.0},
-  clouds:{n:120,y:[110,185],z:[-1400,-50],span:2600,size:3.4,seed:21,stormColor:0x4a5058},
+  water:{y:0,rects:[[-330,-450,330,130]],deep:0x14242b,shallow:0x3a5a5e,refl:0.45,clarity:1,steep:by({autumn:0.22,winter:0.27,spring:0.18,summer:0.12}),len:52,dir:2.2,distort:0.05,swell:1,foam:by({autumn:0.6,winter:0.8,spring:0.5,summer:0.35}),segs:2,speed:0.8},
+  birds:{kind:'gull',pattern:'hang',storm:true,wind:[-1,-0.2],n:by({autumn:7,winter:4,spring:7,summer:10}),center:[-6,-4],ringR:22,rz:18,ringH:24,spreadH:7,scale:1.0},
+  clouds:{n:by({autumn:120,winter:140,spring:110,summer:80}),y:[110,185],z:[-1400,-50],span:2600,size:3.4,seed:21,stormColor:by({autumn:0x4a5058,winter:0x3e444c,spring:0x545a62,summer:0x646a72})},
   sun:{az:[0.5,-0.5],ambient:1.8,boost:2.2},
-  storm:{level:0.92,rain:{center:[0,40,30],size:[240,120,200],n:4200},lightning:true,boltCenter:[80,0,-420]},
+  storm:{level:by({autumn:0.92,winter:1.0,spring:0.8,summer:0.45}),rain:{center:[0,40,30],size:[240,120,200],n:by({autumn:4200,winter:6000,spring:3400,summer:1800})},lightning:true,boltCenter:[80,0,-420]},
   lamps:{pts:[[0,39.5,0]],color:0xfff0b0,size:9},
   music:{root:45,scale:[0,2,3,5,7,8,10],step:1.1,density:0.15,lead:'pluck',tone:{bright:0.3,decay:0.998,lp:1500},pad:true,padLp:400,drone:true,nature:['rain','waves','wind','thunder']},
   loopHour:17.5,

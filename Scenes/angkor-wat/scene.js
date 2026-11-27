@@ -8,10 +8,19 @@
    +z is west (towards the camera), +x is south (right of frame). The sun rises behind the towers and sets behind the camera. */
 (function(){
 var W=Wonder;
+/* ---- seasons (0.5.0), Siem Reap (13.4 N): a dry season (November to April) and the monsoon (May to October)
+     spring: the end of the dry season: the pond low with a muddy margin, a few brown lotus pads and no flowers, the grass
+       burnt yellow, a hazy, smoky sunrise
+     summer: the monsoon: the lotus in full flower, the lawns lush, big clouds lit by the sunrise
+     autumn: as before (the reference): the pond full under its pads and flowers after the rains
+     winter: the cool dry season: the pond still full, the lotus fading, a clear, crisp sunrise */
+var S=W.season(13.41),SPR=S==='spring',SUM=S==='summer',WIN=S==='winter';
+function by(o){return o[S]!==undefined?o[S]:o.autumn;}
 var P=W.pal({
+  mud:[0x6e5c42,0.08],mud2:[0x5f5038,0.08],
   st:[0x837b69,0.07],st2:[0x736c5c,0.07],stL:[0x9d937f,0.06],stD:[0x575246,0.07],stK:[0x433f36,0.07],moss:[0x6a6e52,0.08],
   roof:[0x56524a,0.06],roof2:[0x646056,0.06],dark:[0x25221d,0.04],
-  later:[0xb5683c,0.08],later2:[0xa45a32,0.08],grass:[0x7d9a45,0.1],grass2:[0x6d8a3c,0.1],grass3:[0x8da44c,0.09],
+  later:[0xb5683c,0.08],later2:[0xa45a32,0.08],grass:[by({autumn:0x7d9a45,spring:0xa8a058,summer:0x6e9a40,winter:0x86984a}),0.1],grass2:[by({autumn:0x6d8a3c,spring:0x98904e,summer:0x5e8a38,winter:0x768a42}),0.1],grass3:[by({autumn:0x8da44c,spring:0xb8ac62,summer:0x7caa48,winter:0x94a252}),0.09],
   pad:[0x4f7c3a,0.1],pad2:[0x5f8c44,0.1],pad3:[0x7a6a42,0.1],pad4:[0x8a5a40,0.09],lotus:[0xe58aaa,0.05],
   trunk:[0x5e5040,0.07],palm:[0x41652f,0.11],palm2:[0x557a3a,0.11],leaf:[0x34582c,0.12],leaf2:[0x456c33,0.12],leaf3:[0x2a4a27,0.12]});
 function stone(x,y,z){var n=W.noise3(x*0.11,y*0.07,z*0.11,5);if(n>0.64)return P.stL;if(n<0.3)return P.stK;return W.hash(Math.floor(x/1.5),Math.floor(y),Math.floor(z/1.5))>0.5?P.st:P.st2;}
@@ -46,17 +55,20 @@ function sugarPalm(g,x,z,h,sd){var lean=(W.hash(sd,2,1)-0.5)*0.1,tx=x+lean*h;g.l
 
 W.start({
   camera:{pos:[-77,1.7,350],target:[-9,9.5,0],fov:24,yawSway:0.004,riseSway:0.25},
-  fog:{near:520,far:2800},
   shadow:{center:[-10,20,70],r:175},
-  water:{y:-0.3,rects:[[-150,280,-18,366]],deep:0x2f3d36,shallow:0x5b6a5a,refl:1.05,clarity:0.97,steep:0.02,len:3,dir:0.4,distort:0.015},
+  /* spring: the pond lower (between the bed's top at -0.5 and the pads' at -0.25, so nothing lies in the water's plane) */
+  water:{y:SPR?-0.42:-0.3,rects:[[-150,280,-18,366]],deep:0x2f3d36,shallow:0x5b6a5a,refl:1.05,clarity:0.97,steep:0.02,len:3,dir:0.4,distort:0.015},
   birds:{kind:'egret',n:7,center:[0,0],ringH:18,spreadH:9,scale:0.6,depth:[0.2,0.6]},
-  clouds:{n:26,y:[120,330],z:[-1300,-350],span:2400,size:3.2,seed:4},
-  music:{root:52,scale:[0,1,3,7,8],step:0.5,density:0.45,lead:'gamelan',drone:true,nature:['birds','crickets']},
-  sun:{az:[2.95,0.3],tint:[1,0.76,0.48],amt:0.85,boost:1.3,ambient:1.6},
-  sky:{horizon:'#f6c79e',amt:0.7,zenith:'#3d78c8',zamt:0.6},
+  clouds:{n:by({autumn:26,spring:10,summer:34,winter:12}),y:[120,330],z:[-1300,-350],span:2400,size:SUM?3.8:3.2,seed:4},
+  music:{root:52,scale:[0,1,3,7,8],step:0.5,density:0.45,lead:'gamelan',drone:true,nature:SPR?['birds','wind']:['birds','crickets']},
+  sun:by({autumn:{az:[2.95,0.3],tint:[1,0.76,0.48],amt:0.85,boost:1.3,ambient:1.6},spring:{az:[2.95,0.3],tint:[1,0.7,0.42],amt:0.9,boost:1.2,ambient:1.6},
+    summer:{az:[2.95,0.3],tint:[1,0.74,0.48],amt:0.85,boost:1.25,ambient:1.6},winter:{az:[2.95,0.3],tint:[1,0.8,0.56],amt:0.8,boost:1.3,ambient:1.6}}),
+  sky:by({autumn:{horizon:'#f6c79e',amt:0.7,zenith:'#3d78c8',zamt:0.6},spring:{horizon:'#eec4a0',amt:0.85,zenith:'#9aa8b8',zamt:0.6},
+    summer:{horizon:'#f2c6a2',amt:0.7,zenith:'#5a80b8',zamt:0.6},winter:{horizon:'#f4d0a8',amt:0.7,zenith:'#2f74cc',zamt:0.7}}),
+  fog:by({autumn:{near:520,far:2800},spring:{near:300,far:1800},summer:{near:460,far:2500},winter:{near:600,far:3200}}),
   loopHour:6.5,
   build:function(B){
-    B.plane(-4000,4000,-4000,4000,-1.4,0x6e8a3c);
+    B.plane(-4000,4000,-4000,4000,-1.4,by({autumn:0x6e8a3c,spring:0x98904e,summer:0x5e8a38,winter:0x768a42}));
     /* the forest all round the temple enclosure */
     B.heightfield({x0:-1500,z0:-1700,nx:300,nz:230,cell:10,step:2,mask:function(x,z){return Math.abs(x)>170||z<-170;},h:function(x,z){return 12+12*W.fbm(x*0.012,z*0.012,3,4);},
       top:function(x,z,y){var n=W.noise(x*0.03,z*0.03,2);return n>0.6?P.leaf2:(n>0.35?P.leaf:P.leaf3);},side:function(){return P.leaf3;},floor:-1});
@@ -67,8 +79,12 @@ W.start({
     g.fill(-156,-12,-1,-0.5,276,370,function(){return P.stD;});
     /* lotus pads over the far three quarters of the pond; open water nearest the camera holds the reflection */
     pg.fill(-150,-18,-0.5,-0.25,280,340,function(x,y,z){if(z>333-W.fbm(x*0.05,3,2,5)*14)return -1;var c=W.hash(Math.floor(x/1.25),1,Math.floor(z/1.25)),dx=((x%1.25)+1.25)%1.25-0.62,dz=((z%1.25)+1.25)%1.25-0.62;
-      if(c<0.3||dx*dx+dz*dz>0.3)return -1;var t=W.noise(x*0.06,z*0.06,7);return c>0.93?P.pad4:(t>0.62?(c>0.6?P.pad3:P.pad4):(c>0.62?P.pad2:P.pad));});
-    for(i=0;i<220;i++){var lx=-148+W.hash(i,1,5)*128,lz=282+W.hash(i,2,5)*36;pg.box(lx-0.125,lx+0.125,-0.25,0.12,lz-0.125,lz+0.125,P.lotus);}
+      if(c<(SPR?0.78:SUM?0.2:0.3)||dx*dx+dz*dz>0.3)return -1;var t=W.noise(x*0.06,z*0.06,7);
+      if(SPR)return c>0.88?P.pad4:P.pad3;if(WIN&&t>0.45)return c>0.6?P.pad3:P.pad4;           /* dry: few pads, brown; cool season: fading */
+      return c>0.93?P.pad4:(t>0.62?(c>0.6?P.pad3:P.pad4):(c>0.62?P.pad2:P.pad));});
+    /* spring: the low water leaves a muddy margin round the pond (its top at -0.25, clear of the water at -0.42) */
+    if(SPR)pg.fill(-152,-16,-0.5,-0.25,278,368,function(x,y,z){var e=Math.min(x+150,-18-x,z-280,366-z)+2*W.noise(x*0.1,z*0.1,4);return e<3.2?(W.hash(Math.floor(x*2),3,Math.floor(z*2))>0.5?P.mud:P.mud2):-1;});
+    for(i=0;i<by({autumn:220,spring:0,summer:340,winter:40});i++){var lx=-148+W.hash(i,1,5)*128,lz=282+W.hash(i,2,5)*36;pg.box(lx-0.125,lx+0.125,-0.25,0.12,lz-0.125,lz+0.125,P.lotus);}
     /* ---- the outer (third) enclosure: plinth, the long west gallery with its half-gallery, corner pavilions ---- */
     g.fill(-106,106,0,3.5,96,119,function(x,y,z){var s=119-(y>2.4?3:(y>1.2?1.5:0));if(z>s)return -1;return(y>3.1||Math.abs(y-1.2)<0.26||Math.abs(y-2.4)<0.26)?P.stL:stone(x,y,z);});
     gallery(g,{along:'x',a0:-100,a1:100,c:109.5,face:1,y0:3.5,half:true});
