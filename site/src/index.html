@@ -176,7 +176,7 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
       <label for="hour">Time of day <output id="hour-out" for="hour">5:20 pm</output></label>
       <input type="range" id="hour" min="5" max="23.5" step="0.05" value="17.33">
       <div class="ends"><span>Dawn</span><span>Noon</span><span>Night</span></div>
-      <p class="mem" id="mem">Uses about <strong id="mem-mb">320 MB</strong> of memory per screen. <a href="#memory">All scenes</a></p>
+      <p class="mem" id="mem">Uses about <strong id="mem-mb">240 MB</strong> of memory per screen. <a href="#memory">All scenes</a></p>
     </div>
   </div>
 
@@ -202,7 +202,7 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
       <div><dt>Follows the day and the year</dt><dd>Each scene goes from dawn to golden hour to a moonlit night with your clock, with the real sunrise and sunset for the date, and changes with the season where it is: snow in Yosemite, cherry blossom at the koi pond, red hills along the Great Wall, the monsoon at the Taj. Pin your favourite hour or pick a season if you like.</dd></div>
       <div><dt>Every place moves</dt><dd>Kites ride thermals over the Taj, starlings swirl above the Colosseum, gondolas glide down the Grand Canal, koi circle the pond and storm waves break on the lighthouse.</dd></div>
       <div><dt>Music for each scene</dt><dd>A gentle score is generated live for every place, with the sounds of water, wind and birds. Turn it up, down or off from the menu bar.</dd></div>
-      <div><dt>Easy on your computer</dt><dd>It pauses when windows cover the desktop, lets you cap the frame rate, and can fill every display or just one. Each scene needs about 260 to 570 MB of memory per screen.</dd></div>
+      <div><dt>Easy on your computer</dt><dd>It pauses when windows cover the desktop, lets you cap the frame rate, and can fill every display or just one. Each scene needs about 240 to 380 MB of memory per screen.</dd></div>
       <div><dt>Built from real photographs</dt><dd>Every centrepiece was measured against a real photo of the place, so the proportions of the dome, the arches and the cliffs are true to life.</dd></div>
       <div><dt>Free, and stays on your computer</dt><dd>No account and no tracking. The scenes are part of the app and run offline. The only thing it fetches is a small file every few hours that says whether a new version is out, and you can turn that off.</dd></div>
     </dl>
@@ -210,7 +210,7 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
 
   <section id="memory">
     <h2>Memory use</h2>
-    <p class="lead2">What each scene needs while it plays, measured in the Mac app's web engine on one 1920 × 1080 screen. Most of it is graphics memory. The app itself adds about 65 MB, and every extra screen adds roughly the scene's amount again. Windows should be similar but hasn't been measured yet.</p>
+    <p class="lead2">What each scene needs while it plays, in its most demanding season, measured in the Mac app's web engine on one 1920 × 1080 screen. Most of it is graphics memory. The app itself adds about 65 MB, and every extra screen adds roughly the scene's amount again. Windows should be similar but hasn't been measured yet.</p>
     <div class="tabwrap"><table class="memtab" id="memtab">
       <thead><tr><th scope="col">Scene</th><th scope="col" class="num">Memory per screen</th><th scope="col" class="barc"><span class="vh">Compared</span></th></tr></thead>
       <tbody></tbody>
@@ -240,13 +240,13 @@ footer{padding-block:64px 40px;color:var(--muted);font-size:15px;display:flex;fl
 <script>
 (function(){
 'use strict';
-/* [id, name, place, golden hour, memory in MB per screen: WebKit, 1920x1080, scene drawing, higher of two runs, 2026-11-16,
+/* [id, name, place, golden hour, memory in MB per screen: WebKit, 1920x1080, scene drawing, its heaviest season, higher of two runs, 2026-11-27,
     latitude (as in the scene's W.season call: the season "now" is the one at that place, the other way round in the south)] */
 var SCENES=[
-  ['taj-mahal','Taj Mahal','Agra, India',17.3,320,27.17],['great-wall','Great Wall of China','China',16.4,410,40.68],['petra','Petra','Jordan',17.9,340,30.33],
-  ['colosseum','Colosseum','Rome, Italy',17.3,540,41.89],['chichen-itza','Chichén Itzá','Yucatán, Mexico',17.3,380,20.68],['machu-picchu','Machu Picchu','Cusco, Peru',17.0,440,-13.16],
-  ['christ-the-redeemer','Christ the Redeemer','Rio de Janeiro, Brazil',17.2,390,-22.95],['venice','Venice','Italy',17.3,560,45.44],['ha-long-bay','Ha Long Bay','Vietnam',17.2,330,20.91],
-  ['yosemite','Yosemite Valley','California',17.2,570,37.74],['angkor-wat','Angkor Wat','Cambodia',17.3,380,13.41],['koi-pond','Koi Pond','Japanese garden',17.2,340,36.56],['lighthouse-storm','Lighthouse in a Storm','Open sea',17.3,260,48.47]];
+  ['taj-mahal','Taj Mahal','Agra, India',17.3,240,27.17],['great-wall','Great Wall of China','China',16.4,310,40.68],['petra','Petra','Jordan',17.9,240,30.33],
+  ['colosseum','Colosseum','Rome, Italy',17.3,360,41.89],['chichen-itza','Chichén Itzá','Yucatán, Mexico',17.3,240,20.68],['machu-picchu','Machu Picchu','Cusco, Peru',17.0,330,-13.16],
+  ['christ-the-redeemer','Christ the Redeemer','Rio de Janeiro, Brazil',17.2,290,-22.95],['venice','Venice','Italy',17.3,350,45.44],['ha-long-bay','Ha Long Bay','Vietnam',17.2,270,20.91],
+  ['yosemite','Yosemite Valley','California',17.2,380,37.74],['angkor-wat','Angkor Wat','Cambodia',17.3,270,13.41],['koi-pond','Koi Pond','Japanese garden',17.2,270,36.56],['lighthouse-storm','Lighthouse in a Storm','Open sea',17.3,240,48.47]];
 /* the season shown: 'auto' (now, at the scene's place) or one picked; stills are per scene and season */
 var season='auto',userHour=false,SEAS=['winter','spring','summer','autumn'],seasonBox=document.getElementById('seasons');
 function seasonAt(lat){var k=Math.floor(((new Date().getMonth()+1)%12)/3);return SEAS[lat<0?(k+2)%4:k];}
