@@ -159,3 +159,19 @@ flat bases, fading into the haze, drifting in the shader (no per-frame work). Th
 default follows the storm level, so stormy and grey-season skies are overcast instead of piled with clouds.
 Measured on the Great Wall in summer (38 clouds) against 0.5.1's voxel clouds, three runs each in headless Chrome:
 GPU power 0.51 W → 0.56 W on average, inside the run-to-run spread (0.48–0.61 W); memory, CPU and frame rate the same.
+
+### Open sea (engine v2.6, 0.6.0)
+
+For a rough sea (the lighthouse), all opt-in, so the other water scenes draw exactly as before:
+- `water.chop` (0..1): Gerstner-style sideways movement of the swell, giving sharp crests and flat troughs.
+- `water.sea: {caps, streaks, sss, surf}`:
+  - `caps`: whitecaps breaking along the crests.
+  - `streaks`: foam streaks lying down the wind (`water.dir`).
+  - `sss`: a colour of light coming through the wave tops.
+  - `surf: [[x, z, r, amount], ...]`: up to four rings of surf, round rocks or a base.
+  - All of these follow the swell's looping phase, so they loop with it.
+- `clouds.lit` (default 1): how much sunlight reaches the clouds. `clouds.n: 0` draws no clouds and leaves the
+  overcast deck.
+- In `extras`, `E.waveAt(x, z, t)` is the swell's height at a point and loop time, as the water draws it. Use it to time
+  spray to crests.
+

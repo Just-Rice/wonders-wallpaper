@@ -12,6 +12,7 @@
      build(B)        B.grid(vs,{floorY}) -> Grid, B.heightfield({...}), B.plane(x0,x1,z0,z1,y,hex)
      camera          {pos:[x,y,z], target:[x,y,z], fov, yawSway, riseSway}
      water           {y, rects:[[x0,z0,x1,z1]], deep, shallow, refl, clarity, steep, len, dir, distort, swell, foam, segs}
+                     chop (0..1, sharper crests), sea:{caps, streaks, sss, surf:[[x,z,r,amount],...]} (open sea, opt-in)
      fog             {near, far}
      sun             {yaw}               extra rotation of the sun path (radians)
      shadow          {center:[x,y,z], r}  area that receives sun shadows
@@ -397,18 +398,22 @@ var SKY_FS=[
 '  float cv=smoothstep(0.62-uDeck*0.55,0.95-uDeck*0.45,n)*smoothstep(-0.02,0.1,dn.y);col=mix(col,uDeckCol*(0.85+0.3*n),cv*min(1.0,uDeck*1.15));}',
 ' col+=vec3(0.75,0.8,0.95)*uFlash*0.8;gl_FragColor=vec4(col,1.0);}'].join('\n');
 var WATER_VS=[
-'uniform mat4 uTexMat;uniform float uTime,uSwell,uAmpSum;uniform vec4 uWv[12];uniform float uWo[12];',
+'uniform mat4 uTexMat;uniform float uTime,uSwell,uAmpSum,uChop;uniform vec4 uWv[12];uniform float uWo[12];',
 'varying vec3 vW;varying vec4 vR;varying float vH;',
-'void main(){vec4 w=modelMatrix*vec4(position,1.0);float h=0.0;',
-' if(uSwell>0.0){for(int i=0;i<4;i++){vec4 q=uWv[i];h+=(q.w)*sin(dot(q.xy,w.xz)*q.z-uWo[i]*uTime);}w.y+=h*uSwell;}',
+'void main(){vec4 w=modelMatrix*vec4(position,1.0);float h=0.0;vec2 dx=vec2(0.0);',
+' if(uSwell>0.0){for(int i=0;i<4;i++){vec4 q=uWv[i];float ph=dot(q.xy,w.xz)*q.z-uWo[i]*uTime;h+=(q.w)*sin(ph);dx-=q.xy*(q.w*cos(ph));}w.y+=h*uSwell;w.xz+=dx*uChop*uSwell;}',
 ' vH=h/max(uAmpSum,0.0001);vW=w.xyz;vR=uTexMat*w;gl_Position=projectionMatrix*viewMatrix*w;}'].join('\n');
 var WATER_FS=[
 'uniform sampler2D tRefl;uniform float uTime,uRefl,uClarity,uDist,uFogN,uFogF,uFoam,uLight,uSunI,uSwell;',
 'uniform vec3 uDeep,uShallow,uSunDir,uSunCol,uFog;uniform vec4 uWv[12];uniform float uWo[12];',
+'uniform float uSea,uCaps,uStreak;uniform vec2 uSeaWind;uniform vec3 uSSS;uniform vec4 uSurf[4];',
 'varying vec3 vW;varying vec4 vR;varying float vH;',
+'float wh2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+'float wvn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(wh2(i),wh2(i+vec2(1.0,0.0)),f.x),mix(wh2(i+vec2(0.0,1.0)),wh2(i+vec2(1.0,1.0)),f.x),f.y);}',
+'float wfbm(vec2 p){return 0.5*wvn(p)+0.3*wvn(p*2.1+3.1)+0.2*wvn(p*4.3+7.7);}',
 'void main(){vec2 g=vec2(0.0);',
 ' for(int i=0;i<12;i++){vec4 q=uWv[i];float sc=(i<4)?max(uSwell,1.0):1.0;g+=q.xy*(q.w*q.z*sc*cos(dot(q.xy,vW.xz)*q.z-uWo[i]*uTime));}',
-' vec3 n=normalize(vec3(-g.x,1.0,-g.y));vec3 V=normalize(cameraPosition-vW);float NdV=max(dot(n,V),0.0);',
+' vec3 n=normalize(vec3(-g.x,1.0,-g.y));if(uSea>0.0){vec2 q=vW.xz*0.45+vec2(vH*0.9,-vH*0.6);float n0=wfbm(q);n=normalize(n+vec3(n0-wfbm(q+vec2(0.08,0.0)),0.0,n0-wfbm(q+vec2(0.0,0.08)))*5.0);}vec3 V=normalize(cameraPosition-vW);float NdV=max(dot(n,V),0.0);',
 ' float F=0.02+0.98*pow(1.0-NdV,5.0);',
 ' vec2 uv=vR.xy/vR.w+n.xz*uDist;vec3 refl=texture2D(tRefl,clamp(uv,0.001,0.999)).rgb;',
 ' vec3 body=mix(uShallow,uDeep,clamp(0.25+0.75*(1.0-NdV),0.0,1.0))*uLight;',
@@ -416,6 +421,15 @@ var WATER_FS=[
 ' vec3 Rv=reflect(-V,n);float sp=pow(max(dot(Rv,uSunDir),0.0),350.0)*uSunI;float sp2=pow(max(dot(Rv,uSunDir),0.0),40.0)*uSunI*0.12;',
 ' col+=uSunCol*(sp*3.0+sp2);',
 ' float fo=uFoam*smoothstep(0.35,0.9,vH)+uFoam*0.25*smoothstep(0.55,1.0,length(g));col=mix(col,vec3(0.86,0.9,0.92)*max(uLight,0.25),clamp(fo,0.0,0.85));',
+/* the open sea (opt-in): green light through the crests, whitecaps breaking along them, foam streaks lying along the
+   wind (fixed on the surface, so the swell passes under them), surf round rocks; all from the looping swell phase */
+' if(uSea>0.0){float cr=smoothstep(0.1,0.9,vH);col+=uSSS*cr*(0.35+0.65*(1.0-NdV))*uLight;',
+'  vec2 wd=uSeaWind,pa=vec2(dot(vW.xz,wd),dot(vW.xz,vec2(-wd.y,wd.x)));',
+'  float caps=uCaps*smoothstep(0.5,0.85,vH+0.5*(wfbm(vW.xz*0.11)-0.5));',
+'  float st=wvn(vec2(pa.x*0.03,pa.y*0.9))*wvn(vec2(pa.x*0.08,pa.y*1.7+3.0))*wfbm(vW.xz*0.35);',
+'  float stk=uStreak*smoothstep(0.16,0.32,st)*smoothstep(0.42,0.7,wfbm(vW.xz*0.018+5.0))*(0.35+0.65*smoothstep(-0.4,0.5,vH));',
+'  float sf=0.0;for(int i=0;i<4;i++){vec4 s=uSurf[i];if(s.w>0.0){float d=length(vW.xz-s.xy)-s.z;sf=max(sf,s.w*(1.0-smoothstep(0.0,6.0+3.0*vH,d))*(0.45+0.55*wfbm(vW.xz*0.4+vH*1.7)));}}',
+'  float sea=clamp(caps+stk+sf,0.0,0.95);col=mix(col,vec3(0.84,0.88,0.89)*max(uLight,0.25),sea);fo+=sea;}',
 ' float d=length(cameraPosition-vW);float f=smoothstep(uFogN,uFogF,d);col=mix(col,uFog,f);',
 ' float a=clamp(mix(uClarity,1.0,F)+sp+fo,0.0,1.0);a=mix(a,1.0,f);gl_FragColor=vec4(col,a);}'].join('\n');
 var FALL_FS=[
@@ -619,7 +633,10 @@ W.start=function(cfg){
       uniforms:{tRefl:{value:null},uTexMat:{value:new T.Matrix4()},uTime:{value:0},uRefl:{value:WA.refl!=null?WA.refl:1},uClarity:{value:WA.clarity!=null?WA.clarity:0.85},
         uDist:{value:WA.distort!=null?WA.distort:0.035},uFogN:{value:0},uFogF:{value:1},uFoam:{value:WA.foam||0},uLight:{value:1},uSunI:{value:1},uSwell:{value:WA.swell||0},uAmpSum:{value:ampSum},
         uDeep:{value:new T.Color(WA.deep!=null?WA.deep:0x0f3a44)},uShallow:{value:new T.Color(WA.shallow!=null?WA.shallow:0x2f7a78)},uSunDir:{value:new T.Vector3()},uSunCol:{value:new T.Color()},uFog:{value:new T.Color()},
-        uWv:{value:wv},uWo:{value:wo}}});
+        uWv:{value:wv},uWo:{value:wo},uChop:{value:WA.chop||0},
+        uSea:{value:WA.sea?1:0},uCaps:{value:WA.sea&&WA.sea.caps||0},uStreak:{value:WA.sea&&WA.sea.streaks||0},uSSS:{value:new T.Color(WA.sea&&WA.sea.sss!=null?WA.sea.sss:0)},
+        uSeaWind:{value:new T.Vector2(Math.cos(dir),Math.sin(dir))},
+        uSurf:{value:[0,1,2,3].map(function(i){var q=WA.sea&&WA.sea.surf&&WA.sea.surf[i];return q?new T.Vector4(q[0],q[1],q[2],q[3]):new T.Vector4(0,0,0,0);})}}});
     water=new T.Group();
     (WA.rects||[[-3000,-3000,3000,3000]]).forEach(function(r){var segs=WA.swell?Math.min(256,Math.ceil(Math.max(r[2]-r[0],r[3]-r[1])/(WA.segs||2))):1;
       var g=new T.PlaneGeometry(r[2]-r[0],r[3]-r[1],segs,segs);g.rotateX(-Math.PI/2);var m=new T.Mesh(g,waterMat);m.position.set((r[0]+r[2])/2,WA.y,(r[1]+r[3])/2);m.renderOrder=2;water.add(m);});
@@ -653,7 +670,7 @@ W.start=function(cfg){
      farthest first, so the soft edges blend in the right order. Colours come from setEnv. */
   var cloudU=null;
   if(CL){var cr=rng(CL.seed||11),cy=CL.y||[95,165],cz=CL.z||[-420,-100],sz=CL.size||1,CELL=(CL.cell||4.5)*sz,PUFF=[];
-    for(var ci=0;ci<(CL.n||11);ci++){var cl={x:cr()*SPAN-SPAN/2,y:cy[0]+cr()*(cy[1]-cy[0]),z:cz[0]+cr()*(cz[1]-cz[0])},nl=3+Math.floor(cr()*4),top=0;
+    for(var ci=0;ci<(CL.n!=null?CL.n:11);ci++){var cl={x:cr()*SPAN-SPAN/2,y:cy[0]+cr()*(cy[1]-cy[0]),z:cz[0]+cr()*(cz[1]-cz[0])},nl=3+Math.floor(cr()*4),top=0;
       for(var li=0;li<nl;li++){var lx=((li-(nl-1)/2)*(1.5+cr()*0.9)+(cr()-0.5))*CELL,lz=(cr()-0.5)*1.8*CELL,lr=(1.5+cr()*1.6)*CELL,lh=(1.1+cr()*1.5)*CELL*0.8;
         for(var pi=0;pi<7;pi++){var a=cr()*6.283,rr=Math.sqrt(cr())*lr*0.85,py=(0.15+cr()*0.85)*lh,pr=lr*(0.62+cr()*0.4)*(1-0.3*py/lh);
           PUFF.push([cl.x,cl.y,cl.z,lx+Math.cos(a)*rr,py,lz+Math.sin(a)*rr*0.7,pr]);top=Math.max(top,py+pr);}}
@@ -898,7 +915,9 @@ W.start=function(cfg){
     waterfall:function(o){var g=new T.PlaneGeometry(o.width,o.top-o.bottom,1,1);var m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
         uniforms:{uTime:{value:0},uLight:{value:1}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:FALL_FS});
       timeUs.push(m.uniforms);var me=new T.Mesh(g,m);me.position.set(o.x,(o.top+o.bottom)/2,o.z);me.rotation.y=o.rot||0;me.renderOrder=3;scene.add(me);return me;},
-    timeUniforms:timeUs};
+    timeUniforms:timeUs,
+    /* the swell's height at (x,z) at loop time t (as the water draws it; before any chop) */
+    waveAt:function(x,z,t){if(!WA||!WA.swell)return 0;var h=0,tw=((t%60)+60)%60;for(var i=0;i<4;i++){var q=wv[i];h+=q.w*Math.sin((q.x*x+q.y*z)*q.z-wo[i]*tw);}return h*WA.swell;}};
   var extra=cfg.extras?cfg.extras(E):null;
   finishIndex();
 
@@ -959,7 +978,7 @@ W.start=function(cfg){
       wu.uLight.value=(0.35+hi*0.9+si*Math.max(sunDir.y,0)*0.6+0.05)*(1-0.45*night);wu.uFog.value.copy(scene.fog.color);wu.uFogN.value=scene.fog.near;wu.uFogF.value=scene.fog.far;}
     if(lamps){lamps.material.opacity=Math.max(night,storm*0.8)*0.95*(LA.flicker?0.82+0.18*hash3(Math.floor(performance.now()/90),3,1):1);lamps.visible=lamps.material.opacity>0.01;}
     if(cloudU){var dayK=1-night;cloudU.uBase.value.setHex(storm?(CL.stormColor||0x7d838c):(CL.color||0xffffff));
-      cloudU.uSun.value.copy(sunC).multiplyScalar(si*0.95);cloudU.uAmb.value.copy(hemi.color).multiplyScalar(hemi.intensity*0.8);cloudU.uSunDir.value.copy(sunDir);
+      cloudU.uSun.value.copy(sunC).multiplyScalar(si*0.95*(CL.lit!=null?CL.lit:1));cloudU.uAmb.value.copy(hemi.color).multiplyScalar(hemi.intensity*0.8);cloudU.uSunDir.value.copy(sunDir);
       cloudU.uLift.value=0.04+0.22*dayK*(1-storm*0.5);cloudU.uFogC.value.copy(scene.fog.color);cloudU.uFogN.value=scene.fog.near;cloudU.uFogF.value=scene.fog.far*1.15;}
     /* the overcast deck in the sky: storms and grey days (cfg.clouds.deck, or the storm's own level) */
     u.uDeck.value=DECK;u.uDeckCol.value.copy(storm?tmpC.setHex(CL&&CL.stormColor||0x7d838c):tmpC.setRGB(0.86,0.88,0.9)).multiplyScalar(0.3+hi*0.95).lerp(MOONGROUND,0.5*night);
