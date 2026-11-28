@@ -26,9 +26,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         popover.behavior = .transient
         popover.animates = true
-        popover.contentViewController = NSHostingController(
+        let panel = NSHostingController(
             rootView: PopoverView(openGallery: { [weak self] in self?.popover.close(); self?.showGallery() })
                 .environmentObject(store).environmentObject(updater))
+        // The popover sizes itself from the panel's content. Without this the panel's window came up taller than its
+        // place under the menu bar allowed, its top under the menu bar, and grew upwards when something was added.
+        panel.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = panel
 
         let wc = NSWorkspace.shared.notificationCenter
         wc.addObserver(self, selector: #selector(sleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
