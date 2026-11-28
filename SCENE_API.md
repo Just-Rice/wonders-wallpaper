@@ -150,3 +150,12 @@ Measured in headless Chrome at 1920×1080, live mode, all 13 scenes together: me
 - A water level that changes with the season must still keep every block face out of the water's plane (Yosemite's
   spring river is at 0.55, between faces at 0.5 and 0.6); check with the magenta water test.
 - Stills of a seasonal scene: `NAMED=1 EXTRA='&season=winter' tools/stills.sh ...` (named times follow each season).
+
+### Soft clouds (engine v2.6, 0.6.0)
+
+Clouds are soft cumulus now instead of voxel blocks: clusters of round puffs, sunlit on top and grey underneath, with
+flat bases, fading into the haze, drifting in the shader (no per-frame work). The keys are unchanged
+(`clouds:{n, y, z, span, size, seed, color, stormColor}`); `deck` (0..1) adds an overcast layer to the sky, and by
+default follows the storm level, so stormy and grey-season skies are overcast instead of piled with clouds.
+Measured on the Great Wall in summer (38 clouds) against 0.5.1's voxel clouds, three runs each in headless Chrome:
+GPU power 0.51 W → 0.56 W on average, inside the run-to-run spread (0.48–0.61 W); memory, CPU and frame rate the same.

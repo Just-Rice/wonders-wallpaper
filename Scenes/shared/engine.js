@@ -6,7 +6,7 @@
      - sky, sun and moon on the clock, stars, optional aurora and storm
      - sun shadows (re-rendered only when the sun has moved)
      - reflective water: real planar reflections, smooth moving waves, fresnel, sun glints, optional swell
-     - voxel clouds, circling birds (fly in from the sides, spread at random around the ring), night lamps
+     - soft clouds (and an overcast deck for storms), circling birds (fly in from the sides, spread at random around the ring), night lamps
      - the host interface the app calls (window.WallpaperScene, see SCENE_API.md) and live / loop / still modes
    cfg keys (all optional except build and camera):
      build(B)        B.grid(vs,{floorY}) -> Grid, B.heightfield({...}), B.plane(x0,x1,z0,z1,y,hex)
@@ -16,7 +16,7 @@
      sun             {yaw}               extra rotation of the sun path (radians)
      shadow          {center:[x,y,z], r}  area that receives sun shadows
      birds           {kind, pattern, n, center:[x,z], ringR, ringH, spreadR, spreadH, scale, rz, storm, wind} or null (see the birds section)
-     clouds          {n, y:[a,b], z:[a,b], span, size, seed} or null
+     clouds          {n, y:[a,b], z:[a,b], span, size, seed, color, stormColor, deck} or null (deck 0..1: overcast; default the storm level)
      lamps           {pts:[[x,y,z]], color, size, flicker}
      storm           {level, rain:{center:[x,y,z], size:[w,h,d]}, lightning:true}
      snow            {n, center:[x,y,z], size:[w,h,d], flake, sway}   falling snow
@@ -378,6 +378,9 @@ W.place=function(g,draw,opt){opt=opt||{};var s=g.vs,t=new Grid(s),gap=opt.gap==n
 var SKY_FS=[
 'uniform vec3 uZen,uHor,uSunCol,uSunDir,uMoonDir;uniform float uNight,uAurora,uTime,uStorm,uFlash;varying vec3 vDir;',
 'float hs(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}',
+'uniform float uDeck;uniform vec3 uDeckCol;',
+'float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+'float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+1.0),f.x),f.y);}',
 'void main(){vec3 d=normalize(vDir);d.y=abs(d.y);float h=pow(clamp(d.y,0.0,1.0),0.45);vec3 col=mix(uHor,uZen,h);',
 ' float clear=(1.0-uStorm)*(1.0-uStorm);float sd=max(dot(d,uSunDir),0.0);float up=smoothstep(-0.12,0.05,uSunDir.y);',
 ' col+=uSunCol*(pow(sd,6.0)*0.28+pow(sd,60.0)*0.5)*up*(1.0-0.6*h)*clear;',
@@ -390,6 +393,8 @@ var SKY_FS=[
 '  float c1=0.5+0.5*sin(az*5.0+sin(az*2.3+uTime*w)*2.5+uTime*w);float c2=0.5+0.5*sin(az*11.0-uTime*w*2.0+c1*2.5);',
 '  float band=smoothstep(0.05,0.17,d.y)*smoothstep(0.62,0.26,d.y)*(0.55*c1+0.45*c2)*smoothstep(-0.3,0.6,-d.z+0.25);',
 '  vec3 ac=mix(vec3(0.15,1.0,0.55),vec3(0.55,0.25,0.95),smoothstep(0.22,0.5,d.y));col+=ac*band*band*1.2*uAurora*uNight;}',
+' if(uDeck>0.0){vec3 dn=normalize(vDir);vec2 q=dn.xz/(max(dn.y,0.0)+0.06)*1.8;float n=0.0,am=0.5;for(int i=0;i<4;i++){n+=am*vn(q);q=q*2.03+vec2(1.7,9.2);am*=0.5;}',
+'  float cv=smoothstep(0.62-uDeck*0.55,0.95-uDeck*0.45,n)*smoothstep(-0.02,0.1,dn.y);col=mix(col,uDeckCol*(0.85+0.3*n),cv*min(1.0,uDeck*1.15));}',
 ' col+=vec3(0.75,0.8,0.95)*uFlash*0.8;gl_FragColor=vec4(col,1.0);}'].join('\n');
 var WATER_VS=[
 'uniform mat4 uTexMat;uniform float uTime,uSwell,uAmpSum;uniform vec4 uWv[12];uniform float uWo[12];',
@@ -597,7 +602,7 @@ W.start=function(cfg){
   /* -------- sky -------- */
   var skyMat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,fog:false,
     uniforms:{uZen:{value:new T.Color()},uHor:{value:new T.Color()},uSunCol:{value:new T.Color()},uSunDir:{value:new T.Vector3(0,1,0)},uMoonDir:{value:new T.Vector3(0,1,0)},
-      uNight:{value:0},uAurora:{value:cfg.aurora?1:0},uTime:{value:0},uStorm:{value:0},uFlash:{value:0}},
+      uNight:{value:0},uAurora:{value:cfg.aurora?1:0},uTime:{value:0},uStorm:{value:0},uFlash:{value:0},uDeck:{value:0},uDeckCol:{value:new T.Color()}},
     vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:SKY_FS});
   var sky=new T.Mesh(new T.SphereGeometry(3000,32,20),skyMat);sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
 
@@ -642,21 +647,41 @@ W.start=function(cfg){
 
   /* -------- clouds -------- */
   var CL=cfg.clouds===null?null:(cfg.clouds||{}),clouds=[],cloudMesh=null,SPAN=CL&&CL.span||1100,cloudParts=0;
-  /* puffy voxel cumulus: a few lumps of blocks with a flat base, each block CELL wide. The material is lifted by an
-     emissive term in setEnv() so the undersides stay soft instead of going grey. */
-  if(CL){var cr=rng(CL.seed||11),cy=CL.y||[95,165],cz=CL.z||[-420,-100],sz=CL.size||1,CELL=(CL.cell||4.5)*sz;
-    for(var ci=0;ci<(CL.n||11);ci++){var cl={x:cr()*SPAN-SPAN/2,y:cy[0]+cr()*(cy[1]-cy[0]),z:cz[0]+cr()*(cz[1]-cz[0]),parts:[]},nl=3+Math.floor(cr()*4),lumps=[],seen={};
-      for(var li=0;li<nl;li++)lumps.push({x:(li-(nl-1)/2)*(1.5+cr()*0.9)+(cr()-0.5),z:(cr()-0.5)*1.8,r:1.5+cr()*1.6,h:1.1+cr()*1.5});
-      lumps.forEach(function(L){var R=Math.ceil(L.r)+1,H=Math.ceil(L.h)+1;
-        for(var a=-R;a<=R;a++)for(var b=0;b<=H;b++)for(var c=-R;c<=R;c++){var ix=Math.round(L.x)+a,iz=Math.round(L.z)+c,dx=ix-L.x,dz=iz-L.z,d=(dx*dx+dz*dz)/(L.r*L.r)+(b*b)/(L.h*L.h);
-          if(d<=1+0.45*(cr()-0.5))seen[ix+','+b+','+iz]=[ix,b,iz];}});
-      Object.keys(seen).forEach(function(k){var q=seen[k];cl.parts.push({dx:q[0]*CELL,dy:q[1]*CELL*0.8,dz:q[2]*CELL,sx:CELL,sy:CELL*0.8,sz:CELL});});
-      cloudParts+=cl.parts.length;clouds.push(cl);}
-    cloudMesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial({color:CL.color||0xffffff}),cloudParts);cloudMesh.frustumCulled=false;scene.add(cloudMesh);}
-  var _m=new T.Matrix4(),cxOff=CL&&CL.x||0;
-  function placeClouds(drift){if(!cloudMesh)return;var n=0;for(var i=0;i<clouds.length;i++){var c=clouds[i],bx=((c.x+drift+SPAN/2)%SPAN+SPAN)%SPAN-SPAN/2+cxOff;
-    for(var k=0;k<c.parts.length;k++){var p=c.parts[k];_m.makeScale(p.sx,p.sy,p.sz);_m.setPosition(bx+p.dx,c.y+p.dy,c.z+p.dz);cloudMesh.setMatrixAt(n++,_m);}}
-    cloudMesh.instanceMatrix.needsUpdate=true;}
+  /* soft cumulus (0.6.0, replacing the voxel blocks): each cloud is a few lumps, each lump a cluster of soft round puffs,
+     drawn as camera-facing discs shaded like spheres: sunlit on top, grey underneath, a flat base, fading into the haze.
+     One draw call for all of them; they drift in the shader (no per-frame work), wrapping round SPAN. The puffs are drawn
+     farthest first, so the soft edges blend in the right order. Colours come from setEnv. */
+  var cloudU=null;
+  if(CL){var cr=rng(CL.seed||11),cy=CL.y||[95,165],cz=CL.z||[-420,-100],sz=CL.size||1,CELL=(CL.cell||4.5)*sz,PUFF=[];
+    for(var ci=0;ci<(CL.n||11);ci++){var cl={x:cr()*SPAN-SPAN/2,y:cy[0]+cr()*(cy[1]-cy[0]),z:cz[0]+cr()*(cz[1]-cz[0])},nl=3+Math.floor(cr()*4),top=0;
+      for(var li=0;li<nl;li++){var lx=((li-(nl-1)/2)*(1.5+cr()*0.9)+(cr()-0.5))*CELL,lz=(cr()-0.5)*1.8*CELL,lr=(1.5+cr()*1.6)*CELL,lh=(1.1+cr()*1.5)*CELL*0.8;
+        for(var pi=0;pi<7;pi++){var a=cr()*6.283,rr=Math.sqrt(cr())*lr*0.85,py=(0.15+cr()*0.85)*lh,pr=lr*(0.62+cr()*0.4)*(1-0.3*py/lh);
+          PUFF.push([cl.x,cl.y,cl.z,lx+Math.cos(a)*rr,py,lz+Math.sin(a)*rr*0.7,pr]);top=Math.max(top,py+pr);}}
+      for(var pj=PUFF.length-nl*7;pj<PUFF.length;pj++)PUFF[pj].push(top);clouds.push(cl);}
+    cloudParts=PUFF.length;
+    PUFF.sort(function(p,q){var a=Math.hypot(p[0]+p[3]-camPos.x,p[1]+p[4]-camPos.y,p[2]+p[5]-camPos.z),b=Math.hypot(q[0]+q[3]-camPos.x,q[1]+q[4]-camPos.y,q[2]+q[5]-camPos.z);return b-a;});
+    var cg=new T.InstancedBufferGeometry(),pq=new T.PlaneGeometry(1,1),iP=new Float32Array(cloudParts*4),iC=new Float32Array(cloudParts*4);
+    cg.index=pq.index;cg.setAttribute('position',pq.attributes.position);
+    PUFF.forEach(function(p,k){iP[k*4]=p[3];iP[k*4+1]=p[4];iP[k*4+2]=p[5];iP[k*4+3]=p[6];iC[k*4]=p[0];iC[k*4+1]=p[1];iC[k*4+2]=p[2];iC[k*4+3]=p[7];});
+    cg.setAttribute('iPuff',new T.InstancedBufferAttribute(iP,4));cg.setAttribute('iCloud',new T.InstancedBufferAttribute(iC,4));cg.instanceCount=cloudParts;
+    cloudU={uDrift:{value:0},uSpan:{value:SPAN},uOffX:{value:CL.x||0},uBase:{value:new T.Color(CL.color||0xffffff)},uAmb:{value:new T.Color()},uSun:{value:new T.Color()},
+      uSunDir:{value:new T.Vector3(0,1,0)},uLift:{value:0.3},uFogC:{value:new T.Color()},uFogN:{value:1},uFogF:{value:2}};
+    var cmat=new T.ShaderMaterial({uniforms:cloudU,transparent:true,depthWrite:false,fog:false,
+      vertexShader:['attribute vec4 iPuff;attribute vec4 iCloud;uniform float uDrift,uSpan,uOffX;',
+        'varying vec2 vUv;varying float vH,vFog,vY,vBaseY,vR2;varying vec3 vR,vU,vB;',
+        'void main(){float bx=mod(iCloud.x+uDrift+uSpan*0.5,uSpan)-uSpan*0.5+uOffX;vec3 c=vec3(bx+iPuff.x,iCloud.y+iPuff.y,iCloud.z+iPuff.z);',
+        ' vR=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);vU=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vB=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);',
+        ' vec2 q=position.xy*2.0;vUv=q;float R=iPuff.w;vec4 mv=viewMatrix*vec4(c,1.0);mv.xy+=q*R;',
+        ' vY=c.y+(vR.y*q.x+vU.y*q.y)*R;vBaseY=iCloud.y;vR2=R;vH=clamp((vY-iCloud.y)/max(iCloud.w,1.0),0.0,1.0);vFog=-mv.z;gl_Position=projectionMatrix*mv;}'].join('\n'),
+      fragmentShader:['uniform vec3 uBase,uAmb,uSun,uSunDir,uFogC;uniform float uLift,uFogN,uFogF;',
+        'varying vec2 vUv;varying float vH,vFog,vY,vBaseY,vR2;varying vec3 vR,vU,vB;',
+        'void main(){float d2=dot(vUv,vUv);if(d2>1.0)discard;',
+        ' float a=smoothstep(1.0,0.45,sqrt(d2))*smoothstep(vBaseY-vR2*0.05,vBaseY+vR2*0.35,vY);if(a<0.004)discard;',
+        ' vec3 n=normalize(vR*vUv.x+vU*vUv.y+vB*sqrt(1.0-d2));float s=max(dot(n,uSunDir),0.0)*mix(0.35,1.0,vH);',
+        ' vec3 col=uBase*(uAmb*(0.62+0.38*n.y)*mix(0.72,1.0,vH)+uSun*s+uLift);',
+        ' col=mix(col,uFogC,smoothstep(uFogN,uFogF,vFog));gl_FragColor=vec4(col,a);}'].join('\n')});
+    cloudMesh=new T.Mesh(cg,cmat);cloudMesh.frustumCulled=false;scene.add(cloudMesh);}
+  function placeClouds(drift){if(cloudU)cloudU.uDrift.value=drift;}
 
   /* -------- birds --------
      Seven species built from small boxes (a body, wings in two panels that flap and fold, a tail that twists in turns),
@@ -889,6 +914,7 @@ W.start=function(cfg){
   var sunDir=new T.Vector3(),moonDir=new T.Vector3(),zen=new T.Color(),hor=new T.Color(),sunC=new T.Color(),WHITE=new T.Color(1,1,1),GREY=new T.Color(0x5a616c),tmpC=new T.Color();
   var MOONSKY=new T.Color(0.62,0.74,1.0),MOONGROUND=new T.Color(0.2,0.25,0.38);
   var night=0,glow=0,sunYaw=camYaw+((cfg.sun&&cfg.sun.yaw)||0),storm=ST_?(ST_.level||0.85):0,lastShadow=new T.Vector3(),shadowAge=1e9,env={};
+  var DECK=(CL&&CL.deck!=null)?CL.deck:storm*0.95;   /* how overcast the sky is: storms are, unless the scene says */
   var SUNC=cfg.sun||{},SKYC=cfg.sky||{};
   /* The engine's day is an arc: the sun rises at 6, is highest at 12 and sets at 18 (arc hours); colours, golden-hour
      tints and loopHour are all set on it. A scene that called W.season gets the real sun for its place and day: the
@@ -932,7 +958,11 @@ W.start=function(cfg){
     if(waterMat){var wu=waterMat.uniforms;wu.uSunDir.value.copy(sunDir);wu.uSunCol.value.copy(sunC);wu.uSunI.value=smoothSun(e)*(1-storm*0.9);
       wu.uLight.value=(0.35+hi*0.9+si*Math.max(sunDir.y,0)*0.6+0.05)*(1-0.45*night);wu.uFog.value.copy(scene.fog.color);wu.uFogN.value=scene.fog.near;wu.uFogF.value=scene.fog.far;}
     if(lamps){lamps.material.opacity=Math.max(night,storm*0.8)*0.95*(LA.flicker?0.82+0.18*hash3(Math.floor(performance.now()/90),3,1):1);lamps.visible=lamps.material.opacity>0.01;}
-    if(cloudMesh){var cm=cloudMesh.material,dayK=1-night;if(storm)cm.color.setHex(CL.stormColor||0x7d838c);else cm.color.setRGB(1,1,1).lerp(sunC,0.35*low);cm.emissive.copy(cm.color).multiplyScalar(0.5*dayK*(1-storm*0.45));}
+    if(cloudU){var dayK=1-night;cloudU.uBase.value.setHex(storm?(CL.stormColor||0x7d838c):(CL.color||0xffffff));
+      cloudU.uSun.value.copy(sunC).multiplyScalar(si*0.95);cloudU.uAmb.value.copy(hemi.color).multiplyScalar(hemi.intensity*0.8);cloudU.uSunDir.value.copy(sunDir);
+      cloudU.uLift.value=0.04+0.22*dayK*(1-storm*0.5);cloudU.uFogC.value.copy(scene.fog.color);cloudU.uFogN.value=scene.fog.near;cloudU.uFogF.value=scene.fog.far*1.15;}
+    /* the overcast deck in the sky: storms and grey days (cfg.clouds.deck, or the storm's own level) */
+    u.uDeck.value=DECK;u.uDeckCol.value.copy(storm?tmpC.setHex(CL&&CL.stormColor||0x7d838c):tmpC.setRGB(0.86,0.88,0.9)).multiplyScalar(0.3+hi*0.95).lerp(MOONGROUND,0.5*night);
     if(rain)rain.material.uniforms.uLight.value=0.4+hi;
     if(snow)snow.material.uniforms.uLight.value=Math.min(1.1,0.35+hi*0.9+si*0.3);
     timeUs.forEach(function(tu){tu.uLight.value=0.35+hi+si*0.4;});
