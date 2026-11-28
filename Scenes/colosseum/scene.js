@@ -21,7 +21,7 @@ var P=W.pal({
   trav:[0xdccdb2,0.06],trav2:[0xcfbfa2,0.06],travD:[0xa3927a,0.07],brick:[0xb39474,0.08],brick2:[0x9a7d62,0.08],marble:[0xe8e2d4,0.04],
   glowS:[0x655140,0.06,1],revS:[0x8a7a60,0.06,1],travM:[0xbdac8e,0.07],travL:[0xeadfc8,0.05],soot:[0x9a8f7c,0.08],brickA:[0xa98568,0.07],brickB:[0x9c785c,0.07],brickC:[0xb89174,0.07],
   dirt:[0x8d7258,0.1],plank:[0x7a5838,0.08],grassT:[0x6e8a48,0.12],pave:[0xb9ab90,0.08],gr1:[0xd9c08e,0.06],gr2:[0xc9ac7c,0.06],gr3:[0xe4d0a4,0.06],lawn:[by({autumn:0x6f8f45,spring:0x6e9c44,summer:0xa8975a,winter:0x648c42}),0.12],lawn2:[by({autumn:0x5f8039,spring:0x5e8c3a,summer:0x9a874e,winter:0x557d38}),0.12],dark:[0x3a332c,0.04],
-  roofT:[0xb5653f,0.1],roofT2:[0xa45736,0.1],wallC:[0xdcc9a6,0.08],wallC2:[0xcfb68e,0.08],win:[0xb8966a,0.06,1],
+  roofT:[0xb5653f,0.1],roofT2:[0xa45736,0.1],wallC:[0xdcc9a6,0.08],wallC2:[0xcfb68e,0.08],wallO:[0xd2a66c,0.07],wallR:[0xb8694c,0.07],win:[0xb8966a,0.06,1],winD:[0x9c8a70,0.06],
   pine:[0x3f5f33,0.14],pine2:[0x4d6e3a,0.14],trunk:[0x6a5038,0.08],oak:[0x344f2c,0.12],oak2:[0x40593a,0.12],twig:[0x5f4b38,0.08],
   tufa:[0xa29581,0.08],tufa2:[0x8c7f6c,0.08],tufa3:[0xb5a68d,0.07],tufaD:[0x6f6555,0.06],
   leafR:[by({autumn:0x8f9443,spring:0x7cab4c,summer:0x6e9442,winter:0x6e9442}),0.13],leafR2:[by({autumn:0x6f7f3a,spring:0x6a9840,summer:0x5f843a,winter:0x5f843a}),0.13],grass:[by({autumn:0x6d8a4a,spring:0x6c9446,summer:0x9c8e58,winter:0x648a46}),0.12]});
@@ -154,11 +154,22 @@ W.start({
     B.plane(-3000,3000,-3000,3000,-0.02,by({autumn:0x6d8a4a,spring:0x6c9446,summer:0x9c8e58,winter:0x648a46}));
     /* Rome beyond, on the Oppian and Esquiline hills rising behind the Colosseum: blocks of buildings, lit windows at night */
     function lift(x,z){return 14*W.sm(330,560,local(x,z)[0]);}
-    B.heightfield({x0:-900,z0:-900,nx:300,nz:300,cell:6,step:3,mask:function(x,z){return Math.hypot(x/1.2,z)>230&&local(x,z)[0]>270&&Math.hypot(x,z)<900;},
+    function nearCity(x,z){var s=local(x,z)[0];return s<720;}
+    B.heightfield({x0:-900,z0:-900,nx:300,nz:300,cell:6,step:3,mask:function(x,z){return Math.hypot(x/1.2,z)>230&&local(x,z)[0]>270&&!nearCity(x,z)&&Math.hypot(x,z)<900;},
       h:function(x,z){var b=lift(x,z),bx=((x%22)+22)%22,bz=((z%22)+22)%22;if(bx<4||bz<4)return b;var hh=W.hash(Math.floor(x/22),3,Math.floor(z/22));
         var park=W.fbm(x*0.004,z*0.004,2,7)>0.62;return b+(park?(W.hash(Math.floor(x/4),5,Math.floor(z/4))>0.5?3:0):5+Math.floor(hh*4)*3);},
       top:function(x,z,y){var yy=y-lift(x,z);if(yy<1)return P.grass;if(yy<4)return P.pine;return W.hash(Math.floor(x/22),7,Math.floor(z/22))>0.4?P.roofT:P.roofT2;},
       side:function(x,y,z){var yy=y-lift(x,z);if(yy<4&&yy>0.5&&W.hash(Math.floor(x/6),2,Math.floor(z/6))>0.7)return P.pine2;var w=W.hash(Math.floor(x/6),Math.floor(y/3),Math.floor(z/6));return w>0.78?P.win:(w>0.4?P.wallC:P.wallC2);},floor:-2});
+    /* the streets nearest the Colosseum in finer cells: storeys of windows, ochre and Roman-red walls, tiled roofs */
+    function blk(x,z){return[Math.floor(x/22),Math.floor(z/22)];}
+    B.heightfield({x0:-238,z0:-432,nx:396,nz:386,cell:1.5,step:1.5,mask:function(x,z){return Math.hypot(x/1.2,z)>230&&local(x,z)[0]>270&&nearCity(x,z);},
+      h:function(x,z){var b=lift(x,z),bx=((x%22)+22)%22,bz=((z%22)+22)%22;if(bx<4||bz<4)return b;var k=blk(x,z),hh=W.hash(k[0],3,k[1]);
+        if(W.fbm(x*0.004,z*0.004,2,7)>0.62)return b+(W.hash(Math.floor(x/4),5,Math.floor(z/4))>0.5?4.5:0);
+        var inner=bx>7&&bx<19&&bz>7&&bz<19;return b+(inner?3:6+Math.floor(hh*5)*3);},                     /* courtyards inside the blocks */
+      top:function(x,z,y){var yy=y-lift(x,z);if(yy<1)return W.hash(Math.floor(x/3),1,Math.floor(z/3))>0.5?P.pave:P.trav2;if(yy<5)return P.pine;var k=blk(x,z);return W.hash(k[0],7,k[1])>0.4?P.roofT:P.roofT2;},
+      side:function(x,y,z){var yy=y-lift(x,z),k=blk(x,z),hc=W.hash(k[0],8,k[1]);if(yy<4.5&&W.hash(Math.floor(x/4),5,Math.floor(z/4))>0.5&&W.fbm(x*0.004,z*0.004,2,7)>0.62)return P.pine2;
+        var fl=Math.floor(yy/1.5),col=Math.floor((x+z)/1.5);if(fl>=1&&(fl&1)&&!(col&1)){var lw=W.hash(col,fl,k[0]*31+k[1]);if(lw>0.12)return lw>0.55?P.win:P.winD;}
+        return hc>0.66?P.wallR:(hc>0.3?P.wallO:P.wallC);},floor:-2});
     var g=B.grid(0.5,{floorY:-3});
     g.fill(-A-1,A+1,-3,49,-BZ-1,BZ+1,colos);
     /* the outer wall all round where it stands (the far side is seen from inside), and the inner ring along the fallen
