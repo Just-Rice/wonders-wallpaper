@@ -1,13 +1,13 @@
-/* Colosseum, rebuilt in 0.4.1 after the Wikimedia photograph "Colosseum in Rome, Italy - April 2007" (warm light glowing
-   through the arches at dusk). Measured from the photo: three arcades of round arches (Doric, Ionic, Corinthian engaged
-   half-columns between them) plus an attic with square windows and mast corbels; the tiers are nearly equal in height
-   (about 10.4 units each, attic 10.7), separated by strongly projecting cornices; 80 bays round the oval; the outer wall
-   survives on the near-left and is broken away towards the right, showing the stepped inner ring. The outer facade is
-   built bay by bay in 1/4-unit blocks on the side facing the camera.
-   Second pass (0.4.2): pale travertine laid in ashlar courses with soot staining high up, round engaged columns with
-   capitals and bases, deep arches that read dark by day and glow at night, a taller attic with flat pilasters, windows
-   and mast corbels, the sloping brick buttress that props the broken end, and the exposed second ring as three storeys
-   of weathered travertine and tufa instead of red brick. The camera stands back so the whole oval fits, as in the photo. */
+/* Colosseum, from the Palatine (0.6.0), after the Wikimedia photograph "Colosseum from the Palatine Hill - Rome, Italy -
+   DSC01449" by Daderot (CC0). From the hill to the south-west you look across the side where the outer wall fell: the
+   inner ring's two storeys of arches in front, the surviving outer wall behind them seen from inside (its attic windows
+   open to the sky), the wall's west end standing full height at the left with its brick buttress, the east end's
+   sloping buttress three-quarters of the way across. Below: the Arch of Constantine seen from behind, holm oaks,
+   cypresses and umbrella pines on the slope, ruined tufa walls along the brow at the bottom of the picture, Rome beyond.
+   The camera was solved from the photo (the wall ends, the arch and the horizon at the same places across the oval).
+   The monument itself was rebuilt in 0.4.1/0.4.2 after "Colosseum in Rome, Italy - April 2007" (Diliff): three arcades
+   with engaged columns, an attic with windows and corbels, about 10.4 units per tier, 80 bays round the oval, pale
+   travertine in ashlar courses with soot high up; built bay by bay so its curved faces are flat. */
 (function(){
 var W=Wonder;
 /* ---- seasons (0.5.0), Rome (41.9 N):
@@ -19,34 +19,47 @@ var S=W.season(41.89),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
 function by(o){return o[S]!==undefined?o[S]:o.autumn;}
 var P=W.pal({
   trav:[0xdccdb2,0.06],trav2:[0xcfbfa2,0.06],travD:[0xa3927a,0.07],brick:[0xb39474,0.08],brick2:[0x9a7d62,0.08],marble:[0xe8e2d4,0.04],
-  glowS:[0x7a6248,0.06,1],revS:[0x8a7a60,0.06,1],travM:[0xbdac8e,0.07],travL:[0xeadfc8,0.05],soot:[0x9a8f7c,0.08],brickA:[0xa98568,0.07],brickB:[0x9c785c,0.07],brickC:[0xb89174,0.07],
+  glowS:[0x655140,0.06,1],revS:[0x8a7a60,0.06,1],travM:[0xbdac8e,0.07],travL:[0xeadfc8,0.05],soot:[0x9a8f7c,0.08],brickA:[0xa98568,0.07],brickB:[0x9c785c,0.07],brickC:[0xb89174,0.07],
   dirt:[0x8d7258,0.1],plank:[0x7a5838,0.08],grassT:[0x6e8a48,0.12],pave:[0xb9ab90,0.08],gr1:[0xd9c08e,0.06],gr2:[0xc9ac7c,0.06],gr3:[0xe4d0a4,0.06],lawn:[by({autumn:0x6f8f45,spring:0x6e9c44,summer:0xa8975a,winter:0x648c42}),0.12],lawn2:[by({autumn:0x5f8039,spring:0x5e8c3a,summer:0x9a874e,winter:0x557d38}),0.12],dark:[0x3a332c,0.04],
-  roofT:[0xb5653f,0.1],roofT2:[0xa45736,0.1],wallC:[0xdcc9a6,0.08],wallC2:[0xcfb68e,0.08],win:[0xa8804c,0.06,1],
-  pine:[0x3f5f33,0.14],pine2:[0x4d6e3a,0.14],trunk:[0x6a5038,0.08],grass:[by({autumn:0x6d8a4a,spring:0x6c9446,summer:0x9c8e58,winter:0x648a46}),0.12]});
-var A=78,BZ=64,L=71,N=80,BAY=5.59,PHC=Math.atan2(124,104),PHB=-0.15,AHW=1.75,TOPY=45.4,DIN=-4.6;
+  roofT:[0xb5653f,0.1],roofT2:[0xa45736,0.1],wallC:[0xdcc9a6,0.08],wallC2:[0xcfb68e,0.08],win:[0xb8966a,0.06,1],
+  pine:[0x3f5f33,0.14],pine2:[0x4d6e3a,0.14],trunk:[0x6a5038,0.08],oak:[0x344f2c,0.12],oak2:[0x40593a,0.12],twig:[0x5f4b38,0.08],
+  tufa:[0xa29581,0.08],tufa2:[0x8c7f6c,0.08],tufa3:[0xb5a68d,0.07],tufaD:[0x6f6555,0.06],
+  leafR:[by({autumn:0x8f9443,spring:0x7cab4c,summer:0x6e9442,winter:0x6e9442}),0.13],leafR2:[by({autumn:0x6f7f3a,spring:0x6a9840,summer:0x5f843a,winter:0x5f843a}),0.13],grass:[by({autumn:0x6d8a4a,spring:0x6c9446,summer:0x9c8e58,winter:0x648a46}),0.12]});
+/* the camera on the brow of the Palatine; its frame in plan: s ahead, l to the right */
+var CAM={pos:[-127,29,305],target:[0,20,0],fov:20.5,yawSway:0.004,riseSway:0.3};
+var CD=Math.hypot(CAM.pos[0],CAM.pos[2]),FX=-CAM.pos[0]/CD,FZ=-CAM.pos[2]/CD,RX=-FZ,RZ=FX,TANH=Math.tan(CAM.fov*Math.PI/360)*16/9;
+function local(x,z){var dx=x-CAM.pos[0],dz=z-CAM.pos[2];return[dx*FX+dz*FZ,dx*RX+dz*RZ];}
+function world(s,l){return[CAM.pos[0]+FX*s+RX*l,CAM.pos[2]+FZ*s+RZ*l];}
+/* the slope of the Palatine: level just behind the brow, then falling away faster than the bottom of the picture, so
+   the frame looks over the brow straight down to the valley */
+function pal(x,z){var q=local(x,z),s=q[0],l=q[1],e=3+2.5*W.noise(l*0.08,1,31),h=s<e?27.3:27.3-0.3*(s-e);return Math.max(0,h-Math.max(0,Math.abs(l)-75)*0.3);}
+var A=78,BZ=64,L=71,N=80,BAY=5.59,THC=Math.atan2(CAM.pos[2],CAM.pos[0]),PHB=THC-0.72,GAP=1.9,GAPW=1.8,AHW=1.75,TOPY=45.4,DIN=-4.6;
 var SHELL=1-3.2/L;
 function dph(phi){return Math.atan2(Math.sin(phi-PHB),Math.cos(phi-PHB));}
-/* how high the outer wall still stands at a bearing: whole on the left, the clean diagonal of the brick buttress at the
-   near end, nothing along the missing stretch, a ragged break at the far end */
-function outerLimit(phi){var d=dph(phi);if(d>0)return d>=1.27?TOPY:(d>1.1?TOPY*(d-1.1)/0.17:0);
-  var t=W.sm(0.3,0.62,Math.cos(d));return W.lerp(TOPY,3+8*W.noise(phi*7,3,4),t)+(W.noise(phi*30,1,6)-0.5)*14*t*(1-t)*3;}
+/* how high the outer wall still stands at a bearing: whole round the far side; at its west end (left of the picture) a
+   steep stepped brick buttress, at its east end the long sloping one; nothing along the fallen side between */
+function outerLimit(phi){var d=dph(phi);if(d>=GAPW||d<=-GAP)return TOPY;
+  if(d>GAPW-0.04)return TOPY*Math.ceil((d-GAPW+0.04)/0.04*4)/4;
+  if(d<-GAP+0.17)return TOPY*(-GAP+0.17-d)/0.17;return 0;}
+function butt(d){return(d>GAPW-0.04&&d<GAPW)||(d<-GAP+0.17&&d>-GAP);}
 function colos(x,y,z){
   var ex=x/A,ez=z/BZ,rho=Math.sqrt(ex*ex+ez*ez);if(rho>1.012)return -1;
   var th=Math.atan2(ez,ex),f=th/(2*Math.PI)*N,k=Math.floor(f),fr=f-k,u=(fr-0.5)*BAY,au=Math.abs(u),phi=Math.atan2(z,x),c=Math.cos(phi-PHB);
   var trav=W.hash(x*2,y*2,z*2)>0.5?P.trav:P.trav2;
   if(rho>=SHELL)return -1;   /* the outer facade is built bay by bay below */
   /* ---- ambulatory floors between the outer and second rings ---- */
-  if(rho>0.888){if(((y>11&&y<12)||(y>21.5&&y<22.5))&&c<0.25)return P.travD;return -1;}
+  if(rho>0.888){if(y<0.5)return P.pave;if(((y>11&&y<12)||(y>21.5&&y<22.5))&&outerLimit(phi)>y+1)return P.travD;return -1;}   /* the ambulatory: paving, and the vaults between storeys */
   /* ---- second ring: two storeys of arches, broken towards the camera ---- */
+  if(rho>=0.855&&RING2(phi))return -1;   /* built bay by bay (buildRing2) where the outer wall has fallen */
   if(rho>=0.855){var hl2=33.5-W.sm(0.2,0.95,c)*(2+9*W.noise(phi*12,2,8))-(W.hash(k,3,9)>0.7?3:0);if(y>hl2)return -1;
     if(y<11){if(au<=1.9&&y>0.5&&(y<7.4||y<7.4+Math.sqrt(3.61-u*u)))return 0;}
     else if(y>12&&y<21.5){if(au<=1.9&&(y<18.2||y<18.2+Math.sqrt(3.61-u*u)))return 0;}
     else if(y>23&&y<30&&k%2===0&&au<1.1&&y<28.2)return 0;
     if((y>10.5&&y<12)||(y>21&&y<22.5))return P.travD;
     var row2=Math.floor(y/1.0),hb=W.hash(Math.floor((u+k*BAY+(row2&1))/2),row2,4);
-    if(au>1.9&&y<21)return(rho<0.876&&au<2.5&&c>0.2)?P.revS:(hb>0.5?P.trav2:P.travM);   // travertine piers, their inner flanks lit after dark
+    if(au>1.9&&y<21)return(au<2.5&&(c>0.2||rho>0.876))?P.revS:(hb>0.5?P.trav2:P.travM);   // travertine piers; their flanks catch the lights after dark
     return hb>0.7?P.brick2:(hb>0.25?P.brick:P.travM);}                      // tufa and brick above
-  if(rho>=0.836&&y<21&&y>0.5&&c>0.2)return P.glowS;                           // the lit passage behind the exposed arches
+  if(rho>=0.836&&y<21&&y>0.5&&RING2(phi))return rho<0.845?P.glowS:-1;             // the lit passage behind the exposed arches (clear of the ring's inner face)
   /* ---- seating (cavea) over brick radial walls ---- */
   var ys=5+(rho-0.585)/0.27*25;
   if(rho>=0.585){
@@ -67,9 +80,9 @@ function ashlar(U,y){var row=Math.floor(y/0.75),h=W.hash(Math.floor((U+(row&1)*0
 function bayC(u,y,d,ib,th){var au=Math.abs(u),pier=BAY/2-au,U=u+ib*BAY;
   if(d<DIN||d>1.3)return -1;
   var tu=th+u/BAY*6.2832/N,phu=Math.atan2(BZ*Math.sin(tu),A*Math.cos(tu)),dd=dph(phu),ymax=outerLimit(phu);
-  if(dd>1.1&&dd<1.27){                                   /* the sloping brick buttress that props the broken end */
+  if(butt(dd)){                                          /* the brick buttresses that prop the two ends */
     if(y>ymax||d>0.5-y*0.004)return -1;var rb=Math.floor(y/0.5),bh=W.hash(Math.floor((U+(rb&1)*0.5)/1.0),rb,8);return bh>0.6?P.brickB:(bh>0.2?P.brickA:P.brickC);}
-  if(y>ymax+(dd<0?(W.noise(ib*1.7+u*0.4,y*0.2,9)-0.5)*1.6:0))return -1;
+  if(y>ymax)return -1;
   var tone=ashlar(U,y);if(y>22&&W.noise(U*0.45,y*0.07,9)>0.64+(TOPY-y)*0.012)tone=P.soot;
   if(y<0.6)return d<=0.2?P.travD:-1;
   /* cornices between the tiers: strong projecting bands with a shadow line beneath */
@@ -80,11 +93,11 @@ function bayC(u,y,d,ib,th){var au=Math.abs(u),pier=BAY/2-au,U=u+ib*BAY;
       if(pier<=0.45&&d<=0.25)return y>TOPY-2.2?P.travL:tone;
       if(y>TOPY-3.6&&y<TOPY-2.6&&d<=0.6&&Math.abs(((u+BAY/2)%1.86)-0.93)<0.28)return P.travL;
       return -1;}
-    if(ib%2===0&&au<0.8&&y>36.4&&y<39.6)return d<-2.6?P.glowS:0;
+    if(ib%2===0&&au<0.8&&y>36.4&&y<39.6)return 0;                                   /* the attic windows, open to the sky */
     return tone;}
   for(var t=0;t<3;t++){var T=TI[t];if(y>=T.y0&&y<T.y1){
     var inArch=au<=AHW&&(y<T.sp||y<T.sp+Math.sqrt(Math.max(0,AHW*AHW-u*u)));
-    if(inArch)return d<DIN+0.5?P.glowS:0;                                           // a deep arch: dark by day, the lit inner wall glows at night
+    if(inArch)return 0;                                                               // an open arch, through to the ambulatory and the inner ring
     if(d>0){var cr=Math.hypot(u,y-T.sp);
       if(y>=T.sp&&cr<AHW+0.45&&d<=0.25)return P.travL;                              // archivolt
       if(y>T.sp+AHW-0.02&&y<T.sp+AHW+0.85&&au<0.38&&d<=0.5)return P.travL;          // keystone
@@ -94,20 +107,39 @@ function bayC(u,y,d,ib,th){var au=Math.abs(u),pier=BAY/2-au,U=u+ib*BAY;
       return -1;}
     return(d<=-0.5&&d>DIN+0.5)?P.revS:tone;}}                                        // the tunnel linings are lit from inside after dark
   return d<=0?tone:-1;}
+/* the second ring where the outer wall has fallen: built bay by bay like the outer facade, so its faces are flat instead of
+   a staircase of voxels round the curve. Two storeys of deep arches with archivolts and imposts, travertine piers, the
+   brick and tufa wall above, its top broken towards the camera. d: 0 its outer face, -2.6 its inner. */
+var R2=0.888;
+function RING2(phi){return outerLimit(phi)<30;}
+function ring2C(u,y,d,ib,th){var au=Math.abs(u)*R2,phi=th+u/(BAY*R2)*6.2832/N,c=Math.cos(phi-PHB),k=ib,U=u+ib*BAY;
+  if(d<-2.6||d>0.35)return -1;
+  var hl2=33.5-W.sm(0.2,0.95,c)*(2+9*W.noise(phi*12,2,8))-(W.hash(k,3,9)>0.7?3:0);if(y>hl2)return -1;
+  if((y>10.5&&y<12)||(y>21&&y<22.5))return d<=0.3?P.travD:-1;                                          /* the string courses */
+  if(d>0)return -1;
+  var SP=[[0.5,11,7.4],[12,21.5,18.2]];
+  for(var q=0;q<2;q++){var T=SP[q];if(y>T[0]&&y<T[1]){
+    if(au<=1.9&&(y<T[2]||y<T[2]+Math.sqrt(Math.max(0,3.61-au*au))))return 0;                              /* the arch */
+    var cr=Math.hypot(au,y-T[2]);if(y>=T[2]&&cr<2.35&&d>-0.25)return P.travL;                            /* archivolt */
+    if(y>=T[2]-0.4&&y<T[2]&&au<2.3&&d>-0.25)return P.travL;                                              /* impost */
+    var row=Math.floor(y/0.75),h=W.hash(Math.floor((U+(row&1)*0.75)/1.5),row,6);return h>0.5?P.trav2:P.travM;}}
+  if(y>23&&y<30&&k%2===0&&au<1.1&&y<28.2)return 0;                                                       /* windows above */
+  var r2=Math.floor(y/0.5),hb=W.hash(Math.floor((U+(r2&1)*0.5)/1.0),r2,4);return hb>0.7?P.brick2:(hb>0.25?P.brick:P.travM);}
+function buildRing2(g,vs,ib){var th=(ib+0.5)/N*2*Math.PI;if(!RING2(Math.atan2(BZ*Math.sin(th),A*Math.cos(th))))return;
+  var cx=A*R2*Math.cos(th),cz=BZ*R2*Math.sin(th),nxr=Math.cos(th)/A,nzr=Math.sin(th)/BZ,nl=Math.hypot(nxr,nzr),nx=nxr/nl,nz=nzr/nl,tx=-nz,tz=nx,sp=vs*0.5,bw=BAY*R2;
+  for(var u=-bw/2;u<bw/2;u+=sp)for(var d=-2.6;d<0.35;d+=sp)for(var y=vs*0.5;y<34;y+=vs){var c=ring2C(u/R2,y,d,ib,th);if(c<0)continue;g.set(cx+tx*u+nx*d,y,cz+tz*u+nz*d,c);}}
 function buildBay(g,vs,ib){var th=(ib+0.5)/N*2*Math.PI,cx=A*Math.cos(th),cz=BZ*Math.sin(th),nxr=Math.cos(th)/A,nzr=Math.sin(th)/BZ,nl=Math.hypot(nxr,nzr),nx=nxr/nl,nz=nzr/nl,tx=-nz,tz=nx,sp=vs*0.5;
   if(outerLimit(Math.atan2(cz,cx)+0.05)<0.6&&outerLimit(Math.atan2(cz,cx)-0.05)<0.6)return;
   for(var u=-BAY/2;u<BAY/2;u+=sp)for(var d=DIN;d<1.3;d+=sp)for(var y=vs*0.5;y<TOPY+0.5;y+=vs){
     var c=bayC(u,y,d,ib,th);if(c<0)continue;g.set(cx+tx*u+nx*d,y,cz+tz*u+nz*d,c);}}
 
-var LAMPS=[];(function(){for(var k=0;k<N;k++){var th=(k+0.5)/N*2*Math.PI,x=Math.cos(th)*A*1.01,z=Math.sin(th)*BZ*1.01,phi=Math.atan2(z,x);
-  if(Math.cos(phi-PHC)<-0.2)continue;var dd=dph(phi);
-  if(dd>1.27||dd<-1.27)[6,17,28].forEach(function(y){LAMPS.push([x*0.97,y,z*0.97]);});
-  }})();
+var LAMPS=[];(function(){for(var k=0;k<N;k++){var th=(k+0.5)/N*2*Math.PI,x=Math.cos(th)*A*1.01,z=Math.sin(th)*BZ*1.01,dd=dph(Math.atan2(z,x));
+  if(dd>=GAPW||dd<=-GAP)[6,17,28].forEach(function(y){LAMPS.push([x*0.97,y,z*0.97]);});}})();
 
 W.start({
-  camera:{pos:[80,4.5,96],target:[-6,24,0],fov:54,yawSway:0.012,riseSway:0.5},
-  fog:by({autumn:{near:260,far:1700},spring:{near:300,far:2000},summer:{near:220,far:1400},winter:{near:240,far:1600}}),
-  shadow:{center:[20,20,30],r:130},
+  camera:CAM,
+  fog:by({autumn:{near:420,far:2200},spring:{near:480,far:2500},summer:{near:380,far:1900},winter:{near:400,far:2100}}),
+  shadow:{center:[-30,15,70],r:175},
   sun:by({autumn:{az:[1.2,-0.55],tint:[1,0.8,0.58],amt:0.7,boost:1.3,ambient:1.3},spring:{az:[1.2,-0.55],tint:[1,0.85,0.66],amt:0.65,boost:1.25,ambient:1.3},
     summer:{az:[1.2,-0.55],tint:[1,0.78,0.52],amt:0.75,boost:1.4,ambient:1.25},winter:{az:[1.2,-0.55],tint:[1,0.84,0.68],amt:0.6,boost:1.15,ambient:1.35}}),
   sky:by({autumn:{horizon:'#f4c8a2',amt:0.7},spring:{horizon:'#eedfcc',amt:0.6,zenith:'#5f92cc',zamt:0.6},summer:{horizon:'#f2d6b4',amt:0.8,zenith:'#8fb0cf',zamt:0.7},
@@ -120,39 +152,62 @@ W.start({
   loopHour:17.6,
   build:function(B){
     B.plane(-3000,3000,-3000,3000,-0.02,by({autumn:0x6d8a4a,spring:0x6c9446,summer:0x9c8e58,winter:0x648a46}));
-    /* Rome beyond: blocks of buildings with lit windows at night */
-    B.heightfield({x0:-900,z0:-900,nx:300,nz:300,cell:6,step:3,mask:function(x,z){var r=Math.hypot(x/1.2,z);return r>230&&r<760&&(x-80)*-0.64+(z-96)*-0.77>70;},
-      h:function(x,z){var bx=((x%22)+22)%22,bz=((z%22)+22)%22;if(bx<4||bz<4)return 0;var hh=W.hash(Math.floor(x/22),3,Math.floor(z/22));
-        var park=W.fbm(x*0.004,z*0.004,2,7)>0.62;return park?(W.hash(Math.floor(x/4),5,Math.floor(z/4))>0.5?3:0):5+Math.floor(hh*4)*3;},
-      top:function(x,z,y){if(y<1)return P.grass;if(y<4)return P.pine;return W.hash(Math.floor(x/22),7,Math.floor(z/22))>0.4?P.roofT:P.roofT2;},
-      side:function(x,y,z){if(y<4&&y>0.5)return P.pine2;var w=W.hash(Math.floor(x/6),Math.floor(y/3),Math.floor(z/6));return w>0.78?P.win:(w>0.4?P.wallC:P.wallC2);},floor:-2});
+    /* Rome beyond, on the Oppian and Esquiline hills rising behind the Colosseum: blocks of buildings, lit windows at night */
+    function lift(x,z){return 14*W.sm(330,560,local(x,z)[0]);}
+    B.heightfield({x0:-900,z0:-900,nx:300,nz:300,cell:6,step:3,mask:function(x,z){return Math.hypot(x/1.2,z)>230&&local(x,z)[0]>270&&Math.hypot(x,z)<900;},
+      h:function(x,z){var b=lift(x,z),bx=((x%22)+22)%22,bz=((z%22)+22)%22;if(bx<4||bz<4)return b;var hh=W.hash(Math.floor(x/22),3,Math.floor(z/22));
+        var park=W.fbm(x*0.004,z*0.004,2,7)>0.62;return b+(park?(W.hash(Math.floor(x/4),5,Math.floor(z/4))>0.5?3:0):5+Math.floor(hh*4)*3);},
+      top:function(x,z,y){var yy=y-lift(x,z);if(yy<1)return P.grass;if(yy<4)return P.pine;return W.hash(Math.floor(x/22),7,Math.floor(z/22))>0.4?P.roofT:P.roofT2;},
+      side:function(x,y,z){var yy=y-lift(x,z);if(yy<4&&yy>0.5&&W.hash(Math.floor(x/6),2,Math.floor(z/6))>0.7)return P.pine2;var w=W.hash(Math.floor(x/6),Math.floor(y/3),Math.floor(z/6));return w>0.78?P.win:(w>0.4?P.wallC:P.wallC2);},floor:-2});
     var g=B.grid(0.5,{floorY:-3});
     g.fill(-A-1,A+1,-3,49,-BZ-1,BZ+1,colos);
-    var fg=B.grid(0.25,{floorY:0}),thc=Math.atan2(124/BZ,104/A)+0.25;
-    for(var ib=0;ib<N;ib++){var th=(ib+0.5)/N*2*Math.PI;if(Math.cos(Math.atan2(BZ*Math.sin(th),A*Math.cos(th))-PHC)<-0.2)continue;var dth=Math.abs(Math.atan2(Math.sin(th-thc),Math.cos(th-thc)));buildBay(dth<1.25?fg:g,dth<1.25?0.25:0.5,ib);}
-    /* the gravel square in front, as in the photograph */
-    g.fill(-130,260,-0.5,0,36,300,function(x,y,z){if(Math.hypot(x/A,z/BZ)<1.3)return -1;var n=W.fbm(x*0.07,z*0.07,3,3),l=W.fbm(x*0.03+5,z*0.03,3,9);if(l>0.55&&z>70&&x<60)return n>0.5?P.lawn:P.lawn2;return n>0.56?P.gr3:(n>0.42?P.gr1:P.gr2);});
+    /* the outer wall all round where it stands (the far side is seen from inside), and the inner ring along the fallen
+       side; the parts whose fronts face the camera in quarter-unit blocks */
+    var fg=B.grid(0.25,{floorY:0});
+    for(var ib=0;ib<N;ib++){var th=(ib+0.5)/N*2*Math.PI,front=Math.cos(Math.atan2(BZ*Math.sin(th),A*Math.cos(th))-THC)>-0.05;
+      buildBay(front?fg:g,front?0.25:0.5,ib);buildRing2(front?fg:g,front?0.25:0.5,ib);}
+    /* the valley floor between the hill and the Colosseum: gravel squares and lawns */
+    g.fill(-150,80,-0.5,0,15,300,function(x,y,z){if(Math.hypot(x/A,z/BZ)<1.3||pal(x,z)>0.05)return -1;var n=W.fbm(x*0.07,z*0.07,3,3),l=W.fbm(x*0.03+5,z*0.03,3,9);if(l>0.56)return n>0.5?P.lawn:P.lawn2;return n>0.56?P.gr3:(n>0.42?P.gr1:P.gr2);});
     /* paving round the amphitheatre */
     g.fill(-A*1.32,A*1.32,0,0.5,-BZ*1.32,BZ*1.32,function(x,y,z){var r=Math.hypot(x/A,z/BZ);return r>1&&r<1.3?(W.hash(Math.floor(x),1,Math.floor(z))>0.5?P.pave:P.trav2):-1;});
     /* a few fallen blocks */
     for(var i=0;i<14;i++){var a=W.hash(i,1,1)*6.283,r=1.06+W.hash(i,2,1)*0.18;var bx=Math.cos(a)*A*r,bz=Math.sin(a)*BZ*r;g.box(bx-0.75,bx+0.75,0.5,1.5,bz-0.5,bz+0.5,P.travD);}
-    /* umbrella pines, kept out of the line of sight */
-    /* (W.place: no two grow into each other; it keeps trying until there are as many as before) */
-    for(var n=0,i=0;i<90&&n<27;i++){var pa=W.hash(i,9,3)*6.283,pr=1.45+W.hash(i,8,3)*1.6,px=Math.cos(pa)*A*pr,pz=Math.sin(pa)*BZ*pr;
-      if(Math.cos(Math.atan2(pz,px)-PHC)>0.55&&pr<2.6)continue;if(W.place(g,function(t){W.tree(t,'umbrella',px,0,pz,1.1+W.hash(i,7,3)*0.4,i*13,{trunk:P.trunk,leaf:[P.pine,P.pine2]});}))n++;}
-    /* the Arch of Constantine (through W.place, so that the umbrella pines below keep clear of it) */
+    /* the Palatine under the camera (below the frame: it carries the trees and casts their ground) */
+    B.heightfield({x0:-176,z0:190,nx:68,nz:74,cell:2,step:1,h:pal,top:function(x,z){return W.hash(Math.floor(x),4,Math.floor(z))>0.5?P.grass:P.lawn2;},side:function(){return P.dirt;},floor:-1});
+    /* ruined tufa walls on the brow, whose tops run along the bottom of the picture: courses of blocks with recessed
+       joints, crumbling ends, grass on top. s0: distance ahead, [l0,l1]: across, top: height of the top */
+    var rg=B.grid(0.125);
+    function ruin(s0,l0,l1,top,sd,openL){var c=[world(s0-0.3,l0),world(s0-0.3,l1),world(s0+1.2,l0),world(s0+1.2,l1)],yb=pal(c[0][0],c[0][1])-1;
+      rg.fill(Math.min(c[0][0],c[1][0],c[2][0],c[3][0]),Math.max(c[0][0],c[1][0],c[2][0],c[3][0]),yb,top+0.8,Math.min(c[0][1],c[1][1],c[2][1],c[3][1]),Math.max(c[0][1],c[1][1],c[2][1],c[3][1]),function(x,y,z){
+        var q=local(x,z),s=q[0]-s0,l=q[1];if(s<0||s>0.9||l<l0||l>l1)return -1;
+        var e=openL?l-l0:l1-l,tp=top+0.3*(W.noise(l*0.9,sd,3)-0.5)-Math.max(0,1.2-e)*0.7-(W.hash(Math.floor(l/0.6),9,sd)>0.8?0.375:0);
+        if(y>tp){var tf=W.hash(Math.floor(l*8),Math.floor(s*8),sd);return y<tp+(tf>0.55?0.125*(1+Math.floor(W.hash(Math.floor(l*8),2,sd)*3)):0)?(tf>0.8?P.lawn:P.grass):-1;}
+        var row=Math.floor(y/0.375),off=(row&1)*0.3+W.hash(row,1,sd)*0.2,bl=(l+off)/0.6,blk=Math.floor(bl);
+        if(s<0.13&&(bl-blk<0.2||y-row*0.375<0.125))return -1;                                     /* joints set back */
+        var h=W.hash(blk,row,sd);return y>tp-0.13&&W.hash(Math.floor(l*8),3,sd)>0.6?P.tufaD:(h>0.66?P.tufa3:(h>0.33?P.tufa:P.tufa2));});}
+    ruin(22,-9.5,-3.4,25.75,1,false);ruin(26,2.0,9.5,24.25,2,true);
+    /* the Arch of Constantine, seen from behind (through W.place, so the trees keep clear of it) */
     W.place(g,function(g){
     g.fill(-52.5,-27.5,0,21,105,112,function(x,y,z){var lx=x+40;
       if(Math.abs(lx)<3.3&&y<8.2+(Math.abs(lx)<3.3?Math.sqrt(Math.max(0,3.3*3.3-lx*lx)):0))return 0;
-      [-8.2,8.2].forEach(function(c){});
       if(Math.abs(Math.abs(lx)-8.2)<1.7&&y<5.8+Math.sqrt(Math.max(0,1.7*1.7-(Math.abs(lx)-8.2)*(Math.abs(lx)-8.2))))return 0;
       if(y>15&&y<20&&Math.abs(lx)<8&&z>111.5)return P.travD;
       if(y>14.5&&y<15)return P.trav2;return W.hash(x*2,y*2,z*2)>0.5?P.marble:P.trav;});
     [-11,-5.6,5.6,11].forEach(function(c){g.cyl(-40+c,112.6,0.75,2,14.5,P.marble);g.box(-40+c-1,-40+c+1,0,2,111.6,113.6,P.trav2);});
     },{gap:0});
-    /* ruined colonnade of the Temple of Venus and Roma: column stumps on a platform */
-    g.box(-34,6,0,1,64,96,P.travD);for(var cx=-31;cx<=4;cx+=5)for(var cz=67;cz<=93;cz+=13){var hh=2+W.hash(cx,2,cz)*9;g.cyl(cx,cz,0.9,1,1+hh,P.marble);if(hh>8)g.box(cx-1.2,cx+1.2,1+hh,1.6+hh,cz-1.2,cz+1.2,P.trav);}
-    for(i=0,n=0;i<40&&n<10;i++){var tx=-95+W.hash(i,4,4)*45,tz=70+W.hash(i,5,4)*60;if(W.place(g,function(t){W.tree(t,'umbrella',tx,0,tz,1.15,i*29+3,{trunk:P.trunk,leaf:[P.pine,P.pine2]});}))n++;}
+    /* the trees of the photo, by where they stand in the frame (fraction across, distance ahead): holm oaks dark and
+       dense, an umbrella pine behind the arch, a plane tree, umbrella pines to the right */
+    var tg25=B.grid(0.25);
+    var leafR=WIN?{bare:true,trunk:P.trunk,twig:P.twig}:{trunk:P.trunk,leaf:[P.leafR,P.leafR2]};
+    [[0.06,84,'round',2.1,leafR],[0.31,56,'cypress',1.45,{trunk:P.trunk,leaf:[P.oak,P.oak2]}],[0.585,68,'cypress',1.6,{trunk:P.trunk,leaf:[P.oak,P.oak2]}],
+     [0.54,92,'umbrella',1.7,null],[0.72,76,'round',2.3,leafR],[0.81,112,'umbrella',1.6,null],[0.91,100,'umbrella',1.5,null],[0.99,126,'umbrella',1.6,null],
+     [0.18,150,'umbrella',1.4,null],[0.44,142,'round',1.2,leafR],[-0.03,120,'cypress',1.4,{trunk:P.trunk,leaf:[P.oak,P.oak2]}]].forEach(function(t,j){
+      var w=world(t[1],(t[0]-0.5)*2*t[1]*TANH),gy=pal(w[0],w[1]);
+      W.place(t[1]<100?tg25:g,function(tg){W.tree(tg,t[2],w[0],gy-0.3,w[1],t[3],j*37+11,t[4]||{trunk:P.trunk,leaf:[P.pine,P.pine2]});});});
+    /* umbrella pines round the far side of the Colosseum */
+    /* (W.place: no two grow into each other) */
+    for(var n=0,i=0;i<90&&n<16;i++){var pa=W.hash(i,9,3)*6.283,pr=1.45+W.hash(i,8,3)*1.6,px=Math.cos(pa)*A*pr,pz=Math.sin(pa)*BZ*pr;
+      if(Math.cos(Math.atan2(pz,px)-THC)>0.1)continue;if(W.place(g,function(t){W.tree(t,'umbrella',px,0,pz,1.1+W.hash(i,7,3)*0.4,i*13,{trunk:P.trunk,leaf:[P.pine,P.pine2]});}))n++;}
   }
 });
 })();
