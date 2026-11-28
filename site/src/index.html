@@ -267,7 +267,9 @@ var can3d=(function(){try{var c=document.createElement('canvas'),g=c.getContext(
 function stillOnly(){clearInterval(watch);desk.classList.remove('live');desk.classList.add('stillonly');note.hidden=false;hour.disabled=true;frame.src='about:blank';}
 /* once the scene has built, show the clock time its golden hour came to in that season */
 function syncHour(){if(userHour)return;var a=api();if(!a||!a.state)return;var h=a.state().hour;if(!(h>=0))return;hour.value=h;out.textContent=fmt(h);mbClock.textContent=fmt(h,true);}
-function sceneState(){try{var d=frame.contentDocument,w=frame.contentWindow;if(!d||!w)return 'wait';var e=d.getElementById('nogl');if(e&&!e.hidden)return 'no-3d';return w.Wonder&&w.Wonder.stats?'ready':'wait';}catch(e){return 'wait';}}
+/* only the page just asked for counts: until it replaces the old one, the old scene would still answer "ready" */
+function sceneState(){try{var d=frame.contentDocument,w=frame.contentWindow;if(!d||!w||current===null)return 'wait';
+  if(w.location.pathname.indexOf('/'+SCENES[current][0]+'/')<0||w.location.search.indexOf('season='+season)<0)return 'wait';var e=d.getElementById('nogl');if(e&&!e.hidden)return 'no-3d';return w.Wonder&&w.Wonder.stats?'ready':'wait';}catch(e){return 'wait';}}
 /* the still shows straight away; the live scene fades in over it once it has built, and if 3D fails to start the still stays */
 function watchScene(){clearInterval(watch);var n=0;watch=setInterval(function(){var st=sceneState();n++;
   if(st==='ready'){clearInterval(watch);syncHour();setTimeout(function(){desk.classList.add('live');},350);}
