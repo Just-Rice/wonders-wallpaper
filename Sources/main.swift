@@ -5,7 +5,7 @@
 import AppKit
 import SwiftUI
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let store = Store()
     let updater = Updater()
     var statusItem: NSStatusItem!
@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         store.start()
         updater.start()
+        NSApp.mainMenu = mainMenu()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
@@ -75,10 +76,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             w.contentView = NSHostingView(rootView: GalleryView().environmentObject(store).environmentObject(updater))
             w.center()
             w.setFrameAutosaveName("Gallery")
+            w.delegate = self
             gallery = w
         }
+        // While the gallery is open the app is a regular one: a Dock icon, a place in ⌘-Tab, and in the Force Quit
+        // window (⌥⌘Esc), which lists only apps with a Dock icon. It goes back to the menu bar alone when it closes.
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         gallery?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ n: Notification) {
+        if (n.object as? NSWindow) === gallery { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    /// The menus shown while the app is in front (with the gallery open): Quit (⌘Q), Hide, the editing commands, Close.
+    func mainMenu() -> NSMenu {
+        let bar = NSMenu()
+        let appItem = NSMenuItem(), appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About Wonders Wallpaper", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Wonders Wallpaper", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let others = appMenu.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        others.keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Wonders Wallpaper", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu; bar.addItem(appItem)
+        let editItem = NSMenuItem(), edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit; bar.addItem(editItem)
+        let winItem = NSMenuItem(), win = NSMenu(title: "Window")
+        win.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        win.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        winItem.submenu = win; bar.addItem(winItem)
+        NSApp.windowsMenu = win
+        return bar
     }
 
     @objc func sleep() { store.systemPaused = true }
