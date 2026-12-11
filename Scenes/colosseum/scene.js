@@ -215,6 +215,18 @@ W.start({
      [0.18,150,'umbrella',1.4,null],[0.44,142,'round',1.2,leafR],[-0.03,120,'cypress',1.4,{trunk:P.trunk,leaf:[P.oak,P.oak2]}]].forEach(function(t,j){
       var w=world(t[1],(t[0]-0.5)*2*t[1]*TANH),gy=pal(w[0],w[1]);
       W.place(t[1]<100?tg25:g,function(tg){W.tree(tg,t[2],w[0],gy-0.3,w[1],t[3],j*37+11,t[4]||{trunk:P.trunk,leaf:[P.pine,P.pine2]});});});
+    /* gardens round the Colosseum, like the park beside it: lawns with paths, and groves of umbrella pine, holm oak and plane */
+    function inRing(x,z){var rr=Math.hypot(x/A,z/BZ),rc=Math.hypot(x/1.2,z);return rr>=1.3&&rc<236&&pal(x,z)<=0.05&&local(x,z)[0]>120;}
+    function hidesFace(px,pz,top){var q=local(px,pz),fx=0.5+q[1]/(2*q[0]*TANH),ang=(29-top)/q[0];return q[0]<CD-40&&fx>0.1&&fx<0.88&&ang<0.075;}   /* would cover the arcades */
+    g.fill(-270,270,-0.5,0,-260,300,function(x,y,z){if(!inRing(x,z))return -1;
+      if(Math.abs(W.noise(x*0.012,z*0.012,41)-0.5)<0.022)return W.hash(Math.floor(x),2,Math.floor(z))>0.5?P.gr1:P.gr2;   /* paths */
+      return W.fbm(x*0.06,z*0.06,2,43)>0.5?P.lawn:P.lawn2;});
+    var lr=WIN?{bare:true,trunk:P.trunk,twig:P.twig}:{trunk:P.trunk,leaf:[P.leafR,P.leafR2]};
+    for(var ai=0,an=0;ai<900&&an<130;ai++){var aa=W.hash(ai,1,51)*6.283,ar=1.38+W.hash(ai,2,51)*1.7,apx=Math.cos(aa)*A*ar,apz=Math.sin(aa)*BZ*ar;
+      if(!inRing(apx,apz)||W.fbm(apx*0.015,apz*0.015,2,53)<0.42)continue;
+      var akd=W.hash(ai,3,51),akind=akd<0.5?'umbrella':(akd<0.75?'cypress':'round'),asc=akind==='umbrella'?1.2+W.hash(ai,4,51)*0.5:(akind==='cypress'?1.2+W.hash(ai,4,51)*0.4:1.5+W.hash(ai,4,51)*0.6);
+      if(hidesFace(apx,apz,akind==='round'?asc*9:asc*11))continue;
+      if(W.place(g,function(t){W.tree(t,akind,apx,0,apz,asc,ai*7+3,akind==='umbrella'?{trunk:P.trunk,leaf:[P.pine,P.pine2]}:(akind==='cypress'?{trunk:P.trunk,leaf:[P.oak,P.oak2]}:lr));}))an++;}
     /* umbrella pines round the far side of the Colosseum */
     /* (W.place: no two grow into each other) */
     for(var n=0,i=0;i<90&&n<16;i++){var pa=W.hash(i,9,3)*6.283,pr=1.45+W.hash(i,8,3)*1.6,px=Math.cos(pa)*A*pr,pz=Math.sin(pa)*BZ*pr;
