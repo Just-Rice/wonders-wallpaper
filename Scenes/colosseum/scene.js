@@ -4,7 +4,9 @@
    open to the sky), the wall's west end standing full height at the left with its brick buttress, the east end's
    sloping buttress three-quarters of the way across. Below: the Arch of Constantine seen from behind, holm oaks,
    cypresses and umbrella pines on the slope, ruined tufa walls along the brow at the bottom of the picture, Rome beyond.
-   The camera was solved from the photo (the wall ends, the arch and the horizon at the same places across the oval).
+   The camera was solved from the photo (the wall ends, the arch and the horizon at the same places across the oval), then
+   raised from 29 to 45 units and tilted to look down into the arena (2026-12-11, at the user's request): the brow's tufa
+   walls and near trees now fall below the frame, and the gardens round the Colosseum fill its lower part.
    The monument itself was rebuilt in 0.4.1/0.4.2 after "Colosseum in Rome, Italy - April 2007" (Diliff): three arcades
    with engaged columns, an attic with windows and corbels, about 10.4 units per tier, 80 bays round the oval, pale
    travertine in ashlar courses with soot high up; built bay by bay so its curved faces are flat. */
@@ -25,8 +27,8 @@ var P=W.pal({
   pine:[0x3f5f33,0.14],pine2:[0x4d6e3a,0.14],trunk:[0x6a5038,0.08],oak:[0x344f2c,0.12],oak2:[0x40593a,0.12],twig:[0x5f4b38,0.08],
   tufa:[0xa29581,0.08],tufa2:[0x8c7f6c,0.08],tufa3:[0xb5a68d,0.07],tufaD:[0x6f6555,0.06],
   leafR:[by({autumn:0x8f9443,spring:0x7cab4c,summer:0x6e9442,winter:0x6e9442}),0.13],leafR2:[by({autumn:0x6f7f3a,spring:0x6a9840,summer:0x5f843a,winter:0x5f843a}),0.13],grass:[by({autumn:0x6d8a4a,spring:0x6c9446,summer:0x9c8e58,winter:0x648a46}),0.12]});
-/* the camera on the brow of the Palatine; its frame in plan: s ahead, l to the right */
-var CAM={pos:[-127,29,305],target:[0,20,0],fov:20.5,yawSway:0.004,riseSway:0.3};
+/* the camera above the brow of the Palatine, looking down about 5 degrees; its frame in plan: s ahead, l to the right */
+var CAM={pos:[-127,45,305],target:[0,14,0],fov:20.5,yawSway:0.004,riseSway:0.3};
 var CD=Math.hypot(CAM.pos[0],CAM.pos[2]),FX=-CAM.pos[0]/CD,FZ=-CAM.pos[2]/CD,RX=-FZ,RZ=FX,TANH=Math.tan(CAM.fov*Math.PI/360)*16/9;
 function local(x,z){var dx=x-CAM.pos[0],dz=z-CAM.pos[2];return[dx*FX+dz*FZ,dx*RX+dz*RZ];}
 function world(s,l){return[CAM.pos[0]+FX*s+RX*l,CAM.pos[2]+FZ*s+RZ*l];}
@@ -217,7 +219,11 @@ W.start({
       W.place(t[1]<100?tg25:g,function(tg){W.tree(tg,t[2],w[0],gy-0.3,w[1],t[3],j*37+11,t[4]||{trunk:P.trunk,leaf:[P.pine,P.pine2]});});});
     /* gardens round the Colosseum, like the park beside it: lawns with paths, and groves of umbrella pine, holm oak and plane */
     function inRing(x,z){var rr=Math.hypot(x/A,z/BZ),rc=Math.hypot(x/1.2,z);return rr>=1.3&&rc<236&&pal(x,z)<=0.05&&local(x,z)[0]>120;}
-    function hidesFace(px,pz,top){var q=local(px,pz),fx=0.5+q[1]/(2*q[0]*TANH),ang=(29-top)/q[0];return q[0]<CD-40&&fx>0.1&&fx<0.88&&ang<0.075;}   /* would cover the arcades */
+    /* would a tree there cover the arcades or the Arch of Constantine? (its top seen above their foot) */
+    var AQ=local(-40,112),AF0=0.5+(AQ[1]-14)/(2*AQ[0]*TANH),AF1=0.5+(AQ[1]+14)/(2*AQ[0]*TANH);
+    function hidesFace(px,pz,top){var q=local(px,pz),fx=0.5+q[1]/(2*q[0]*TANH),ang=(CAM.pos[1]-top)/q[0];
+      if(q[0]<AQ[0]-6&&fx>AF0-0.02&&fx<AF1+0.02&&ang<CAM.pos[1]/AQ[0]+0.01)return true;
+      return q[0]<CD-40&&fx>0.1&&fx<0.88&&ang<CAM.pos[1]/CD-0.013;}
     g.fill(-270,270,-0.5,0,-260,300,function(x,y,z){if(!inRing(x,z))return -1;
       if(Math.abs(W.noise(x*0.012,z*0.012,41)-0.5)<0.022)return W.hash(Math.floor(x),2,Math.floor(z))>0.5?P.gr1:P.gr2;   /* paths */
       return W.fbm(x*0.06,z*0.06,2,43)>0.5?P.lawn:P.lawn2;});
