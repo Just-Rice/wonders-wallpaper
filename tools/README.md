@@ -14,6 +14,7 @@ Kept in the project because the temporary folder they used to live in is emptied
   `clang -O2 -framework CoreFoundation power/power.c -o power/power`.
 - `measure/wkmeasure <ScenesDir> <scene> <warm s> <measure s> [query]`: the same in a WKWebView, which is what the Mac app
   uses. WebKit draws nothing while the screen is locked, so run it with the screen awake. Build:
-  `swiftc -O measure/main.swift -o measure/wkmeasure`.
+  `swiftc -O measure/main.swift -o measure/wkmeasure`. `perPid` gives each WebKit process's share (page, then graphics process). Never run two at once:
+  their windows overlap and one draws nothing. `ALLOWFILE=1` turns on file access from file pages (as for a worker).
 
 Compare against an older version by serving a copy of its scenes: `git archive <commit> Scenes | tar -x -C <dir>`.

@@ -1042,6 +1042,11 @@ W.start=function(cfg){
     /* the shadow map is redrawn by the first render call after setEnv asks for it */
     /* and then needs every face that can cast one; the extra faces drawn in that frame can't show (see MB) */
     var shUp=renderer.shadowMap.needsUpdate&&(shadowMeshes.length>0||ranged.length>0);
+    /* with water, the shadow map is drawn by a render of the view of its own first (drawn over just below), not by the
+       reflection's render: drawing every face and the shadow-only meshes into the reflection made WebKit's graphics
+       process keep 100 MB or more (Yosemite: 105 MB) for as long as the scene ran. This costs one extra view in the
+       rare frames that redraw the shadows. */
+    if(shUp&&WA){showShadowOnly(true);useRanges('all');renderer.render(scene,camera);showShadowOnly(false);shUp=false;}
     if(shUp){showShadowOnly(true);useRanges('all');}else useRanges('refl');
     if(WA)renderReflection();
     if(shUp&&!renderer.shadowMap.needsUpdate){showShadowOnly(false);shUp=false;}

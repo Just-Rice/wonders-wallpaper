@@ -13,6 +13,7 @@ let query = a.count > 5 ? a[5] : "mode=live&audio=0&hour=17"
 
 let app = NSApplication.shared; app.setActivationPolicy(.accessory)
 let cfg = WKWebViewConfiguration(); cfg.mediaTypesRequiringUserActionForPlayback = []
+if ProcessInfo.processInfo.environment["ALLOWFILE"] == "1" { cfg.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs") }   // as the app may set it
 let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1920, height: 1080), styleMask: [.borderless], backing: .buffered, defer: false)
 w.level = .init(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
 let sel = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
@@ -63,7 +64,8 @@ DispatchQueue.main.asyncAfter(deadline: .now() + warm) {
                 let gpu = pids.reduce(0.0) { $0 + Double((g1[$1] ?? 0) &- (g0[$1] ?? 0)) } / dt * 100
                 let mem = u1.reduce(UInt64(0)) { $0 + $1.foot } / 1_048_576
                 let fps = Double((frames as? Int) ?? 0) / (dt / 1e9)
-                print("{\"scene\":\"\(scene)\",\"memMB\":\(mem),\"cpuPct\":\(String(format: "%.1f", cpu)),\"gpuPct\":\(String(format: "%.1f", gpu)),\"fps\":\(String(format: "%.1f", fps)),\"stats\":\((stats as? String) ?? "null")}")
+                let per = zip(pids, u1).map { "\"\($0.0)\":\($0.1.foot / 1_048_576)" }.joined(separator: ",")
+                print("{\"scene\":\"\(scene)\",\"memMB\":\(mem),\"perPid\":{\(per)},\"cpuPct\":\(String(format: "%.1f", cpu)),\"gpuPct\":\(String(format: "%.1f", gpu)),\"fps\":\(String(format: "%.1f", fps)),\"stats\":\((stats as? String) ?? "null")}")
                 exit(0)
             }
         }
