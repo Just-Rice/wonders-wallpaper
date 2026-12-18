@@ -14,7 +14,7 @@ var W=Wonder;
      summer: as before (the reference): warm haze over the canal, umbrellas open along the Riva del Vin
      autumn: a golden haze, the plane tree turning yellow
      winter: the lagoon fog (nebbia) closing in, a grey sky, the umbrellas furled, the tree bare, colder water */
-var S=W.season(45.44),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
+var S=W.season(45.44,12.33),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
 function by(o){return o[S]!==undefined?o[S]:o.summer;}
 var P=W.pal({
   oc:[0xd9a95a,0.05],ocD:[0xc4934a,0.05],sa:[0xdb9a84,0.05],saD:[0xc7846f,0.05],te:[0xb9573f,0.05],teD:[0xa3492f,0.05],cr:[0xe6d6b6,0.04],crD:[0xd3c2a0,0.04],

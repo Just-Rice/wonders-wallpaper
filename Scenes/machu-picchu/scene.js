@@ -16,7 +16,7 @@ var W=Wonder;
      autumn: the rains ending: green terraces, cloud still clinging low in the morning
      winter: as before (the reference photo): the dry season's clear blue sky and sharp light
      spring: dry and warm before the rains: a hazy sky, the grass on the terraces yellowing */
-var SEA=W.season(-13.16),SUM=SEA==='summer',AUT=SEA==='autumn',SPR=SEA==='spring';
+var SEA=W.season(-13.16,-72.55),SUM=SEA==='summer',AUT=SEA==='autumn',SPR=SEA==='spring';
 function by(o){return o[SEA]!==undefined?o[SEA]:o.winter;}
 var P=W.pal({
   plaza:[by({winter:0x86ad4c,summer:0x6fae44,autumn:0x7cb04a,spring:0x9cac58}),0.07],plaza2:[by({winter:0x79a144,summer:0x62a03e,autumn:0x70a444,spring:0x8e9e50}),0.07],

@@ -75,7 +75,7 @@ function testDate(){var q=new URLSearchParams(location.search).get('date');if(q&
 function seasonDate(lat){var q=(new URLSearchParams(location.search).get('season')||'auto').toLowerCase(),d=testDate()||new Date(),i=SEASONS.indexOf(q);
   if(i<0)return{season:seasonOf(d,lat),date:d,auto:true};
   return{season:q,date:new Date(d.getFullYear(),([0,3,6,9][i]+(lat<0?6:0))%12,15,12),auto:false};}
-W.season=function(lat){var s=seasonDate(lat);W.SEASON=s.season;W.LAT=lat;W.DATE=s.date;W.MONTH=s.date.getMonth();W.SEASON_AUTO=s.auto;return s.season;};
+W.season=function(lat,lon){var s=seasonDate(lat);W.SEASON=s.season;W.LAT=lat;W.LON=lon!=null?lon:null;W.TESTDATE=!!testDate();W.DATE=s.date;W.MONTH=s.date.getMonth();W.SEASON_AUTO=s.auto;return s.season;};
 /* the sun on a day at a latitude: sunrise and sunset in local solar hours (the sun's centre 0.833 degrees under the
    horizon, for refraction), the clock's summer-time shift that day, and el(s): its height (radians) at solar hour s */
 function sunFor(date,lat){var y=date.getFullYear(),doy=Math.round((Date.UTC(y,date.getMonth(),date.getDate())-Date.UTC(y,0,1))/864e5)+1;
@@ -83,6 +83,91 @@ function sunFor(date,lat){var y=date.getFullYear(),doy=Math.round((Date.UTC(y,da
   var H0=clamp(Math.acos(clamp((Math.sin(-0.833*Math.PI/180)-sp)/cp,-1,1))*12/Math.PI,0.5,11.5);   /* (never quite polar day or night) */
   var jan=new Date(y,0,1).getTimezoneOffset(),jul=new Date(y,6,1).getTimezoneOffset();
   return{rise:12-H0,set:12+H0,dst:(Math.max(jan,jul)-date.getTimezoneOffset())/60,el:function(s){return Math.asin(clamp(sp+cp*Math.cos((s-12)*Math.PI/12),-1,1));}};}
+
+/* ---------------- the real sky: sun, moon, eclipses, meteor showers ----------------
+   Low-precision ephemerides from Meeus, Astronomical Algorithms (2nd ed.): the sun from chapter 25 (about 0.01 degree)
+   and the moon from chapter 47 with its full tables (about 10 arcseconds), good enough to show eclipses where and when
+   they really happen. Everything is worked out for the scene's place (W.LAT, W.LON) at the solar hour the scene shows,
+   on the day it shows (W.DATE): the scene's clock is the place's local solar time, as for the sun.
+   W.sky(jd) -> {sun:{e,n,u}, moon:{e,n,u}, illum, phase, moonR, sunR, sep, solar, lunar} in the local east/north/up frame. */
+var D2R=Math.PI/180;
+function fr(x){return x-Math.floor(x);}
+/* Table 47.A: D M M' F, longitude (1e-6 deg), distance (1e-3 km); 47.B: D M M' F, latitude (1e-6 deg) */
+var MLR=[[0,0,1,0,6288774,-20905355],[2,0,-1,0,1274027,-3699111],[2,0,0,0,658314,-2955968],[0,0,2,0,213618,-569925],[0,1,0,0,-185116,48888],
+[0,0,0,2,-114332,-3149],[2,0,-2,0,58793,246158],[2,-1,-1,0,57066,-152138],[2,0,1,0,53322,-170733],[2,-1,0,0,45758,-204586],[0,1,-1,0,-40923,-129620],
+[1,0,0,0,-34720,108743],[0,1,1,0,-30383,104755],[2,0,0,-2,15327,10321],[0,0,1,2,-12528,0],[0,0,1,-2,10980,79661],[4,0,-1,0,10675,-34782],
+[0,0,3,0,10034,-23210],[4,0,-2,0,8548,-21636],[2,1,-1,0,-7888,24208],[2,1,0,0,-6766,30824],[1,0,-1,0,-5163,-8379],[1,1,0,0,4987,-16675],
+[2,-1,1,0,4036,-12831],[2,0,2,0,3994,-10445],[4,0,0,0,3861,-11650],[2,0,-3,0,3665,14403],[0,1,-2,0,-2689,-7003],[2,0,-1,2,-2602,0],
+[2,-1,-2,0,2390,10056],[1,0,1,0,-2348,6322],[2,-2,0,0,2236,-9884],[0,1,2,0,-2120,5751],[0,2,0,0,-2069,0],[2,-2,-1,0,2048,-4950],
+[2,0,1,-2,-1773,4130],[2,0,0,2,-1595,0],[4,-1,-1,0,1215,-3958],[0,0,2,2,-1110,0],[3,0,-1,0,-892,3258],[2,1,1,0,-810,2616],[4,-1,-2,0,759,-1897],
+[0,2,-1,0,-713,-2117],[2,2,-1,0,-700,2354],[2,1,-2,0,691,0],[2,-1,0,-2,596,0],[4,0,1,0,549,-1423],[0,0,4,0,537,-1117],[4,-1,0,0,520,-1571],
+[1,0,-2,0,-487,-1739],[2,1,0,-2,-399,0],[0,0,2,-2,-381,-4421],[1,1,1,0,351,0],[3,0,-2,0,-340,0],[4,0,-3,0,330,0],[2,-1,2,0,327,0],
+[0,2,1,0,-323,1165],[1,1,-1,0,299,0],[2,0,3,0,294,0],[2,0,-1,-2,0,8752]];
+var MB_=[[0,0,0,1,5128122],[0,0,1,1,280602],[0,0,1,-1,277693],[2,0,0,-1,173237],[2,0,-1,1,55413],[2,0,-1,-1,46271],[2,0,0,1,32573],
+[0,0,2,1,17198],[2,0,1,-1,9266],[0,0,2,-1,8822],[2,-1,0,-1,8216],[2,0,-2,-1,4324],[2,0,1,1,4200],[2,1,0,-1,-3359],[2,-1,-1,1,2463],
+[2,-1,0,1,2211],[2,-1,-1,-1,2065],[0,1,-1,-1,-1870],[4,0,-1,-1,1828],[0,1,0,1,-1794],[0,0,0,3,-1749],[0,1,-1,1,-1565],[1,0,0,1,-1491],
+[0,1,1,1,-1475],[0,1,1,-1,-1410],[0,1,0,-1,-1344],[1,0,0,-1,-1335],[0,0,3,1,1107],[4,0,0,-1,1021],[4,0,-1,1,833],[0,0,1,-3,777],
+[4,0,-2,1,671],[2,0,0,-3,607],[2,0,2,-1,596],[2,-1,1,-1,491],[2,0,-2,1,-451],[0,0,3,-1,439],[2,0,2,1,422],[2,0,-3,-1,421],[2,1,-1,1,-366],
+[2,1,0,1,-351],[4,0,0,1,331],[2,-1,1,1,315],[2,-2,0,-1,302],[0,0,1,3,-283],[2,1,1,-1,-229],[1,1,0,-1,223],[1,1,0,1,223],[0,1,-2,-1,-220],
+[2,1,-1,-1,-220],[1,0,1,1,-185],[2,-1,-2,-1,181],[0,1,2,1,-177],[4,0,-2,-1,176],[4,-1,-1,-1,166],[1,0,1,-1,-164],[4,0,1,-1,132],
+[1,0,-1,-1,-119],[4,-1,0,-1,115],[2,-2,0,1,107]];
+/* geocentric apparent ecliptic positions at jd (TT): lam, beta in degrees, dist in km */
+function moonEcl(jd){var T=(jd-2451545)/36525,T2=T*T,T3=T2*T,T4=T3*T;
+  var Lp=218.3164477+481267.88123421*T-0.0015786*T2+T3/538841-T4/65194000,D=297.8501921+445267.1114034*T-0.0018819*T2+T3/545868-T4/113065000,
+    M=357.5291092+35999.0502909*T-0.0001536*T2+T3/24490000,Mp=134.9633964+477198.8675055*T+0.0087414*T2+T3/69699-T4/14712000,
+    F=93.2720950+483202.0175233*T-0.0036539*T2-T3/3526000+T4/863310000,A1=119.75+131.849*T,A2=53.09+479264.290*T,A3=313.45+481266.484*T,E=1-0.002516*T-0.0000074*T2;
+  var sl=0,sr=0,sb=0,i,t,a,e;
+  for(i=0;i<MLR.length;i++){t=MLR[i];a=(t[0]*D+t[1]*M+t[2]*Mp+t[3]*F)*D2R;e=t[1]===0?1:Math.abs(t[1])===1?E:E*E;sl+=t[4]*e*Math.sin(a);sr+=t[5]*e*Math.cos(a);}
+  for(i=0;i<MB_.length;i++){t=MB_[i];a=(t[0]*D+t[1]*M+t[2]*Mp+t[3]*F)*D2R;e=t[1]===0?1:Math.abs(t[1])===1?E:E*E;sb+=t[4]*e*Math.sin(a);}
+  sl+=3958*Math.sin(A1*D2R)+1962*Math.sin((Lp-F)*D2R)+318*Math.sin(A2*D2R);
+  sb+=-2235*Math.sin(Lp*D2R)+382*Math.sin(A3*D2R)+175*Math.sin((A1-F)*D2R)+175*Math.sin((A1+F)*D2R)+127*Math.sin((Lp-Mp)*D2R)-115*Math.sin((Lp+Mp)*D2R);
+  var Om=125.04452-1934.136261*T;
+  return{lam:Lp+sl/1e6-0.00478*Math.sin(Om*D2R),beta:sb/1e6,dist:385000.56+sr/1000};}
+function sunEcl(jd){var T=(jd-2451545)/36525,L0=280.46646+36000.76983*T+0.0003032*T*T,M=357.52911+35999.05029*T-0.0001537*T*T,e=0.016708634-0.000042037*T,Mr=M*D2R;
+  var C=(1.914602-0.004817*T-0.000014*T*T)*Math.sin(Mr)+(0.019993-0.000101*T)*Math.sin(2*Mr)+0.000289*Math.sin(3*Mr),v=(M+C)*D2R,Om=125.04-1934.136*T;
+  return{lam:L0+C-0.00569-0.00478*Math.sin(Om*D2R),beta:0,dist:1.000001018*(1-e*e)/(1+e*Math.cos(v))*149597870.7};}
+/* ecliptic -> equatorial unit-free vector scaled by dist (x to the equinox, z to the pole) */
+function eclToEq(p,jd){var T=(jd-2451545)/36525,eps=(23.4392911-0.0130042*T+0.00256*Math.cos((125.04-1934.136*T)*D2R))*D2R,l=p.lam*D2R,b=p.beta*D2R;
+  var x=Math.cos(b)*Math.cos(l),y=Math.cos(b)*Math.sin(l),z=Math.sin(b);return[x*p.dist,(y*Math.cos(eps)-z*Math.sin(eps))*p.dist,(y*Math.sin(eps)+z*Math.cos(eps))*p.dist];}
+/* an equatorial vector to the local east/north/up frame, after taking away the observer's own place (topocentric) */
+function eqToENU(v,lst,lat,obs){var c=Math.cos(lst),s=Math.sin(lst),x=v[0]*c+v[1]*s,y=-v[0]*s+v[1]*c,z=v[2];
+  if(obs){x-=obs[0];z-=obs[1];}var sp=Math.sin(lat),cp=Math.cos(lat),E=y,N=-sp*x+cp*z,U=cp*x+sp*z,L=Math.hypot(E,N,U);return{e:E/L,n:N/L,u:U/L,d:L};}
+function angBetween(a,b){var d=a.e*b.e+a.n*b.n+a.u*b.u;return Math.acos(clamp(d,-1,1));}
+/* offset of b from a in a's tangent plane: x towards increasing azimuth (to the right looking at a), y up; radians */
+function tangentOff(a,b){var rx=a.n,ry=-a.e,rl=Math.hypot(rx,ry)||1;rx/=rl;ry/=rl;   /* right = a x up, in (e,n) */
+  var ux=-a.u*ry,uy=a.u*rx,uz=a.e*ry-a.n*rx;   /* up_t = right x a */
+  var dx=b.e-a.e,dy=b.n-a.n,dz=b.u-a.u;return[dx*rx+dy*ry,dx*ux+dy*uy+dz*uz];}
+var DT_DAYS=69.5/86400;   /* TT - UT, about 69-72 s through the 2020s and 2030s */
+function skyAt(jdUT,lat,lon){var jd=jdUT+DT_DAYS,T=(jdUT-2451545)/36525,ph=lat*D2R;
+  var gmst=280.46061837+360.98564736629*(jdUT-2451545)+0.000387933*T*T,lst=((gmst+lon)%360)*D2R;
+  var m=moonEcl(jd),sn=sunEcl(jd),mv=eclToEq(m,jd),sv=eclToEq(sn,jd);
+  var u=Math.atan(0.99664719*Math.tan(ph)),obs=[6378.14*Math.cos(u),6378.14*0.99664719*Math.sin(u)];
+  var MO=eqToENU(mv,lst,ph,obs),MG=eqToENU(mv,lst,ph,null),SU=eqToENU(sv,lst,ph,null);
+  var elong=angBetween(MG,SU),illum;   /* the phase angle is about 180 degrees less the elongation */
+  illum=(1+Math.cos(Math.PI-elong))/2;
+  var waxing=fr((m.lam-sn.lam)/360)<0.5,sunR=0.2666*D2R/(sn.dist/149597870.7),moonR=Math.asin(1737.4/MO.d),moonRg=Math.asin(1737.4/m.dist);
+  /* solar eclipse seen from here: the moon (topocentric) against the sun */
+  var sep=angBetween(MO,SU),solar=null;
+  if(sep<sunR+moonR){var o=tangentOff(SU,MO);solar={x:o[0]/sunR,y:o[1]/sunR,r:moonR/sunR,obsc:discOverlap(sep/sunR,moonR/sunR)};}
+  /* lunar eclipse: the moon (geocentric) in the earth's shadow; radii by Danjon's rule (1.02 x) */
+  var pm=Math.asin(6378.14/m.dist),ps=8.794/3600*D2R/(sn.dist/149597870.7),rU=1.02*(pm+ps-sunR),rP=1.02*(pm+ps+sunR);
+  var AS={e:-SU.e,n:-SU.n,u:-SU.u},lsep=angBetween(MG,AS),lunar=null;
+  if(lsep<rP+moonRg){var lo=tangentOff(MG,AS);lunar={x:lo[0]/moonRg,y:lo[1]/moonRg,u:rU/moonRg,p:rP/moonRg,mag:(rU+moonRg-lsep)/(2*moonRg)};}
+  return{sun:SU,moon:MO,illum:illum,waxing:waxing,age:fr((m.lam-sn.lam)/360)*29.53,sunR:sunR,moonR:moonR,solar:solar,lunar:lunar,lst:lst};}
+/* fraction of the sun's disc (radius 1) covered by the moon's (radius r) with centres d apart */
+function discOverlap(d,r){if(d>=1+r)return 0;if(d<=Math.abs(r-1))return r<1?r*r:1;
+  var a=Math.acos(clamp((d*d+1-r*r)/(2*d),-1,1)),b=Math.acos(clamp((d*d+r*r-1)/(2*d*r),-1,1));
+  return(a+r*r*b-0.5*Math.sqrt(Math.max(0,(-d+1+r)*(d+1-r)*(d-1+r)*(d+1+r))))/Math.PI;}
+function jdOfDate(y,mo,d,utHours){return Date.UTC(y,mo,d)/864e5+2440587.5+utHours/24;}
+function moonName(s){var a=s.age;return a<1.2||a>28.3?'New moon':a<6.6?(s.waxing?'Waxing crescent':'Waning crescent'):a<8.6?'First quarter':a<13.6?'Waxing gibbous':a<15.9?'Full moon':a<20.9?'Waning gibbous':a<22.9?'Last quarter':'Waning crescent';}
+/* the major annual meteor showers: peak (month 0-11, day), zenithal hourly rate, half-width of the active days around the
+   peak (days), radiant right ascension and declination (degrees). From the IMO's working list. */
+var SHOWERS=[['Quadrantids',0,3,110,1.2,230,49],['Lyrids',3,22,18,1.5,271,34],['Eta Aquariids',4,6,50,3,338,-1],['Southern Delta Aquariids',6,30,25,4,340,-16],
+  ['Perseids',7,12,100,4,48,58],['Orionids',9,21,20,3,95,16],['Leonids',10,17,15,1.5,152,22],['Geminids',11,14,150,1.6,112,33],['Ursids',11,22,10,1,217,76]];
+function showerOn(date){var best=null;SHOWERS.forEach(function(s){var pk=new Date(date.getFullYear(),s[1],s[2],12),dd=(date-pk)/864e5;
+    if(dd>182)dd-=365.25;if(dd<-182)dd+=365.25;var act=Math.exp(-0.5*(dd/s[4])*(dd/s[4]));if(act>0.08&&(!best||s[3]*act>best.zhr))best={name:s[0],zhr:s[3]*act,ra:s[5],dec:s[6],peak:Math.abs(dd)<1};});
+  return best;}
+W.skyAt=skyAt;W.jdOfDate=jdOfDate;W.moonName=moonName;W.showerOn=showerOn;W.discOverlap=discOverlap;
 
 /* ---------------- sparse voxel grid ----------------
    World units. Block i spans [i*vs,(i+1)*vs]. Shapes fill every block whose centre lies inside them. */
@@ -380,14 +465,28 @@ var SKY_FS=[
 'uniform vec3 uZen,uHor,uSunCol,uSunDir,uMoonDir;uniform float uNight,uAurora,uTime,uStorm,uFlash;varying vec3 vDir;',
 'float hs(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}',
 'uniform float uDeck;uniform vec3 uDeckCol;',
+'uniform vec3 uMoonSun;uniform float uReal,uMoonI,uCorona,uLunDim;uniform vec4 uLunar,uSolar;',
 'float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
 'float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+1.0),f.x),f.y);}',
 'void main(){vec3 d=normalize(vDir);d.y=abs(d.y);float h=pow(clamp(d.y,0.0,1.0),0.45);vec3 col=mix(uHor,uZen,h);',
 ' float clear=(1.0-uStorm)*(1.0-uStorm);float sd=max(dot(d,uSunDir),0.0);float up=smoothstep(-0.12,0.05,uSunDir.y);',
-' col+=uSunCol*(pow(sd,6.0)*0.28+pow(sd,60.0)*0.5)*up*(1.0-0.6*h)*clear;',
-' col=mix(col,vec3(1.0,0.97,0.9),smoothstep(0.9990,0.9994,sd)*smoothstep(-0.03,0.01,uSunDir.y)*clear);',
-' float md=max(dot(d,uMoonDir),0.0);float mv=uNight*smoothstep(-0.02,0.03,uMoonDir.y)*clear;',
-' col+=vec3(0.55,0.62,0.8)*pow(md,90.0)*0.35*mv;col=mix(col,vec3(0.93,0.94,0.98),smoothstep(0.99955,0.9997,md)*mv);',
+' col+=uSunCol*(pow(sd,6.0)*0.28+pow(sd,60.0)*0.5)*up*(1.0-0.6*h)*clear*(1.0-uSolar.w);',
+' float sDisc=smoothstep(0.9990,0.9994,sd);',
+/* a solar eclipse: the moon's disc over the sun's (offset and radius in sun radii), and the corona in totality */
+' if(uSolar.z>0.0&&sd>0.99){vec3 sr=normalize(cross(uSunDir,vec3(0.0,1.0,0.0)));vec3 su=cross(sr,uSunDir);vec3 so=d-uSunDir*sd;vec2 sq=vec2(dot(so,sr),dot(so,su))/0.040;',
+'  float inM=smoothstep(uSolar.z+0.04,uSolar.z-0.04,length(sq-uSolar.xy));sDisc*=1.0-inM;float rr=length(sq),an=atan(sq.y,sq.x),stv=0.7+0.3*sin(an*7.0+1.3)*sin(an*3.0+0.4);',
+'  col=mix(col,col*0.25,inM*uCorona);col+=vec3(0.86,0.9,1.0)*uCorona*exp(-max(rr-1.0,0.0)*2.2/stv)*0.75*smoothstep(0.93,1.03,rr);}',
+' col=mix(col,vec3(1.0,0.97,0.9),sDisc*smoothstep(-0.03,0.01,uSunDir.y)*clear);',
+' float md=max(dot(d,uMoonDir),0.0);float mUp=smoothstep(-0.02,0.03,uMoonDir.y)*clear;',
+' if(uReal<0.5){float mv=uNight*mUp;col+=vec3(0.55,0.62,0.8)*pow(md,90.0)*0.35*mv;col=mix(col,vec3(0.93,0.94,0.98),smoothstep(0.99955,0.9997,md)*mv);}',
+/* the real moon: lit from the real sun's side (its phase), pale by day, in the earth's shadow in a lunar eclipse */
+' else{col+=vec3(0.55,0.62,0.8)*pow(md,90.0)*0.35*uNight*mUp*uMoonI*uLunDim;float disc=smoothstep(0.99955,0.9997,md);',
+'  if(disc>0.0){vec3 mr=normalize(cross(uMoonDir,vec3(0.0,1.0,0.0)));vec3 mu=cross(mr,uMoonDir);vec3 mo=d-uMoonDir*md;vec2 q=vec2(dot(mo,mr),dot(mo,mu))/0.0273;',
+'   float q2=min(dot(q,q),1.0);vec3 n=mr*q.x+mu*q.y-uMoonDir*sqrt(1.0-q2);float lit=smoothstep(-0.06,0.06,dot(n,uMoonSun));',
+'   float mar=0.82+0.18*vn(q*2.2+vec2(5.3,1.7));vec3 mc=vec3(0.93,0.94,0.98)*mar;',
+'   if(uLunar.z>0.0){float ds=length(q-uLunar.xy);float um=smoothstep(uLunar.z+0.1,uLunar.z-0.1,ds);mc*=1.0-0.4*smoothstep(uLunar.w,uLunar.z,ds);',
+'    mc=mix(mc,vec3(0.5,0.2,0.1)*mar*(0.6+0.4*smoothstep(uLunar.z-0.2,uLunar.z-0.9,ds)),um);lit=max(lit,um);}',
+'   col=mix(col,mc*(lit+0.04),disc*mUp*mix(lit*0.55,1.0,uNight));}}',
 ' vec3 p=d*160.0;vec3 ip=floor(p);float st=step(0.9975,hs(ip))*smoothstep(0.45,0.1,length(fract(p)-0.5));',
 ' col+=vec3(st)*uNight*smoothstep(0.05,0.3,d.y)*(0.6+0.4*hs(ip+3.0))*clear;',
 ' if(uAurora>0.0){float az=atan(d.x,-d.z);float w=6.2831853/60.0;',
@@ -555,6 +654,8 @@ W.start=function(cfg){
      wpl: the same for the part of the view where water can be seen, widened for the ripples; the reflection draws what
      mirrors into it. sh: [x,y,z,r], a sphere holding every place the sun's shadow camera can see. ?cull=0: all off. */
   var VIS=null,QS=new URLSearchParams(location.search);
+  /* live weather (see the weather section below): on when the scene knows its place and has not turned it off */
+  var WXON=W.LON!=null&&cfg.weather!==false&&QS.get('weather')!=='0';
   if(QS.get('cull')!=='0'){
     var ySw=(CAM.yawSway!=null?CAM.yawSway:0.03)*1.6,rSw=CAM.riseSway!=null?CAM.riseSway:1.5,vlo=[1e9,camPos.y-rSw,1e9],vhi=[-1e9,camPos.y+2*rSw,-1e9],vp=new T.Vector3();
     for(var vi=0;vi<=64;vi++){vp.copy(camOff).applyAxisAngle(UPV,ySw*(vi/32-1)).add(camTgt);vlo[0]=Math.min(vlo[0],vp.x);vhi[0]=Math.max(vhi[0],vp.x);vlo[2]=Math.min(vlo[2],vp.z);vhi[2]=Math.max(vhi[2],vp.z);}
@@ -616,7 +717,8 @@ W.start=function(cfg){
   /* -------- sky -------- */
   var skyMat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,fog:false,
     uniforms:{uZen:{value:new T.Color()},uHor:{value:new T.Color()},uSunCol:{value:new T.Color()},uSunDir:{value:new T.Vector3(0,1,0)},uMoonDir:{value:new T.Vector3(0,1,0)},
-      uNight:{value:0},uAurora:{value:cfg.aurora?1:0},uTime:{value:0},uStorm:{value:0},uFlash:{value:0},uDeck:{value:0},uDeckCol:{value:new T.Color()}},
+      uNight:{value:0},uAurora:{value:cfg.aurora?1:0},uTime:{value:0},uStorm:{value:0},uFlash:{value:0},uDeck:{value:0},uDeckCol:{value:new T.Color()},
+      uMoonSun:{value:new T.Vector3(0,1,0)},uReal:{value:0},uMoonI:{value:1},uCorona:{value:0},uLunDim:{value:1},uLunar:{value:new T.Vector4(0,0,0,0)},uSolar:{value:new T.Vector4(0,0,0,0)}},
     vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:SKY_FS});
   var sky=new T.Mesh(new T.SphereGeometry(3000,32,20),skyMat);sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
 
@@ -670,30 +772,31 @@ W.start=function(cfg){
      farthest first, so the soft edges blend in the right order. Colours come from setEnv. */
   var cloudU=null;
   if(CL){var cr=rng(CL.seed||11),cy=CL.y||[95,165],cz=CL.z||[-420,-100],sz=CL.size||1,CELL=(CL.cell||4.5)*sz,PUFF=[];
-    for(var ci=0;ci<(CL.n!=null?CL.n:11);ci++){var cl={x:cr()*SPAN-SPAN/2,y:cy[0]+cr()*(cy[1]-cy[0]),z:cz[0]+cr()*(cz[1]-cz[0])},nl=3+Math.floor(cr()*4),top=0;
+    var NC0=CL.n!=null?CL.n:11,NCL=WXON?NC0+Math.ceil(NC0*0.7):NC0;   /* with live weather, spare clouds for cloudy days (made after, so the first NC0 are as before) */
+    for(var ci=0;ci<NCL;ci++){var cl={x:cr()*SPAN-SPAN/2,y:cy[0]+cr()*(cy[1]-cy[0]),z:cz[0]+cr()*(cz[1]-cz[0])},nl=3+Math.floor(cr()*4),top=0;
       for(var li=0;li<nl;li++){var lx=((li-(nl-1)/2)*(1.5+cr()*0.9)+(cr()-0.5))*CELL,lz=(cr()-0.5)*1.8*CELL,lr=(1.5+cr()*1.6)*CELL,lh=(1.1+cr()*1.5)*CELL*0.8;
         for(var pi=0;pi<7;pi++){var a=cr()*6.283,rr=Math.sqrt(cr())*lr*0.85,py=(0.15+cr()*0.85)*lh,pr=lr*(0.62+cr()*0.4)*(1-0.3*py/lh);
           PUFF.push([cl.x,cl.y,cl.z,lx+Math.cos(a)*rr,py,lz+Math.sin(a)*rr*0.7,pr]);top=Math.max(top,py+pr);}}
-      for(var pj=PUFF.length-nl*7;pj<PUFF.length;pj++)PUFF[pj].push(top);clouds.push(cl);}
+      for(var pj=PUFF.length-nl*7;pj<PUFF.length;pj++)PUFF[pj].push(top,ci);clouds.push(cl);}
     cloudParts=PUFF.length;
     PUFF.sort(function(p,q){var a=Math.hypot(p[0]+p[3]-camPos.x,p[1]+p[4]-camPos.y,p[2]+p[5]-camPos.z),b=Math.hypot(q[0]+q[3]-camPos.x,q[1]+q[4]-camPos.y,q[2]+q[5]-camPos.z);return b-a;});
-    var cg=new T.InstancedBufferGeometry(),pq=new T.PlaneGeometry(1,1),iP=new Float32Array(cloudParts*4),iC=new Float32Array(cloudParts*4);
+    var cg=new T.InstancedBufferGeometry(),pq=new T.PlaneGeometry(1,1),iP=new Float32Array(cloudParts*4),iC=new Float32Array(cloudParts*4),iK=new Float32Array(cloudParts);
     cg.index=pq.index;cg.setAttribute('position',pq.attributes.position);
-    PUFF.forEach(function(p,k){iP[k*4]=p[3];iP[k*4+1]=p[4];iP[k*4+2]=p[5];iP[k*4+3]=p[6];iC[k*4]=p[0];iC[k*4+1]=p[1];iC[k*4+2]=p[2];iC[k*4+3]=p[7];});
-    cg.setAttribute('iPuff',new T.InstancedBufferAttribute(iP,4));cg.setAttribute('iCloud',new T.InstancedBufferAttribute(iC,4));cg.instanceCount=cloudParts;
+    PUFF.forEach(function(p,k){iP[k*4]=p[3];iP[k*4+1]=p[4];iP[k*4+2]=p[5];iP[k*4+3]=p[6];iC[k*4]=p[0];iC[k*4+1]=p[1];iC[k*4+2]=p[2];iC[k*4+3]=p[7];iK[k]=p[8];});
+    cg.setAttribute('iPuff',new T.InstancedBufferAttribute(iP,4));cg.setAttribute('iCloud',new T.InstancedBufferAttribute(iC,4));cg.setAttribute('iK',new T.InstancedBufferAttribute(iK,1));cg.instanceCount=cloudParts;
     cloudU={uDrift:{value:0},uSpan:{value:SPAN},uOffX:{value:CL.x||0},uBase:{value:new T.Color(CL.color||0xffffff)},uAmb:{value:new T.Color()},uSun:{value:new T.Color()},
-      uSunDir:{value:new T.Vector3(0,1,0)},uLift:{value:0.3},uFogC:{value:new T.Color()},uFogN:{value:1},uFogF:{value:2}};
+      uSunDir:{value:new T.Vector3(0,1,0)},uLift:{value:0.3},uFogC:{value:new T.Color()},uFogN:{value:1},uFogF:{value:2},uShow:{value:NC0}};
     var cmat=new T.ShaderMaterial({uniforms:cloudU,transparent:true,depthWrite:false,fog:false,
-      vertexShader:['attribute vec4 iPuff;attribute vec4 iCloud;uniform float uDrift,uSpan,uOffX;',
-        'varying vec2 vUv;varying float vH,vFog,vY,vBaseY,vR2;varying vec3 vR,vU,vB;',
-        'void main(){float bx=mod(iCloud.x+uDrift+uSpan*0.5,uSpan)-uSpan*0.5+uOffX;vec3 c=vec3(bx+iPuff.x,iCloud.y+iPuff.y,iCloud.z+iPuff.z);',
+      vertexShader:['attribute vec4 iPuff;attribute vec4 iCloud;attribute float iK;uniform float uDrift,uSpan,uOffX,uShow;',
+        'varying vec2 vUv;varying float vH,vFog,vY,vBaseY,vR2,vShow;varying vec3 vR,vU,vB;',
+        'void main(){vShow=clamp(uShow-iK,0.0,1.0);if(vShow<=0.0){gl_Position=vec4(0.0,0.0,2.0,1.0);return;}float bx=mod(iCloud.x+uDrift+uSpan*0.5,uSpan)-uSpan*0.5+uOffX;vec3 c=vec3(bx+iPuff.x,iCloud.y+iPuff.y,iCloud.z+iPuff.z);',
         ' vR=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);vU=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vB=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);',
         ' vec2 q=position.xy*2.0;vUv=q;float R=iPuff.w;vec4 mv=viewMatrix*vec4(c,1.0);mv.xy+=q*R;',
         ' vY=c.y+(vR.y*q.x+vU.y*q.y)*R;vBaseY=iCloud.y;vR2=R;vH=clamp((vY-iCloud.y)/max(iCloud.w,1.0),0.0,1.0);vFog=-mv.z;gl_Position=projectionMatrix*mv;}'].join('\n'),
       fragmentShader:['uniform vec3 uBase,uAmb,uSun,uSunDir,uFogC;uniform float uLift,uFogN,uFogF;',
-        'varying vec2 vUv;varying float vH,vFog,vY,vBaseY,vR2;varying vec3 vR,vU,vB;',
+        'varying vec2 vUv;varying float vH,vFog,vY,vBaseY,vR2,vShow;varying vec3 vR,vU,vB;',
         'void main(){float d2=dot(vUv,vUv);if(d2>1.0)discard;',
-        ' float a=smoothstep(1.0,0.45,sqrt(d2))*smoothstep(vBaseY-vR2*0.05,vBaseY+vR2*0.35,vY);if(a<0.004)discard;',
+        ' float a=smoothstep(1.0,0.45,sqrt(d2))*smoothstep(vBaseY-vR2*0.05,vBaseY+vR2*0.35,vY)*vShow;if(a<0.004)discard;',
         ' vec3 n=normalize(vR*vUv.x+vU*vUv.y+vB*sqrt(1.0-d2));float s=max(dot(n,uSunDir),0.0)*mix(0.35,1.0,vH);',
         ' vec3 col=uBase*(uAmb*(0.62+0.38*n.y)*mix(0.72,1.0,vH)+uSun*s+uLift);',
         ' col=mix(col,uFogC,smoothstep(uFogN,uFogF,vFog));gl_FragColor=vec4(col,a);}'].join('\n')});
@@ -872,37 +975,124 @@ W.start=function(cfg){
   var LA=cfg.lamps,lamps=LA&&LA.pts&&LA.pts.length?glowPoints(LA.pts,LA.color,LA.size):null;
 
   /* -------- storm: rain and lightning -------- */
-  var ST_=cfg.storm,rain=null,bolt=null,boltWin=-1;
-  if(ST_&&ST_.rain){var RN=ST_.rain,nd=RN.n||3000,rr=rng(5),ra=new Float32Array(nd*2*4),re=new Float32Array(nd*2),rp=new Float32Array(nd*2*3);
+  /* rain: {center, size:[w,h,d], n}; uAmt (0..1) is the share of the drops drawn (live weather), uLen scales the streaks */
+  function makeRain(RN){var nd=RN.n||3000,rr=rng(5),ra=new Float32Array(nd*2*4),re=new Float32Array(nd*2),rp=new Float32Array(nd*2*3);
     for(var di=0;di<nd;di++){var dx=(rr()-0.5)*RN.size[0],dz=(rr()-0.5)*RN.size[2],ph=rr(),nn=40+Math.floor(rr()*20);
       for(var e2=0;e2<2;e2++){var o=(di*2+e2);ra[o*4]=dx;ra[o*4+1]=dz;ra[o*4+2]=ph;ra[o*4+3]=nn;re[o]=e2;}}
     var rg=new T.BufferGeometry();rg.setAttribute('position',new T.BufferAttribute(rp,3));rg.setAttribute('aD',new T.BufferAttribute(ra,4));rg.setAttribute('aE',new T.BufferAttribute(re,1));
-    var rm=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uC:{value:new T.Vector3().fromArray(RN.center)},uH:{value:RN.size[1]},uLight:{value:1}},
-      vertexShader:'attribute vec4 aD;attribute float aE;uniform float uTime,uH;uniform vec3 uC;varying float vA;void main(){float f=fract(uTime*aD.w/60.0+aD.z);vec3 p=uC+vec3(aD.x+f*6.0+aE*0.6,uH*0.5-uH*f-aE*2.2,aD.y);vA=1.0-aE*0.6;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);}',
+    var rm=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uC:{value:new T.Vector3().fromArray(RN.center)},uH:{value:RN.size[1]},uLight:{value:1},uAmt:{value:1},uLen:{value:RN.len||1}},
+      vertexShader:'attribute vec4 aD;attribute float aE;uniform float uTime,uH,uAmt,uLen;uniform vec3 uC;varying float vA;void main(){if(aD.z>uAmt){gl_Position=vec4(0.0,0.0,2.0,1.0);return;}float f=fract(uTime*aD.w/60.0+aD.z);vec3 p=uC+vec3(aD.x+(f*6.0+aE*0.6)*uLen,uH*0.5-uH*f-aE*2.2*uLen,aD.y);vA=1.0-aE*0.6;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);}',
       fragmentShader:'uniform float uLight;varying float vA;void main(){gl_FragColor=vec4(vec3(0.75,0.8,0.86)*uLight,0.32*vA);}'});
-    rain=new T.LineSegments(rg,rm);rain.frustumCulled=false;scene.add(rain);}
+    var m=new T.LineSegments(rg,rm);m.frustumCulled=false;scene.add(m);return m;}
+  var ST_=cfg.storm,rain=null,bolt=null,boltWin=-1,BP=null;
+  if(ST_&&ST_.rain)rain=makeRain(ST_.rain);
   /* snow: cfg.snow = {n, center:[x,y,z], size:[w,h,d], flake, sway}. Flakes drift down through the box, each falling
      its height 1 or 2 times a minute (so the loop repeats) and swaying side to side; soft round dots, fading with
      distance into the haze */
-  var SN=cfg.snow,snow=null;
-  if(SN){var sn=SN.n||2500,sr=rng(29),sa=new Float32Array(sn*4),sb=new Float32Array(sn*2),spos=new Float32Array(sn*3);
+  function makeSnow(SN){var sn=SN.n||2500,sr=rng(29),sa=new Float32Array(sn*4),sb=new Float32Array(sn*2),spos=new Float32Array(sn*3);
     for(var si=0;si<sn;si++){sa[si*4]=(sr()-0.5)*SN.size[0];sa[si*4+1]=(sr()-0.5)*SN.size[2];sa[si*4+2]=sr();sa[si*4+3]=sr()<0.7?1:2;sb[si*2]=sr();sb[si*2+1]=0.6+sr()*0.8;}
     var sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(spos,3));sg.setAttribute('aD',new T.BufferAttribute(sa,4));sg.setAttribute('aS',new T.BufferAttribute(sb,2));
     var smt=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uC:{value:new T.Vector3().fromArray(SN.center)},uH:{value:SN.size[1]},uLight:{value:1},
-        uSize:{value:(SN.flake||0.35)*(window.innerHeight||900)},uSway:{value:SN.sway!=null?SN.sway:0.8},uFogF:{value:1}},
-      vertexShader:'attribute vec4 aD;attribute vec2 aS;uniform float uTime,uH,uSize,uSway;uniform vec3 uC;varying float vA;'+
-        'void main(){float f=fract(uTime*aD.w/60.0+aD.z);float w=6.2831853*(uTime*(1.0+floor(aS.x*3.0))/60.0+aS.x);'+
+        uSize:{value:(SN.flake||0.35)*(window.innerHeight||900)},uSway:{value:SN.sway!=null?SN.sway:0.8},uFogF:{value:1},uAmt:{value:1}},
+      vertexShader:'attribute vec4 aD;attribute vec2 aS;uniform float uTime,uH,uSize,uSway,uAmt;uniform vec3 uC;varying float vA;'+
+        'void main(){if(aD.z>uAmt){gl_Position=vec4(0.0,0.0,2.0,1.0);gl_PointSize=0.0;vA=0.0;return;}float f=fract(uTime*aD.w/60.0+aD.z);float w=6.2831853*(uTime*(1.0+floor(aS.x*3.0))/60.0+aS.x);'+
         'vec3 p=uC+vec3(aD.x+uSway*sin(w),uH*0.5-uH*f,aD.y+uSway*0.6*cos(w*0.7));vec4 mv=viewMatrix*vec4(p,1.0);'+
         'gl_PointSize=uSize*aS.y/max(1.0,-mv.z);vA=smoothstep(0.0,0.06,f)*smoothstep(1.0,0.94,f);gl_Position=projectionMatrix*mv;}',
       fragmentShader:'uniform float uLight;varying float vA;void main(){float d=length(gl_PointCoord-0.5);if(d>0.5)discard;gl_FragColor=vec4(vec3(0.95,0.97,1.0)*uLight,vA*smoothstep(0.5,0.15,d)*0.9);}'});
-    snow=new T.Points(sg,smt);snow.frustumCulled=false;snow.renderOrder=4;scene.add(snow);}
-  if(ST_&&ST_.lightning){var bg=new T.BufferGeometry();bg.setAttribute('position',new T.BufferAttribute(new Float32Array(16*3),3));
-    bolt=new T.Line(bg,new T.LineBasicMaterial({color:0xeef3ff,transparent:true,opacity:0,fog:false}));bolt.frustumCulled=false;scene.add(bolt);}
+    var m=new T.Points(sg,smt);m.frustumCulled=false;m.renderOrder=4;scene.add(m);return m;}
+  var SN=cfg.snow,snow=SN?makeSnow(SN):null;
+  function makeBolt(){var bg=new T.BufferGeometry();bg.setAttribute('position',new T.BufferAttribute(new Float32Array(16*3),3));
+    var b=new T.Line(bg,new T.LineBasicMaterial({color:0xeef3ff,transparent:true,opacity:0,fog:false}));b.frustumCulled=false;scene.add(b);return b;}
+  if(ST_&&ST_.lightning)bolt=makeBolt();
   function flashAt(tt){var win=Math.floor(tt/5),h=hash3(win,77,13);if(h>0.45)return 0;var t0=win*5+0.6+hash3(win,5,9)*3.4,d=tt-t0;if(d<0||d>0.45)return 0;
     var f=(1-d/0.45);return f*(0.6+0.4*Math.abs(Math.sin(d*55)));}
+  /* a bolt's path: the scene's own (storm.boltCenter, in world units as the lighthouse was built), or for live weather
+     one placed from the camera (BP), far off in front, from the top of the view to the horizon */
   function placeBolt(tt){var win=Math.floor(tt/5);if(win===boltWin)return;boltWin=win;var a=bolt.geometry.attributes.position.array,br=rng(win*31+7);
-    var bx=ST_.boltCenter?ST_.boltCenter[0]:0,bz=ST_.boltCenter?ST_.boltCenter[2]:-300,x=bx+(br()-0.5)*300,y=170,z=bz+(br()-0.5)*120;
-    for(var i=0;i<16;i++){a[i*3]=x;a[i*3+1]=y;a[i*3+2]=z;x+=(br()-0.5)*18;y-=11+br()*3;z+=(br()-0.5)*6;}bolt.geometry.attributes.position.needsUpdate=true;}
+    if(BP){var lat=(br()-0.5)*BP.span,x=BP.c.x+camRight.x*lat,z=BP.c.z+camRight.z*lat,y=BP.top;
+      for(var k=0;k<16;k++){a[k*3]=x;a[k*3+1]=y;a[k*3+2]=z;var j=(br()-0.5)*BP.jit;x+=camRight.x*j;z+=camRight.z*j;y-=BP.step*(0.85+br()*0.3);}}
+    else{var bx=ST_.boltCenter?ST_.boltCenter[0]:0,bz=ST_.boltCenter?ST_.boltCenter[2]:-300,x=bx+(br()-0.5)*300,y=170,z=bz+(br()-0.5)*120;
+      for(var i=0;i<16;i++){a[i*3]=x;a[i*3+1]=y;a[i*3+2]=z;x+=(br()-0.5)*18;y-=11+br()*3;z+=(br()-0.5)*6;}}
+    bolt.geometry.attributes.position.needsUpdate=true;}
+
+  /* -------- live weather --------
+     The place's real weather from Open-Meteo (free, no key; only the scene's latitude and longitude are sent), for the
+     hour the scene shows on the day it shows, refreshed every 30 minutes and kept for 30 minutes in localStorage. Only
+     when the season is automatic (the real day). It sets the clouds (spare ones appear on cloudy days, an overcast deck
+     when it's overcast), rain, snow, fog, thunder and lightning, easing over several seconds when it changes; without
+     data the scene keeps its own designed weather. ?wx=clear|partly|cloudy|overcast|fog|drizzle|rain|heavy|storm|snow|heavysnow
+     forces one (for testing and stills); ?weather=0 or cfg.weather:false turns it off (the lighthouse keeps its storm). */
+  var WXP={clear:{cover:0.05},partly:{cover:0.45},cloudy:{cover:0.8},overcast:{cover:1},fog:{cover:0.9,fog:1},drizzle:{cover:0.95,rain:0.3},
+    rain:{cover:1,rain:0.65},heavy:{cover:1,rain:1,fog:0.3},storm:{cover:1,rain:0.9,thunder:1},snow:{cover:1,snow:0.6},heavysnow:{cover:1,snow:1,fog:0.4}};
+  var WXD=null,WXT=null,WXC=null,wxIdx=null,wxDesc=null,wxFetched=0;
+  function wxNorm(o){return{cover:o.cover||0,rain:o.rain||0,snow:o.snow||0,thunder:o.thunder||0,fog:o.fog||0};}
+  function wxOf(c,cv,pr,vis){var o={cover:(cv||0)/100,rain:0,snow:0,thunder:0,fog:0};
+    if(c===45||c===48)o.fog=1;else if(vis!=null&&vis<4000)o.fog=clamp((4000-vis)/3000,0,0.7);
+    if((c>=71&&c<=77)||c===85||c===86)o.snow=c===75||c===86?1:c===73?0.7:0.45;
+    else if(c>=51&&c<=57)o.rain=0.3;else if(c===61||c===80||c===66)o.rain=0.5;else if(c===63||c===81)o.rain=0.75;else if(c===65||c===82||c===67)o.rain=1;
+    if(c>=95){o.thunder=1;o.rain=Math.max(o.rain,0.9);}
+    if(o.rain&&pr!=null)o.rain=clamp(Math.max(o.rain*0.7,pr/3),0.25,1);
+    if(o.rain||o.snow)o.cover=Math.max(o.cover,0.85);return o;}
+  var WXNAMES={0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',
+    61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Rain showers',82:'Heavy showers',
+    85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with hail'};
+  function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+  /* the weather at a clock hour of the scene's day, between the hourly rows */
+  function wxAt(clock){if(!WXD||!WXD.time)return null;
+    if(!wxIdx){wxIdx={};WXD.time.forEach(function(t,i){wxIdx[t]=i;});}
+    var base=ymd(W.DATE),h0=Math.floor(clock),f=clock-h0;
+    function row(h){var d=new Date(W.DATE.getFullYear(),W.DATE.getMonth(),W.DATE.getDate()+Math.floor(h/24)),k=ymd(d)+'T'+('0'+(((h%24)+24)%24)).slice(-2)+':00',i=wxIdx[k];
+      return i==null?null:{o:wxOf(WXD.weather_code[i],WXD.cloud_cover[i],WXD.precipitation[i],WXD.visibility?WXD.visibility[i]:null),c:WXD.weather_code[i]};}
+    var a=row(h0),b=row(h0+1);if(!a)return null;if(!b)b=a;wxDesc=WXNAMES[f<0.5?a.c:b.c]||null;
+    var o={};for(var k in a.o)o[k]=lerp(a.o[k],b.o[k],f);return o;}
+  function wxFetch(){var key='wonders-wx:'+W.LAT.toFixed(2)+','+W.LON.toFixed(2),c=null;
+    try{c=JSON.parse(localStorage.getItem(key)||'null');}catch(e){}
+    if(c&&c.d&&Date.now()-c.t<30*60000){WXD=c.d;wxIdx=null;return;}
+    var url='https://api.open-meteo.com/v1/forecast?latitude='+W.LAT.toFixed(2)+'&longitude='+W.LON.toFixed(2)+
+      '&hourly=weather_code,cloud_cover,precipitation,visibility&past_days=1&forecast_days=2&timezone=auto';
+    try{fetch(url).then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||!j.hourly||!j.hourly.time)return;WXD=j.hourly;wxIdx=null;
+      try{localStorage.setItem(key,JSON.stringify({t:Date.now(),d:WXD}));}catch(e){}dirty=true;wake(0);}).catch(function(){});}catch(e){}}
+  if(WXON){var wxq=QS.get('wx');if(wxq&&WXP[wxq]){WXT=wxNorm(WXP[wxq]);wxDesc=wxq;}
+    else if(W.SEASON_AUTO&&!W.TESTDATE){wxFetch();setInterval(wxFetch,30*60000);}
+    else WXON=false;}
+  /* where rain, snow and lightning go when the scene has none of its own: a box in front of the camera at the distance
+     where a 2.2-unit streak is about 24 pixels tall on a 1080-line screen (so the same look in every scene, whatever its
+     scale and lens) */
+  var vt=Math.tan((CAM.fov||46)*Math.PI/360),ZC=0.09*540/vt,fwd3=camTgt.clone().sub(camPos).normalize();
+  function wxBox(){var c=camPos.clone().addScaledVector(fwd3,ZC);return{center:[c.x,c.y,c.z],size:[ZC*vt*2*2.6,ZC*vt*2*1.5,ZC*1.5]};}
+  var wxRain=null,wxSnow=null;
+  function wxStep(dt,mode,h){if(!WXON)return;
+    if(!QS.get('wx')){var t=wxAt(clockOfArc(h));if(t)WXT=t;}
+    if(!WXT)return;if(!WXC||mode==='still'){WXC=wxNorm(WXT);return;}
+    var k=Math.min(1,dt/6);for(var q in WXC)WXC[q]+=(WXT[q]-WXC[q])*k;}
+
+  /* -------- meteors: streaks away from the radiant of the shower that's on (and a few sporadic ones), at night under a
+     clear sky. At the real hourly rate for the whole sky, times 4, as a screen shows only part of it: at the Geminids'
+     peak about one every 7 seconds, on an ordinary night about one every two minutes. Each 1.5-second slot of the
+     scene's time may hold one; in loop mode the slots repeat every 60 s. -------- */
+  var SKY_ON=W.LAT!=null&&W.LON!=null&&QS.get('sky')!=='0',MET=null;
+  if(SKY_ON){var mgeo=new T.BufferGeometry();mgeo.setAttribute('position',new T.BufferAttribute(new Float32Array(4*3),3));mgeo.setAttribute('color',new T.BufferAttribute(new Float32Array(4*3),3));
+    MET=new T.LineSegments(mgeo,new T.LineBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false}));
+    MET.frustumCulled=false;MET.renderOrder=-9;scene.add(MET);}
+  var _m0=new T.Vector3(),_m1=new T.Vector3(),_ax=new T.Vector3(),_rd=new T.Vector3(),_mh=new T.Vector3(),_mt=new T.Vector3();
+  function meteors(tt,mode){var P=MET.geometry.attributes.position.array,Cc=MET.geometry.attributes.color.array,i;for(i=0;i<12;i++)Cc[i]=0;
+    var S_=SKY.s;if(!S_){MET.geometry.attributes.color.needsUpdate=true;return;}
+    var moonUp=S_.moon.u>0?S_.illum:0,dark=night*(1-storm)*(WXC?1-sm(0.35,0.9,WXC.cover):1)*(1-0.45*moonUp);
+    if(dark>0.05){var sh=SKY.shower,HR=0,radU=null;
+      if(sh){var ra=sh.ra*D2R,de=sh.dec*D2R,rad=eqToENU([Math.cos(de)*Math.cos(ra),Math.cos(de)*Math.sin(ra),Math.sin(de)],S_.lst,W.LAT*D2R,null);
+        HR=sh.zhr*Math.max(0,rad.u);if(HR>0)radU=toScene(rad,_rd);}
+      var rate=(HR+8)*4/3600,L=1.5,pr=Math.min(0.9,rate*L),k0=Math.floor(tt/L);
+      for(var j=k0-1;j<=k0;j++){var id=mode==='loop'?((j%40)+40)%40:j;if(hash3(id,91,7)>=pr)continue;
+        var st0=j*L+hash3(id,3,5)*0.6,du=0.35+hash3(id,8,2)*0.55,t=(tt-st0)/du;if(t<0||t>1)continue;
+        _m0.set((hash3(id,1,1)*2-1)*0.85,0.12+hash3(id,2,2)*0.78,0.5).unproject(camera).sub(camera.position).normalize();if(_m0.y<0.06)continue;
+        if(radU&&hash3(id,4,4)<HR/(HR+8)){_ax.crossVectors(radU,_m0);if(_ax.lengthSq()<1e-4)continue;}
+        else _ax.crossVectors(_m0,_m1.set(hash3(id,6,1)-0.5,hash3(id,6,2)-0.5,hash3(id,6,3)-0.5));
+        _ax.normalize();var len=0.12+0.2*hash3(id,9,9),sl=(j&1)*6;
+        _mh.copy(_m0).applyAxisAngle(_ax,len*t);_mt.copy(_m0).applyAxisAngle(_ax,len*Math.max(0,t-0.4));
+        _mh.multiplyScalar(2400).add(camera.position);_mt.multiplyScalar(2400).add(camera.position);
+        P[sl]=_mh.x;P[sl+1]=_mh.y;P[sl+2]=_mh.z;P[sl+3]=_mt.x;P[sl+4]=_mt.y;P[sl+5]=_mt.z;
+        var b=dark*Math.pow(Math.sin(Math.PI*t),0.6)*0.95;Cc[sl]=b*0.92;Cc[sl+1]=b*0.96;Cc[sl+2]=b;}}
+    MET.geometry.attributes.position.needsUpdate=true;MET.geometry.attributes.color.needsUpdate=true;}
 
   /* -------- extras -------- */
   var timeUs=[];
@@ -945,8 +1135,35 @@ W.start=function(cfg){
   function solarOfArc(a){var R=SUN.rise,S=SUN.set;a=((a%24)+24)%24;return a>=6&&a<=18?R+(a-6)/12*(S-R):(S+((a-18+24)%24)/12*(24-(S-R)))%24;}
   function clockOfArc(a){return SUN?((solarOfArc(a)+SUN.dst)%24+24)%24:((a%24)+24)%24;}
   /* named times of day, as arc hours: the app's presets use these, so they land on each season's own dawn, sunset... */
+  /* The real sky in the scene: a compass from the scene's own sun path (noon is towards the equator, sunrise is east), so
+     the moon, the meteor radiants and the true sun (for the moon's lit side) stand where they really are for the place,
+     the day and the hour shown, turned the way the scene's sun is. Eclipses are drawn over the scene's sun and moon. */
+  function sunHoriz(h,o){if(SUNC.az){var uu=clamp((h-6)/12,0,1),az=SUNC.az[0]+(SUNC.az[1]-SUNC.az[0])*uu;return o.set(Math.sin(az),0,Math.cos(az)).applyAxisAngle(UPV,camYaw);}
+    var th=(h-6)/12*Math.PI,sp=Math.max(Math.sin(th),0);return o.set(Math.cos(th)*(0.35+0.45*sp),0,-0.75+1.3*sp).normalize().applyAxisAngle(UPV,sunYaw);}
+  var CMP=null,SKY={jd:-1,s:null,day:'',shower:null,evDay:'',ev:null},moonDraw=new T.Vector3(),moonSun=new T.Vector3();
+  if(SKY_ON&&SUN){var nv=sunHoriz(12,new T.Vector3()),rv=sunHoriz(6,new T.Vector3());rv.addScaledVector(nv,-rv.dot(nv));if(rv.lengthSq()<1e-6)rv.set(-nv.z,0,nv.x);rv.normalize();
+    CMP={E:rv,N:nv.clone().multiplyScalar(W.LAT>=0?-1:1)};CMP.hand=Math.sign(new T.Vector3().crossVectors(CMP.E,CMP.N).dot(UPV))||1;}
+  function toScene(p,o){return o.copy(CMP.E).multiplyScalar(p.e).addScaledVector(CMP.N,p.n).addScaledVector(UPV,p.u).normalize();}
+  /* the Julian day (UT) of an arc hour of the scene's day: its solar hour at the place, less the longitude */
+  function skyJD(h){var sh=SUN?solarOfArc(h):h;return jdOfDate(W.DATE.getFullYear(),W.DATE.getMonth(),W.DATE.getDate(),sh-W.LON/15);}
+  /* what's in the sky on the scene's day, for the app: the moon, a meteor shower, eclipses seen from the place (with the
+     clock time of their middle) */
+  function skyEvents(){var d=ymd(W.DATE);if(SKY.evDay===d)return SKY.ev;SKY.evDay=d;
+    var ev=[],sol=null,lun=null,Y=W.DATE.getFullYear(),Mo=W.DATE.getMonth(),Dd=W.DATE.getDate();
+    for(var m=0;m<1440;m+=6){var sh=m/60,k=skyAt(jdOfDate(Y,Mo,Dd,sh-W.LON/15),W.LAT,W.LON);
+      if(k.solar&&k.sun.u>-0.01&&(!sol||k.solar.obsc>sol.v))sol={v:k.solar.obsc,s:sh,ann:k.solar.r<1&&Math.hypot(k.solar.x,k.solar.y)+k.solar.r<1};
+      if(k.lunar&&k.lunar.mag>0&&k.moon.u>-0.01&&(!lun||k.lunar.mag>lun.v))lun={v:k.lunar.mag,s:sh};}
+    function clk(sh){var c=((sh+(SUN?SUN.dst:0))%24+24)%24,hh=Math.floor(c),mm=Math.round((c-hh)*60);if(mm===60){hh=(hh+1)%24;mm=0;}return('0'+hh).slice(-2)+':'+('0'+mm).slice(-2);}
+    if(sol)ev.push({kind:'solar',hour:((sol.s+(SUN?SUN.dst:0))%24+24)%24,text:(sol.v>0.999?'Total solar eclipse':sol.ann&&sol.v>0.8?'Annular solar eclipse':'Partial solar eclipse ('+Math.round(sol.v*100)+'%)')+' at '+clk(sol.s)});
+    if(lun)ev.push({kind:'lunar',hour:((lun.s+(SUN?SUN.dst:0))%24+24)%24,text:(lun.v>=1?'Total lunar eclipse':'Partial lunar eclipse')+' at '+clk(lun.s)});
+    var shw=showerOn(W.DATE);if(shw)ev.push({kind:'meteors',hour:2,text:shw.name+(shw.peak?' at their peak tonight':' tonight')});
+    SKY.ev=ev;return ev;}
   var NAMED={dawn:6.2,morning:9,noon:12,afternoon:15,golden:cfg.loopHour!=null?cfg.loopHour:17.3,sunset:18,dusk:18.9,night:22};
+  var FOGB=null;
   function setEnv(h,flash){
+    var wx=WXC,cover=wx?wx.cover:0;
+    if(wx){storm=Math.max(wx.rain?0.3+0.45*wx.rain:0,wx.snow?0.2+0.3*wx.snow:0,wx.thunder*0.85,sm(0.7,1,cover)*0.4,wx.fog*0.25);DECK=sm(0.5,1,cover);
+      if(scene.fog){if(!FOGB)FOGB=[scene.fog.near,scene.fog.far];var fk=1-0.75*wx.fog-0.25*wx.rain-0.2*wx.snow;scene.fog.near=FOGB[0]*Math.max(0.1,fk);scene.fog.far=FOGB[1]*Math.max(0.22,fk);}}
     var th=(h-6)/12*Math.PI,s=Math.sin(th),sp=Math.max(s,0),rel=SUN?SUN.el(solarOfArc(h)):0;
     if(SUNC.az){ /* explicit sun azimuths (radians from the camera side, + towards +x): [at 6h, at 18h]; elevation follows the usual arc */
       var uu=clamp((h-6)/12,0,1),az=SUNC.az[0]+(SUNC.az[1]-SUNC.az[0])*uu,el=SUN?rel:Math.asin(clamp(s*0.9,-1,1));
@@ -965,6 +1182,15 @@ W.start=function(cfg){
     if(SKYC.zenith&&e>-0.1){tmpC.set(SKYC.zenith);zen.lerp(tmpC,sm(-0.1,0.2,e)*(SKYC.zamt!=null?SKYC.zamt:0.6));}
     night=sm(0.02,-0.12,e);glow=sm(0.1,-0.06,e);
     var si=(A.si+(Bs.si-A.si)*t)*(SUNC.boost||1),hi=A.hi+(Bs.hi-A.hi)*t;
+    if(wx)si*=1-0.55*sm(0.55,1,cover);
+    /* a solar eclipse dims the sunlight with the share of the sun covered, and in the last minutes before totality the
+       sky darkens to twilight, the stars come out and the lamps come on */
+    var ecl=0,eclD=0;
+    if(CMP){var jd=skyJD(h);if(Math.abs(jd-SKY.jd)>2.3e-4){SKY.jd=jd;SKY.s=skyAt(jd,W.LAT,W.LON);}
+      var dk=ymd(W.DATE);if(SKY.day!==dk){SKY.day=dk;SKY.shower=showerOn(W.DATE);}
+      if(SKY.s.solar&&e>-0.03){ecl=SKY.s.solar.obsc;eclD=sm(0.8,1,ecl);}
+      if(eclD>0){zen.lerp(STOPS[1].zen,eclD*0.85);hor.lerp(STOPS[1].hor,eclD*0.7);night=Math.max(night,eclD*0.85);glow=Math.max(glow,eclD*0.8);}
+      si*=1-0.97*ecl;hi*=1-0.5*eclD;}
     if(storm){var day=1-night;tmpC.copy(GREY).multiplyScalar(0.25+0.75*day);zen.lerp(tmpC,storm*0.8);hor.lerp(tmpC.multiplyScalar(1.15),storm*0.7);si*=1-0.8*storm;hi*=1-0.25*storm;glow=Math.max(glow,storm*0.6);}
     hi+=flash*0.9;
     sunL.position.copy(shC).addScaledVector(sunDir,SH.r*2.2);sunL.color.copy(sunC);sunL.intensity=si;
@@ -973,15 +1199,24 @@ W.start=function(cfg){
     hemi.color.copy(zen).lerp(WHITE,0.55).lerp(MOONSKY,0.5*night);hemi.groundColor.copy(hor).multiplyScalar(0.5).lerp(MOONGROUND,0.7*night);hemi.intensity=hi*(SUNC.ambient||1)*(1+0.55*night*(1-storm*0.5));
     scene.fog.color.copy(hor).lerp(zen,0.12);
     var u=skyMat.uniforms;u.uZen.value.copy(zen);u.uHor.value.copy(hor);u.uSunCol.value.copy(sunC);u.uSunDir.value.copy(sunDir);u.uMoonDir.value.copy(moonDir);u.uNight.value=night;u.uStorm.value=storm;u.uFlash.value=flash;
+    if(CMP){var S_=SKY.s;toScene(S_.moon,moonDraw);toScene(S_.sun,moonSun);u.uReal.value=1;u.uMoonDir.value.copy(moonDraw);u.uMoonSun.value.copy(moonSun);u.uMoonI.value=S_.illum;
+      if(S_.solar)u.uSolar.value.set(S_.solar.x*CMP.hand,S_.solar.y,S_.solar.r,S_.solar.obsc);else u.uSolar.value.set(0,0,0,0);u.uCorona.value=sm(0.997,1,ecl);
+      if(S_.lunar){u.uLunar.value.set(S_.lunar.x*CMP.hand,S_.lunar.y,S_.lunar.u,S_.lunar.p);u.uLunDim.value=1-0.85*clamp(S_.lunar.mag,0,1);}else{u.uLunar.value.set(0,0,0,0);u.uLunDim.value=1;}
+      moonL.intensity*=0.55+0.45*(S_.moon.u>0?S_.illum:0);}
     glowU.value=glow;
     if(waterMat){var wu=waterMat.uniforms;wu.uSunDir.value.copy(sunDir);wu.uSunCol.value.copy(sunC);wu.uSunI.value=smoothSun(e)*(1-storm*0.9);
       wu.uLight.value=(0.35+hi*0.9+si*Math.max(sunDir.y,0)*0.6+0.05)*(1-0.45*night);wu.uFog.value.copy(scene.fog.color);wu.uFogN.value=scene.fog.near;wu.uFogF.value=scene.fog.far;}
     if(lamps){lamps.material.opacity=Math.max(night,storm*0.8)*0.95*(LA.flicker?0.82+0.18*hash3(Math.floor(performance.now()/90),3,1):1);lamps.visible=lamps.material.opacity>0.01;}
     if(cloudU){var dayK=1-night;cloudU.uBase.value.setHex(storm?(CL.stormColor||0x7d838c):(CL.color||0xffffff));
+      if(wx){cloudU.uBase.value.setHex(CL.color||0xffffff).lerp(tmpC.setHex(CL.stormColor||0x7d838c),clamp(storm*2.2,0,1));cloudU.uShow.value=Math.min(NCL,NC0*(0.2+1.5*sm(0,0.85,cover)));}
       cloudU.uSun.value.copy(sunC).multiplyScalar(si*0.95*(CL.lit!=null?CL.lit:1));cloudU.uAmb.value.copy(hemi.color).multiplyScalar(hemi.intensity*0.8);cloudU.uSunDir.value.copy(sunDir);
       cloudU.uLift.value=0.04+0.22*dayK*(1-storm*0.5);cloudU.uFogC.value.copy(scene.fog.color);cloudU.uFogN.value=scene.fog.near;cloudU.uFogF.value=scene.fog.far*1.15;}
     /* the overcast deck in the sky: storms and grey days (cfg.clouds.deck, or the storm's own level) */
     u.uDeck.value=DECK;u.uDeckCol.value.copy(storm?tmpC.setHex(CL&&CL.stormColor||0x7d838c):tmpC.setRGB(0.86,0.88,0.9)).multiplyScalar(0.3+hi*0.95).lerp(MOONGROUND,0.5*night);
+    if(wx){var B_;
+      if(wx.rain>0.02&&!rain){B_=wxBox();B_.n=4500;rain=makeRain(B_);}if(rain){rain.visible=wx.rain>0.02;rain.material.uniforms.uAmt.value=wx.rain;}
+      if(wx.snow>0.02&&!snow){B_=wxBox();B_.n=5000;B_.flake=3.5*ZC/1080;B_.sway=0.003*ZC;snow=makeSnow(B_);}if(snow){snow.visible=wx.snow>0.02;snow.material.uniforms.uAmt.value=wx.snow;}
+      if(wx.thunder>0.5&&!bolt){var bc=camPos.clone().addScaledVector(camFwd,ZC*4);BP={c:bc,span:ZC*3,jit:ZC*0.1,top:camPos.y+ZC*4*vt*0.85,step:(ZC*4*vt*0.85+ZC*0.3)/15};bolt=makeBolt();}}
     if(rain)rain.material.uniforms.uLight.value=0.4+hi;
     if(snow)snow.material.uniforms.uLight.value=Math.min(1.1,0.35+hi*0.9+si*0.3);
     timeUs.forEach(function(tu){tu.uLight.value=0.35+hi+si*0.4;});
@@ -1012,8 +1247,14 @@ W.start=function(cfg){
     setAudioPaused:function(p){if(music)music.setPaused(p);},
     audioTick:function(){if(!music)return;music.tick();if((++audioTicks)%40===1)post({audio:music.state(),volume:music.level(),scene:document.title,hidden:document.hidden});},
     state:function(){return{mode:st.mode,fps:st.fps,speed:st.speed,paused:st.paused,hour:curHour(),followClock:clk.follow,
-      season:W.SEASON||null,sunrise:SUN?clockOfArc(6):null,sunset:SUN?clockOfArc(18):null,arcHour:arcHour(curHour()),birds:birds?birds.state():'none',quads:W.stats.quads,buildMs:W.stats.buildMs,audio:music?music.state():'none',volume:music?music.level():0};}};
+      season:W.SEASON||null,sunrise:SUN?clockOfArc(6):null,sunset:SUN?clockOfArc(18):null,arcHour:arcHour(curHour()),birds:birds?birds.state():'none',quads:W.stats.quads,buildMs:W.stats.buildMs,audio:music?music.state():'none',volume:music?music.level():0,
+      weather:WXON&&WXC?{text:wxDesc,source:QS.get('wx')?'test':'open-meteo'}:null,
+      sky:CMP&&SKY.s?{moon:moonName(SKY.s),illum:Math.round(SKY.s.illum*100)/100,events:skyEvents()}:null};}};
   function post(m){try{window.webkit.messageHandlers.wallpaper.postMessage(m);}catch(e){}}
+  /* for tests: where the drawn moon is on screen (x, y in -1..1 when in view; z < 1 in front), its phase and height */
+  W.skyView=function(){if(!CMP||!SKY.s)return null;var v=moonDraw.clone().multiplyScalar(1000).add(camera.position).project(camera);
+    var mb=0;if(MET){var mc=MET.geometry.attributes.color.array;for(var i=0;i<mc.length;i++)mb=Math.max(mb,mc[i]);}
+    return{x:v.x,y:v.y,front:v.z<1,illum:SKY.s.illum,up:SKY.s.moon.u,moon:moonName(SKY.s),meteor:mb,shower:SKY.shower&&SKY.shower.name};};
 
   function resize(){var w=window.innerWidth||1280,h=window.innerHeight||720;
     if(VIS&&w>VIS.amax*h){QS.set('cull','0');location.replace(location.pathname+'?'+QS.toString());return;}   /* wider than the faces were chosen for */
@@ -1024,7 +1265,8 @@ W.start=function(cfg){
   var yawS=CAM.yawSway!=null?CAM.yawSway:0.03,riseS=CAM.riseSway!=null?CAM.riseSway:1.5,_off=new T.Vector3();
   function placeCamera(yaw,rise){_off.copy(camOff).applyAxisAngle(UPV,yaw);camera.position.copy(camTgt).add(_off);camera.position.y+=rise;camera.lookAt(camTgt.x,camTgt.y+rise*0.3,camTgt.z);sky.position.copy(camera.position);}
   function render(hour,tt,dt,mode,phi){W.stats.frames=(W.stats.frames||0)+1;
-    var fl=bolt?flashAt(tt):0;
+    if(WXON)wxStep(dt,mode,hour);
+    var fl=bolt&&(!WXC||WXC.thunder>0.5)?flashAt(tt):0;
     setEnv(hour,fl);
     var tw=tt%60;skyMat.uniforms.uTime.value=tw;
     if(waterMat)waterMat.uniforms.uTime.value=tw;
@@ -1032,6 +1274,7 @@ W.start=function(cfg){
     if(rain)rain.material.uniforms.uTime.value=tw;
     if(snow)snow.material.uniforms.uTime.value=tw;
     if(bolt){placeBolt(tt);bolt.material.opacity=fl>0.2?fl:0;}
+    if(MET)meteors(tt,mode);
     if(mode==='loop'){var w=2*Math.PI*phi;placeClouds(phi*SPAN);placeCamera(yawS*1.6*Math.sin(w),riseS*2*(0.5-0.5*Math.cos(w)));if(birds)birds.loop(phi,dt);}
     else if(mode==='still'){placeClouds(140);placeCamera(0,0);if(birds)birds.hide();}
     else{placeClouds(tt*6);placeCamera(yawS*Math.sin(tt*0.05),riseS*Math.sin(tt*0.031));if(birds)birds.live(tt,dt,night<0.45&&(storm<0.5||(BD&&BD.storm)));}

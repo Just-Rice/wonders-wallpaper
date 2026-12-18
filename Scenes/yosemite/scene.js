@@ -25,7 +25,7 @@ var W=Wonder;
      winter: snow on everything that isn't sheer (meadow, bars, boulders, the forest, the rims and ledges and the hills),
        the bare granite faces dark against it, bare cottonwoods and red willow stems, snow falling, a grey sky, a thin
        fall with an ice cone at its foot, one eagle, and no birdsong */
-var S=W.season(37.74),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
+var S=W.season(37.74,-119.6),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
 var DEF={
   g1:[0xcfc9bb,0.05],g2:[0xbdb6a6,0.05],g3:[0xe0dbcf,0.04],gD:[0x8d877b,0.06],gW:[0xa89e8a,0.05],
   hg1:[0x527a33,0.08],hg2:[0x5c8538,0.08],hg3:[0x4a6e2f,0.08],hg4:[0x67903e,0.07],hgS:[0x3c5d27,0.08],

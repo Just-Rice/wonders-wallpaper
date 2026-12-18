@@ -16,7 +16,7 @@ var W=Wonder;
      summer: as before (the reference photo): the slopes in deep summer green
      autumn: the smoke trees and maples on the ridges red and orange among gold and olive, a clear hard blue sky
      winter: bare brown-grey scrub, patchy snow on the slopes and snow along the walkway, a cold pale sky, fewer birds */
-var S=W.season(40.68),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
+var S=W.season(40.68,117.24),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
 var DEF={
   wall:[0xb7a88f,0.05],wall2:[0xa5967e,0.05],wall3:[0xc4b69d,0.05],walk:[0xaea28d,0.04],cap:[0xcabda5,0.04],dark:[0x2e2a26,0.04],
   s1:[0x2c5629,0.11],s2:[0x39692e,0.11],s3:[0x487c35,0.1],s4:[0x5a8f3d,0.1],s5:[0x6ea247,0.09],earth:[0xa3935f,0.07],earth2:[0x8e8054,0.07],trunk:[0x4a3a28,0.06],

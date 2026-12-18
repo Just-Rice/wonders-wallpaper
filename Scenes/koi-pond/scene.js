@@ -14,7 +14,7 @@ var W=Wonder;
      autumn: as before (the reference): the maple turning red, red and gold among the pines on the hill, leaves falling
      winter: snow on the banks, rocks, lanterns and roofs; the maples bare; yukitsuri (the rope cones Kenroku-en ties
        over its pines so heavy snow doesn't break their branches) on the far bank; snow falling; quiet */
-var S=W.season(36.56),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
+var S=W.season(36.56,136.66),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
 var DEF={
   stone:[0x9a978c,0.08],stone2:[0x84827a,0.08],stoneD:[0x6a6862,0.08],moss:[0x5f7a3a,0.12],moss2:[0x6f8a42,0.12],grass:[0x6a8a3e,0.12],lawn:[0x7a9a46,0.1],lawn2:[0x6c8c3e,0.1],
   shrub:[0x46703a,0.12],shrub2:[0x557f42,0.12],azalea:[0xd88a92,0.08],flowerY:[0xe6c840,0.08],bed:[0x2a3328,0.1],pebble:[0x5a5a50,0.1],

@@ -19,7 +19,7 @@ var W=Wonder;
      summer: the rains: the forest at its greenest, towering cumulus building in the morning heat
      autumn: the end of the rains: green, humid and overcast, with a passing shower
      winter: the start of the dry season: still green, cooler and crisp under a clear blue sky */
-var S=W.season(20.68),SUM=S==='summer',AUT=S==='autumn',WIN=S==='winter';
+var S=W.season(20.68,-88.57),SUM=S==='summer',AUT=S==='autumn',WIN=S==='winter';
 function by(o){return o[S]!==undefined?o[S]:o.spring;}
 var P=W.pal({
   lime:[0xc2baa7,0.06,0.1],lime2:[0xb3ab98,0.06,0.1],limeD:[0x9c9585,0.07,0.08],lichen:[0x6e6a5e,0.07,0.1],stair:[0xc9c1ad,0.07],dark:[0x2b2723,0.04],

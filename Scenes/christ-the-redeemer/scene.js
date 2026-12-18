@@ -13,7 +13,7 @@ var W=Wonder;
      autumn: clear, golden light and the first cool evenings
      winter: as before (the reference photo): the dry season's clear blue sky and long views
      spring: the ipe trees in flower, yellow and pink in the Tijuca forest, a soft haze */
-var S=W.season(-22.95),SUM=S==='summer',SPR=S==='spring',AUT=S==='autumn';
+var S=W.season(-22.95,-43.21),SUM=S==='summer',SPR=S==='spring',AUT=S==='autumn';
 function by(o){return o[S]!==undefined?o[S]:o.winter;}
 var P=W.pal({
   ipeY:[0xe8c03a,0.07],ipeP:[0xd87aa8,0.07],

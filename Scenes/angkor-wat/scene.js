@@ -14,7 +14,7 @@ var W=Wonder;
      summer: the monsoon: the lotus in full flower, the lawns lush, big clouds lit by the sunrise
      autumn: as before (the reference): the pond full under its pads and flowers after the rains
      winter: the cool dry season: the pond still full, the lotus fading, a clear, crisp sunrise */
-var S=W.season(13.41),SPR=S==='spring',SUM=S==='summer',WIN=S==='winter';
+var S=W.season(13.41,103.87),SPR=S==='spring',SUM=S==='summer',WIN=S==='winter';
 function by(o){return o[S]!==undefined?o[S]:o.autumn;}
 var P=W.pal({
   mud:[0x6e5c42,0.08],mud2:[0x5f5038,0.08],

@@ -13,7 +13,7 @@ var W=Wonder;
      summer: as before (the reference photo): emerald water under towering cumulus
      autumn: the clearest season: a crisp blue sky, fewer clouds, the islands sharp to the horizon
      winter: the bay's famous mist and drizzle: grey sky and grey-green water, the far islands fading out */
-var S=W.season(20.91),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
+var S=W.season(20.91,107.18),WIN=S==='winter',SPR=S==='spring',AUT=S==='autumn';
 function by(o){return o[S]!==undefined?o[S]:o.summer;}
 var P=W.pal({
   lime:[0xa3a091,0.08],lime2:[0x8e8b7d,0.08],streak:[0x66655c,0.07],notch:[0xb3ab92,0.07],j1:[0x285026,0.13],j2:[0x36642d,0.13],j3:[0x487937,0.11],j4:[0x5d8c41,0.1],moss:[0x6a7a4a,0.1],

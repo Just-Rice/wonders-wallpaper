@@ -17,7 +17,7 @@ var W=Wonder;
      summer: a hard, bleached light and heat haze, hardly a cloud, the oleanders still flowering
      autumn: as before (the reference): clear morning light on the Treasury
      winter: a cool, cloudy sky and softer light, green tufts after the rain, the oleanders in leaf only */
-var S=W.season(30.33),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
+var S=W.season(30.33,35.44),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
 function by(o){return o[S]!==undefined?o[S]:o.autumn;}
 var P=W.pal({
   ol1:[0x4c6a3a,0.1],ol2:[0x5d7c44,0.1],olF:[0xe27ea2,0.06],olF2:[0xf2a8c0,0.05],pop:[0xd4302a,0.05],tuft:[0x6c8a3c,0.1],tuft2:[0x58763a,0.1],

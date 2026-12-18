@@ -18,7 +18,7 @@ var W=Wonder;
      spring: a strong blow, a little lighter
      summer: a summer gale: lower swell, lighter rain, more light in the sky, the odd flash of lightning still
      autumn: as before: the storm La Jument is famous for */
-var S=W.season(48.47),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
+var S=W.season(48.47,-5.13),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
 function by(o){return o[S]!==undefined?o[S]:o.autumn;}
 var P=W.pal({
   gran:[0xb0a796,0.07],gran2:[0x9c9483,0.07],granD:[0x7b7467,0.07],granL:[0xc9c1b0,0.06],base:[0xa08a64,0.08],base2:[0x8f7a58,0.08],baseD:[0x6e5f48,0.08],stain:[0x5a5248,0.07],
@@ -38,6 +38,7 @@ W.start({
   birds:{kind:'gull',pattern:'hang',storm:true,wind:[-1,-0.2],n:by({autumn:7,winter:4,spring:7,summer:10}),center:[-6,-4],ringR:22,rz:18,ringH:24,spreadH:7,scale:1.0},
   clouds:{n:0,y:[60,120],z:[-1200,-150],span:2600,size:3.0,seed:21,lit:0.25,stormColor:by({autumn:0x3c4249,winter:0x353b42,spring:0x464c53,summer:0x575d64})},
   sun:{az:[0.5,-0.5],ambient:1.8,boost:2.2},
+  weather:false,   /* the lighthouse is always in its storm: live weather leaves it alone */
   storm:{level:by({autumn:0.92,winter:1.0,spring:0.8,summer:0.45}),rain:{center:[0,40,30],size:[240,120,200],n:by({autumn:4200,winter:6000,spring:3400,summer:1800})},lightning:true,boltCenter:[80,0,-420]},
   lamps:{pts:[[0,39.5,0]],color:0xfff0b0,size:9},
   music:{root:45,scale:[0,2,3,5,7,8,10],step:1.1,density:0.15,lead:'pluck',tone:{bright:0.3,decay:0.998,lp:1500},pad:true,padLp:400,drone:true,nature:['rain','waves','wind','thunder']},

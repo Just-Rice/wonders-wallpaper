@@ -17,7 +17,7 @@ var W=Wonder;
      summer: the grass burnt to straw, a hot hazy sky, swifts screaming round the walls at dusk
      autumn: as before (the reference): warm dusk light, the starlings' murmurations beginning
      winter: green lawns again after the rains, a cool grey-blue sky, the great starling murmurations Rome is known for */
-var S=W.season(41.89),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
+var S=W.season(41.89,12.49),WIN=S==='winter',SPR=S==='spring',SUM=S==='summer';
 function by(o){return o[S]!==undefined?o[S]:o.autumn;}
 var P=W.pal({
   trav:[0xdccdb2,0.06],trav2:[0xcfbfa2,0.06],travD:[0xa3927a,0.07],brick:[0xb39474,0.08],brick2:[0x9a7d62,0.08],marble:[0xe8e2d4,0.04],
