@@ -28,7 +28,8 @@
    Seasons: a scene that calls W.season(lat) first gets the real sun for its place and day, and named hours (see
    W.season, sunFor and setEnv; SCENE_API.md "Seasons").
    Block faces the camera can never see are left out when the scene is built (see MB), so scene code must not move the
-   camera; ?cull=0 draws everything. Voxel geometries share one index buffer, so they are never disposed. */
+   camera; ?cull=0 draws everything. Voxel geometries share the template quad's buffers (TPL_POS, TPL_IDX), so they are
+   never disposed (three.js would delete the shared buffers with them). */
 (function(){
 'use strict';
 var T=window.THREE;
@@ -197,185 +198,249 @@ Grid.prototype.line=function(x0,y0,z0,x1,y1,z1,r,c){var L=Math.hypot(x1-x0,y1-y0
   for(var i=0;i<=n;i++){var t=i/n,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t,z=z0+(z1-z0)*t;if(r<=this.vs*0.5)this.set(x,y,z,c);else this.sphere(x,y,z,r,c);}};
 
 /* ---------------- greedy mesher ----------------
-   Each block face is a quad of 4 corners, 12 bytes per corner, in two attributes whose rows are a whole multiple of
-   4 bytes. The graphics layer (ANGLE, under both WebKit and Chrome) uses rows like that as they are; with the old
-   3-component rows it kept a converted copy of every scene's geometry, about half of a scene's memory.
-     position (also bound as pw)  Int16 x4: the corner in block units; w = face direction (0-5: +x -x +y -y +z -z) + 8 * glow (0-255)
-     vcol                         Uint8 x4: the colour with its corner shading; a = the block's brightness jitter
-   The corners of every quad are stored in the order that makes the fixed pattern (0,1,2)(0,2,3) cut it along the
-   diagonal the corner shading needs, so all the meshes share one index buffer (see sharedIndex). */
-var AOV=[0.52,0.68,0.85,1],QX=[0,0,0,0],QY=[0,0,0,0],QZ=[0,0,0,0],QA=[0,0,0,0];
-/* Faces that can't be seen are left out of what is drawn (cull: localBox of W.start's VIS). The camera only sways a
-   little about its place, so:
-     - the view draws a face if it points towards somewhere the camera can be (lo..hi, in the mesh's own units) and
-       some corner of it lies inside the widest view the camera can have (VIS.pl: the view widened for the sway and for
-       screens up to VIS.amax wide);
-     - the reflection draws a face if it reaches above the water (or nearly: the water's clipping plane lets a sliver
-       of what lies just under it through), points towards somewhere the reflection's camera
-       (the camera's mirror image under the water) can be (rlo..rhi), and its mirror image lies where the view can see
-       water (VIS.wpl, widened for the ripples, which shift what the water shows).
-   Everything else was only ever dropped by the graphics card (back faces, off screen, or drawn into parts of the
-   reflection the water never shows), so the picture is the same, with less than half the faces to draw.
-   A mesh keeps its quads in the order: view only | both | reflection only, so each pass draws one stretch of the same
-   buffer (geometry.userData.ranges: main, refl, all).
-   With shadow set, left-out faces that can still cast a sun shadow (all but the upward ones, because the shadow map is
-   drawn from back faces and the sun is above, and only those near the shadow area) go to a second, shadow-only mesh
-   (geometry.userData.shadowGeo), which is drawn only when the shadows are redrawn. */
+   DRAFT storage (instanced faces, see drafts/block-storage/README.md): each merged block face is ONE record of 6 Int16 (12 bytes) in a per-instance buffer, drawn as
+   instances of a 4-corner template quad (attribute 'position' = corner 0..3, index (0,1,2)(0,2,3)). The vertex shader
+   (INST_DECL, wwDecode) rebuilds the corner, its normal, its colour with the corner shading and the per-block jitter.
+     e0..e2  origin: the face's lowest corner in block units (the face lies in the plane through it)
+     e3      d + 8*flip + 16*pal: d = face direction (0-5: +x -x +y -y +z -z), flip = 1 to cut the quad along the other
+             diagonal (what the corner shading needs; the old mesher started the corners one along), pal = palette index
+     e4      ao (4 x 2 bits, corners (0,0) (1,0) (1,1) (0,1) in the face's (u,v) axes) + 256*((wd-1)>>8) + 4096*((ht-1)>>8)
+     e5      ((wd-1)&255) + 256*((ht-1)&255)     (e4 and e5 are read unsigned: the shader adds 65536 when negative)
+   u, v are the axes after the normal's: (a+1)%3, (a+2)%3, so u x v points along +a; a face towards -a winds the other way.
+   Colour, jitter and glow come from the palette (uniform uPal), so they are not stored per face. */
+var AOV=[0.52,0.68,0.85,1];
 function MB(cull,shadow){this.n=0;this.cap=0;this.cull=cull||null;
   if(cull){this.parts=[new MB(),new MB(),new MB()];this.sh=shadow?new MB():null;}else this.grow(8192);}
-MB.prototype.grow=function(c){var p=new Int16Array(c*16),co=new Uint8Array(c*16);
-  if(this.n){p.set(this.p.subarray(0,this.n*16));co.set(this.co.subarray(0,this.n*16));}
-  this.p=p;this.co=co;this.cap=c;};
+var REC=6;
+MB.prototype.grow=function(c){var r=new Int16Array(c*REC);if(this.n)r.set(this.r.subarray(0,this.n*REC));this.r=r;this.cap=c;};
 var WX=[0,0,0,0],WY=[0,0,0,0],WZ=[0,0,0,0];
-/* true when all four corners (world units) lie outside one of the planes P [nx,ny,nz,slack]; mir: test their mirror images */
 function offView(V,P,mir){var c=V.c;for(var i=0;i<P.length;i++){var n=P[i],k;
   for(k=0;k<4;k++){var y=mir?2*V.wy-WY[k]:WY[k];if(n[0]*(WX[k]-c[0])+n[1]*(y-c[1])+n[2]*(WZ[k]-c[2])>=-n[3])break;}
   if(k===4)return true;}return false;}
-/* does a face (normal nx,ny,nz; lying in the plane through x0,y0,z0) point towards some part of the box lo..hi? */
 function facing(lo,hi,nx,ny,nz,x0,y0,z0){return nx?(nx>0?hi[0]>x0:lo[0]<x0):ny?(ny>0?hi[1]>y0:lo[1]<y0):(nz>0?hi[2]>z0:lo[2]<z0);}
-MB.prototype.quad=function(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,c,a0,a1,a2,a3){
+var FN=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+/* one face: direction d, lowest corner (x,y,z), size wd along u and ht along v, palette colour c, corner shading a0..a3 */
+MB.prototype.face=function(d,x,y,z,wd,ht,c,a0,a1,a2,a3){
   var cu=this.cull;
-  if(cu){var V=cu.V,o=cu.o,sc=cu.s;
-    WX[0]=o[0]+x0*sc[0];WX[1]=o[0]+x1*sc[0];WX[2]=o[0]+x2*sc[0];WX[3]=o[0]+x3*sc[0];WY[0]=o[1]+y0*sc[1];WY[1]=o[1]+y1*sc[1];WY[2]=o[1]+y2*sc[1];WY[3]=o[1]+y3*sc[1];
-    WZ[0]=o[2]+z0*sc[2];WZ[1]=o[2]+z1*sc[2];WZ[2]=o[2]+z2*sc[2];WZ[3]=o[2]+z3*sc[2];
-    var vm=facing(cu.lo,cu.hi,nx,ny,nz,x0,y0,z0)&&!offView(V,V.pl,false);
-    var vr=!!cu.rlo&&Math.max(WY[0],WY[1],WY[2],WY[3])>V.wy-1&&facing(cu.rlo,cu.rhi,nx,ny,nz,x0,y0,z0)&&!offView(V,V.wpl,true);
-    if(vm||vr){this.parts[vm?(vr?1:0):2].quad(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,c,a0,a1,a2,a3);return;}
-    if(this.sh&&ny<=0){var mx=(WX[0]+WX[2])/2,my=(WY[0]+WY[2])/2,mz=(WZ[0]+WZ[2])/2,hd=Math.hypot(WX[0]-mx,WY[0]-my,WZ[0]-mz),sh=V.sh;
-      if(Math.hypot(mx-sh[0],my-sh[1],mz-sh[2])-hd<=sh[3])this.sh.quad(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,c,a0,a1,a2,a3);}
+  if(cu){var V=cu.V,o=cu.o,sc=cu.s,ax=d>>1,N=FN[d];
+    /* the four corners in world units: (0,0) (1,0) (1,1) (0,1) in (u,v) */
+    var x1=x,y1=y,z1=z,x3=x,y3=y,z3=z;
+    if(ax===0){y1+=wd;z3+=ht;}else if(ax===1){z1+=wd;x3+=ht;}else{x1+=wd;y3+=ht;}
+    var x2=x1+x3-x,y2=y1+y3-y,z2=z1+z3-z;
+    WX[0]=o[0]+x*sc[0];WX[1]=o[0]+x1*sc[0];WX[2]=o[0]+x2*sc[0];WX[3]=o[0]+x3*sc[0];WY[0]=o[1]+y*sc[1];WY[1]=o[1]+y1*sc[1];WY[2]=o[1]+y2*sc[1];WY[3]=o[1]+y3*sc[1];
+    WZ[0]=o[2]+z*sc[2];WZ[1]=o[2]+z1*sc[2];WZ[2]=o[2]+z2*sc[2];WZ[3]=o[2]+z3*sc[2];
+    var vm=facing(cu.lo,cu.hi,N[0],N[1],N[2],x,y,z)&&!offView(V,V.pl,false);
+    var vr=!!cu.rlo&&Math.max(WY[0],WY[1],WY[2],WY[3])>V.wy-1&&facing(cu.rlo,cu.rhi,N[0],N[1],N[2],x,y,z)&&!offView(V,V.wpl,true);
+    if(vm||vr){this.parts[vm?(vr?1:0):2].face(d,x,y,z,wd,ht,c,a0,a1,a2,a3);return;}
+    if(this.sh&&N[1]<=0){var mx=(WX[0]+WX[2])/2,my=(WY[0]+WY[2])/2,mz=(WZ[0]+WZ[2])/2,hd=Math.hypot(WX[0]-mx,WY[0]-my,WZ[0]-mz),sh=V.sh;
+      if(Math.hypot(mx-sh[0],my-sh[1],mz-sh[2])-hd<=sh[3])this.sh.face(d,x,y,z,wd,ht,c,a0,a1,a2,a3);}
     return;}
   if(this.n>=this.cap)this.grow(this.cap*2);
-  var o=(this.n++)*16,P=this.p,Co=this.co,col=PAL[c]||PAL[0];
-  var w=(nx>0?0:nx<0?1:ny>0?2:ny<0?3:nz>0?4:5)+8*Math.round(clamp(EMI[c]||0,0,1)*255),j=Math.min(255,JIT[c]*850)|0;
-  QX[0]=x0;QX[1]=x1;QX[2]=x2;QX[3]=x3;QY[0]=y0;QY[1]=y1;QY[2]=y2;QY[3]=y3;QZ[0]=z0;QZ[1]=z1;QZ[2]=z2;QZ[3]=z3;QA[0]=a0;QA[1]=a1;QA[2]=a2;QA[3]=a3;
-  var r=(a0+a2<a1+a3)?1:0;   /* the other diagonal: start the corners one along */
-  for(var k=0;k<4;k++){var s=(k+r)&3,v=o+k*4,A=AOV[QA[s]];
-    P[v]=QX[s];P[v+1]=QY[s];P[v+2]=QZ[s];P[v+3]=w;Co[v]=col[0]*A;Co[v+1]=col[1]*A;Co[v+2]=col[2]*A;Co[v+3]=j;}};
+  var R=this.r,q=(this.n++)*REC,fl=(a0+a2<a1+a3)?1:0,w1=wd-1,h1=ht-1;
+  if(w1>4095||h1>4095)throw new Error('face too large');
+  R[q]=x;R[q+1]=y;R[q+2]=z;R[q+3]=d+8*fl+16*c;R[q+4]=a0|(a1<<2)|(a2<<4)|(a3<<6)|((w1>>8)<<8)|((h1>>8)<<12);R[q+5]=(w1&255)|((h1&255)<<8);};
 function freeArr(){this.array=null;}
+/* the template quad all faces are instances of: corner number as 'position' (x), and its two triangles */
+var TPL_POS=new T.BufferAttribute(new Float32Array([0,1,2,3]),1),TPL_IDX=new T.BufferAttribute(new Uint16Array([0,1,2,0,2,3]),1);
+/* a sphere holding every face (frustum culling needs it; the template can't give it): round the box of all corners */
+function instSphere(R,n){var mnx=1e9,mny=1e9,mnz=1e9,mxx=-1e9,mxy=-1e9,mxz=-1e9;
+  for(var k=0,q=0;k<n;k++,q+=REC){var x=R[q],y=R[q+1],z=R[q+2],ax=(R[q+3]&7)>>1,e4=R[q+4]&65535,e5=R[q+5]&65535,wd=(e5&255)+((e4>>8)&15)*256+1,ht=(e5>>8)+(e4>>12)*256+1;
+    if(x<mnx)mnx=x;if(y<mny)mny=y;if(z<mnz)mnz=z;
+    if(ax===0){y+=wd;z+=ht;}else if(ax===1){z+=wd;x+=ht;}else{x+=wd;y+=ht;}
+    if(x>mxx)mxx=x;if(y>mxy)mxy=y;if(z>mxz)mxz=z;}
+  if(!n)return new T.Sphere(new T.Vector3(),0);
+  return new T.Sphere(new T.Vector3((mnx+mxx)/2,(mny+mxy)/2,(mnz+mxz)/2),Math.hypot(mxx-mnx,mxy-mny,mxz-mnz)/2);}
+/* a geometry drawing count faces of the buffer from face start: its attributes point into the same buffer at that
+   face (WebGL 1 can't start instances at an offset), so every range shares one GL buffer */
+function instGeo(buf,start,count,sphere){var g=new T.InstancedBufferGeometry();
+  g.setIndex(TPL_IDX);g.setAttribute('position',TPL_POS);
+  g.setAttribute('iA',new T.InterleavedBufferAttribute(buf,4,start*REC,false));g.setAttribute('iB',new T.InterleavedBufferAttribute(buf,2,start*REC+4,false));
+  g.instanceCount=count;g.boundingSphere=sphere;return g;}
 MB.prototype.geometry=function(){var ranges=null,self=this;
-  if(this.parts){var A=this.parts[0],Bq=this.parts[1],Cq=this.parts[2],off=0;this.n=A.n+Bq.n+Cq.n;this.p=new Int16Array(this.n*16);this.co=new Uint8Array(this.n*16);
-    [A,Bq,Cq].forEach(function(m){if(m.n){self.p.set(m.p.subarray(0,m.n*16),off);self.co.set(m.co.subarray(0,m.n*16),off);off+=m.n*16;}m.p=m.co=null;});
-    ranges={main:[0,(A.n+Bq.n)*6],refl:[A.n*6,(Bq.n+Cq.n)*6],all:[0,this.n*6]};this.parts=null;}
-  var n=this.n,g=new T.BufferGeometry(),pa=new T.BufferAttribute(this.p.length===n*16?this.p:this.p.slice(0,n*16),4),ca=new T.BufferAttribute(this.co.length===n*16?this.co:this.co.slice(0,n*16),4,true);
-  g.setAttribute('position',pa);g.setAttribute('pw',pa);g.setAttribute('vcol',ca);
-  g.computeBoundingSphere();pa.onUpload(freeArr);ca.onUpload(freeArr);
-  g.userData.quads=n;g.setDrawRange(0,n*6);useSharedIndex(g);this.p=this.co=null;if(ranges)g.userData.ranges=ranges;
+  if(this.parts){var A=this.parts[0],Bq=this.parts[1],Cq=this.parts[2],off=0;this.n=A.n+Bq.n+Cq.n;this.r=new Int16Array(this.n*REC);
+    [A,Bq,Cq].forEach(function(m){if(m.n){self.r.set(m.r.subarray(0,m.n*REC),off);off+=m.n*REC;}m.r=null;});
+    ranges={main:[0,A.n+Bq.n],refl:[A.n,Bq.n+Cq.n],all:[0,this.n]};this.parts=null;}
+  var n=this.n,arr=this.r.length===n*REC?this.r:this.r.slice(0,n*REC),buf=new T.InstancedInterleavedBuffer(arr,REC,1),sphere=instSphere(arr,n);
+  buf.onUpload(freeArr);
+  var g=instGeo(buf,0,n,sphere);g.userData.quads=n;this.r=null;
+  if(ranges){g.userData.ranges=ranges;g.userData.geo0=g;g.userData.geoR=instGeo(buf,ranges.refl[0],ranges.refl[1],sphere);}
   if(this.sh&&this.sh.n)g.userData.shadowGeo=this.sh.geometry();this.sh=null;return g;};
 /* the camera boxes in a mesh's own units (world = origin + local * scale), with the views and the mesh's placing */
 function localBox(V,ox,oy,oz,sx,sy,sz){if(!V)return null;
   function L(a){return[(a[0]-ox)/sx,(a[1]-oy)/sy,(a[2]-oz)/sz];}
   return{lo:L(V.lo),hi:L(V.hi),rlo:V.rlo&&L(V.rlo),rhi:V.rhi&&L(V.rhi),V:V,o:[ox,oy,oz],s:[sx,sy,sz]};}
-/* one index buffer for every voxel mesh, sized for the largest. Meshes made while the scene builds wait for it, so it
-   is made once at the right size; a later, larger mesh gets a new one. Voxel geometries are never disposed (three.js
-   would delete the shared buffer with them). */
-var IDX=null,IDXQ=-1,idxWait=[];
-function sharedIndex(n){if(n>IDXQ){var a=new Uint32Array(Math.max(n,1)*6);for(var q=0,v=0;q<n;q++,v+=4){var o=q*6;a[o]=v;a[o+1]=v+1;a[o+2]=v+2;a[o+3]=v;a[o+4]=v+2;a[o+5]=v+3;}
-  IDX=new T.BufferAttribute(a,1);IDX.onUpload(freeArr);IDXQ=n;}return IDX;}
-function useSharedIndex(g){if(idxWait)idxWait.push(g);else g.setIndex(sharedIndex(g.userData.quads));}
-function finishIndex(){var w=idxWait,m=0;idxWait=null;if(!w)return;w.forEach(function(g){m=Math.max(m,g.userData.quads);});var I=sharedIndex(m);w.forEach(function(g){g.setIndex(I);});}
+function finishIndex(){}
 
-var EX=[0,0,0,0],EY=[0,0,0,0],EZ=[0,0,0,0],EU=[0,0,0,0],EV=[0,0,0,0];
-function emitQ(mb,a,sg,p,u0,v0,wd,ht,nx,ny,nz,c,a0,a1,a2,a3){
-  EU[0]=u0;EU[1]=u0+wd;EU[2]=u0+wd;EU[3]=u0;EV[0]=v0;EV[1]=v0;EV[2]=v0+ht;EV[3]=v0+ht;
-  for(var k=0;k<4;k++){if(a===0){EX[k]=p;EY[k]=EU[k];EZ[k]=EV[k];}else if(a===1){EX[k]=EV[k];EY[k]=p;EZ[k]=EU[k];}else{EX[k]=EU[k];EY[k]=EV[k];EZ[k]=p;}}
-  if(sg>0)mb.quad(EX[0],EY[0],EZ[0],EX[1],EY[1],EZ[1],EX[2],EY[2],EZ[2],EX[3],EY[3],EZ[3],nx,ny,nz,c,a0,a1,a2,a3);
-  else mb.quad(EX[0],EY[0],EZ[0],EX[3],EY[3],EZ[3],EX[2],EY[2],EZ[2],EX[1],EY[1],EZ[1],nx,ny,nz,c,a0,a3,a2,a1);}
+function emitQ(mb,a,sg,p,u0,v0,wd,ht,nx,ny,nz,c,a0,a1,a2,a3){var d=a*2+(sg>0?0:1);
+  if(a===0)mb.face(d,p,u0,v0,wd,ht,c,a0,a1,a2,a3);else if(a===1)mb.face(d,v0,p,u0,wd,ht,c,a0,a1,a2,a3);else mb.face(d,u0,v0,p,wd,ht,c,a0,a1,a2,a3);}
+/* Merging. The faces of one slice (one plane of blocks, one direction) are merged into rectangles of one colour and
+   corner shading:
+     - over the whole slice (regions of up to 64 x 64 chunks), not each 16 x 16 chunk on its own: the chunks of a slice
+       are grouped by region and only the chunks present are filled and scanned;
+     - both ways when the shading is the same at all four corners; and one way when it only changes across the other:
+       a face whose corners 0,1 and 3,2 match (shaded only across v) runs along u, one whose corners 0,3 and 1,2 match
+       runs along v. The shading is then linear across the run as it was across each face, and MB.quad cuts it along the
+       same diagonal (a0+a2 equals a1+a3), so the picture is the same;
+     - a slice that no camera place faces, nor the reflection's camera, is never seen: at most it is drawn into the
+       shadow map, which uses the shape alone, so its faces merge by shape whatever their colour and shading.
+   Positions are Int16 block units, so a face can be as large as the slice. ?merge=0 meshes as before (each chunk on its
+   own, uniform shading only), for comparing. */
+var MERGE=new URLSearchParams(location.search).get('merge')!=='0',MREG=MERGE?64:1;
+function hasFaces(t){return t.n>0;}
 var DIRS=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
 function meshGrid(g,vis,shadow){
-  var mb=new MB(localBox(vis,0,0,0,g.vs,g.vs,g.vs),shadow),floorJ=g.opt.floorY!=null?Math.floor(g.opt.floorY/g.vs+1e-6):-1e9,mask=new Int32Array(256),C,bx,by,bz;
+  var mb=new MB(localBox(vis,0,0,0,g.vs,g.vs,g.vs),shadow),cu=mb.cull,floorJ=g.opt.floorY!=null?Math.floor(g.opt.floorY/g.vs+1e-6):-1e9,C,bx,by,bz;
   function S(x,y,z){var lx=x-bx,ly=y-by,lz=z-bz;if(lx>=0&&lx<16&&ly>=0&&ly<16&&lz>=0&&lz<16)return C[(ly<<8)|(lz<<4)|lx]!==0?1:0;return g.getI(x,y,z)!==0?1:0;}
-  g.ch.forEach(function(chunk,key){
-    C=chunk;var cz=key%4096-2048,cy=Math.floor(key/4096)%4096-2048,cx=Math.floor(key/16777216)-2048;bx=cx*16;by=cy*16;bz=cz*16;
-    for(var d=0;d<6;d++){
-      var a=d>>1,sg=(d&1)?-1:1,ua=(a+1)%3,va=(a+2)%3,Nx=DIRS[d][0],Ny=DIRS[d][1],Nz=DIRS[d][2];
-      var Ux=ua===0?1:0,Uy=ua===1?1:0,Uz=ua===2?1:0,Vx=va===0?1:0,Vy=va===1?1:0,Vz=va===2?1:0;
-      var bu=ua===0?bx:ua===1?by:bz,bv=va===0?bx:va===1?by:bz,bp=a===0?bx:a===1?by:bz;
-      for(var w=0;w<16;w++){
-        var cnt=0,uu,vv;
-        for(vv=0;vv<16;vv++)for(uu=0;uu<16;uu++){
-          var lx,ly,lz;if(a===0){lx=w;ly=uu;lz=vv;}else if(a===1){ly=w;lz=uu;lx=vv;}else{lz=w;lx=uu;ly=vv;}
-          var m=(vv<<4)|uu;mask[m]=0;
-          var c=C[(ly<<8)|(lz<<4)|lx];if(!c)continue;
-          var gx=bx+lx,gy=by+ly,gz=bz+lz;
-          if(d===3&&gy<=floorJ)continue;
-          var nx=gx+Nx,ny=gy+Ny,nz=gz+Nz;
-          if(S(nx,ny,nz))continue;
-          var s1m=S(nx-Ux,ny-Uy,nz-Uz),s1p=S(nx+Ux,ny+Uy,nz+Uz),s2m=S(nx-Vx,ny-Vy,nz-Vz),s2p=S(nx+Vx,ny+Vy,nz+Vz);
-          var a0=(s1m&&s2m)?0:3-(s1m+s2m+S(nx-Ux-Vx,ny-Uy-Vy,nz-Uz-Vz));
-          var a1=(s1p&&s2m)?0:3-(s1p+s2m+S(nx+Ux-Vx,ny+Uy-Vy,nz+Uz-Vz));
-          var a2=(s1p&&s2p)?0:3-(s1p+s2p+S(nx+Ux+Vx,ny+Uy+Vy,nz+Uz+Vz));
-          var a3=(s1m&&s2p)?0:3-(s1m+s2p+S(nx-Ux+Vx,ny-Uy+Vy,nz-Uz+Vz));
-          mask[m]=c|(a0<<8)|(a1<<10)|(a2<<12)|(a3<<14);cnt++;
-        }
-        if(!cnt)continue;
-        var plane=bp+w+(sg>0?1:0);
-        for(vv=0;vv<16;vv++)for(uu=0;uu<16;){
-          var key2=mask[(vv<<4)|uu];if(!key2){uu++;continue;}
-          var ab=(key2>>8)&255,wd=1,ht=1;
-          if(ab===(ab&3)*85){
-            while(uu+wd<16&&mask[(vv<<4)|(uu+wd)]===key2)wd++;
-            grow:while(vv+ht<16){for(var t=0;t<wd;t++)if(mask[((vv+ht)<<4)|(uu+t)]!==key2)break grow;ht++;}
-          }
-          for(var y2=0;y2<ht;y2++)for(var x2=0;x2<wd;x2++)mask[((vv+y2)<<4)|(uu+x2)]=0;
-          emitQ(mb,a,sg,plane,bu+uu,bv+vv,wd,ht,Nx,Ny,Nz,key2&255,(key2>>8)&3,(key2>>10)&3,(key2>>12)&3,(key2>>14)&3);
-          uu+=wd;
+  var list=[],mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+  g.ch.forEach(function(chunk,key){var c=[Math.floor(key/16777216)-2048,Math.floor(key/4096)%4096-2048,key%4096-2048];list.push({C:chunk,c:c,tu:0,tv:0});
+    for(var e=0;e<3;e++){if(c[e]<mn[e])mn[e]=c[e];if(c[e]>mx[e])mx[e]=c[e];}});
+  for(var a=0;a<3;a++){
+    var ua=(a+1)%3,va=(a+2)%3,RU=Math.max(1,Math.min(MREG,mx[ua]-mn[ua]+1)),RV=Math.max(1,Math.min(MREG,mx[va]-mn[va]+1)),SU=RU*16,SV=RV*16;
+    var mask=new Int32Array(SU*SV),groups=new Map(),order=[];
+    var Ux=ua===0?1:0,Uy=ua===1?1:0,Uz=ua===2?1:0,Vx=va===0?1:0,Vy=va===1?1:0,Vz=va===2?1:0;
+    list.forEach(function(t){var k=((t.c[a]+2048)*4096+Math.floor((t.c[ua]-mn[ua])/RU))*4096+Math.floor((t.c[va]-mn[va])/RV),G=groups.get(k);if(!G){G=[];groups.set(k,G);order.push(G);}G.push(t);});
+    order.forEach(function(G){
+      G.sort(function(p,q){return p.c[va]-q.c[va]||p.c[ua]-q.c[ua];});
+      var ru=Math.floor((G[0].c[ua]-mn[ua])/RU)*RU+mn[ua],rv=Math.floor((G[0].c[va]-mn[va])/RV)*RV+mn[va],cp=G[0].c[a],rows=[],row=null;
+      G.forEach(function(t){t.tu=(t.c[ua]-ru)*16;t.tv=(t.c[va]-rv)*16;if(!row||row[0].tv!==t.tv){row=[];rows.push(row);}row.push(t);});
+      for(var e=0;e<2;e++){
+        var d=a*2+e,sg=e?-1:1,Nx=DIRS[d][0],Ny=DIRS[d][1],Nz=DIRS[d][2];
+        for(var w=0;w<16;w++){
+          var plane=cp*16+w+(e?0:1),cnt=0,uu,vv,ti;
+          var hidden=MERGE&&cu&&!facing(cu.lo,cu.hi,Nx,Ny,Nz,plane,plane,plane)&&!(cu.rlo&&facing(cu.rlo,cu.rhi,Nx,Ny,Nz,plane,plane,plane));
+          for(ti=0;ti<G.length;ti++){var tt=G[ti],c0n=cnt;C=tt.C;bx=tt.c[0]*16;by=tt.c[1]*16;bz=tt.c[2]*16;
+            for(vv=0;vv<16;vv++)for(uu=0;uu<16;uu++){
+              var lx,ly,lz;if(a===0){lx=w;ly=uu;lz=vv;}else if(a===1){ly=w;lz=uu;lx=vv;}else{lz=w;lx=uu;ly=vv;}
+              var c=C[(ly<<8)|(lz<<4)|lx];if(!c)continue;
+              var gx=bx+lx,gy=by+ly,gz=bz+lz;
+              if(d===3&&gy<=floorJ)continue;
+              var nx=gx+Nx,ny=gy+Ny,nz=gz+Nz;
+              if(S(nx,ny,nz))continue;
+              cnt++;var m=(tt.tv+vv)*SU+tt.tu+uu;
+              if(hidden){mask[m]=0xFF00;continue;}   /* shape only: colour 0, even full light */
+              var s1m=S(nx-Ux,ny-Uy,nz-Uz),s1p=S(nx+Ux,ny+Uy,nz+Uz),s2m=S(nx-Vx,ny-Vy,nz-Vz),s2p=S(nx+Vx,ny+Vy,nz+Vz);
+              var a0=(s1m&&s2m)?0:3-(s1m+s2m+S(nx-Ux-Vx,ny-Uy-Vy,nz-Uz-Vz));
+              var a1=(s1p&&s2m)?0:3-(s1p+s2m+S(nx+Ux-Vx,ny+Uy-Vy,nz+Uz-Vz));
+              var a2=(s1p&&s2p)?0:3-(s1p+s2p+S(nx+Ux+Vx,ny+Uy+Vy,nz+Uz+Vz));
+              var a3=(s1m&&s2p)?0:3-(s1m+s2p+S(nx-Ux+Vx,ny-Uy+Vy,nz-Uz+Vz));
+              mask[m]=c|(a0<<8)|(a1<<10)|(a2<<12)|(a3<<14);
+            }
+            tt.n=cnt-c0n;}
+          if(!cnt)continue;
+          for(var ri=0;ri<rows.length;ri++){var rw=rows[ri].filter(hasFaces);if(!rw.length)continue;   /* only the chunks with faces in this slice */
+            for(vv=0;vv<16;vv++){var V=rw[0].tv+vv;
+              for(ti=0;ti<rw.length;ti++)for(uu=0;uu<16;uu++){var U=rw[ti].tu+uu,key=mask[V*SU+U];if(!key)continue;
+                var q0=(key>>8)&3,q1=(key>>10)&3,q2=(key>>12)&3,q3=(key>>14)&3,alongU=q0===q1&&q3===q2,alongV=q0===q3&&q1===q2,wd=1,ht=1;
+                if(!MERGE&&!(alongU&&alongV))alongU=alongV=false;
+                if(alongU)while(U+wd<SU&&mask[V*SU+U+wd]===key)wd++;
+                if(alongV)grow:while(V+ht<SV){for(var t=0;t<wd;t++)if(mask[(V+ht)*SU+U+t]!==key)break grow;ht++;}
+                for(var y2=0;y2<ht;y2++)for(var x2=0;x2<wd;x2++)mask[(V+y2)*SU+U+x2]=0;
+                emitQ(mb,a,sg,plane,ru*16+U,rv*16+V,wd,ht,Nx,Ny,Nz,key&255,q0,q1,q2,q3);
+              }}}
         }
       }
-    }
-  });
+    });
+  }
   return mb.geometry();
 }
 
 /* ---------------- heightfield terrain ----------------
-   Voxel columns on a regular grid: o = {x0,z0,nx,nz,cell,step,h(x,z),top(x,z,y),side(x,y,z),mask(x,z),floor} */
+   Voxel columns on a regular grid: o = {x0,z0,nx,nz,cell,step,h(x,z),top(x,z,y),side(x,y,z),mask(x,z),floor}
+   Tops of one height, colour and corner shading merge into rectangles (one way only when the shading changes across
+   the other, as in meshGrid); each column's side runs continue the same run (same bottom, top, colour and shading) of
+   the column next to it along that side; a side no camera place faces is merged by shape alone (as in meshGrid).
+   ?merge=0: one top per column and one quad per run, as before. */
 function heightfieldGeo(o,vis){
   var nx=o.nx,nz=o.nz,cell=o.cell,step=o.step||cell,mb=new MB(localBox(vis,o.x0,0,o.z0,cell,step,cell),!!o.shadow),H=new Int32Array(nx*nz),M=new Uint8Array(nx*nz);
-  var fq=Math.floor((o.floor!=null?o.floor:-60)/step),i,k;
+  var fq=Math.floor((o.floor!=null?o.floor:-60)/step),i,k,TK=MERGE?new Int32Array(nx*nz):null,cu=mb.cull;
   for(k=0;k<nz;k++)for(i=0;i<nx;i++){var x=o.x0+(i+0.5)*cell,z=o.z0+(k+0.5)*cell,id=k*nx+i;
     if(o.mask&&!o.mask(x,z)){H[id]=fq;continue;}M[id]=1;H[id]=Math.max(fq,Math.round(o.h(x,z)/step));}
   function hA(i,k){return(i<0||k<0||i>=nx||k>=nz)?fq:H[k*nx+i];}
   function hi(i,k,h){return hA(i,k)>h?1:0;}
-  for(k=0;k<nz;k++)for(i=0;i<nx;i++){var id2=k*nx+i;if(!M[id2])continue;var h=H[id2];if(h<=fq)continue;
-    var wx=o.x0+(i+0.5)*cell,wz=o.z0+(k+0.5)*cell,ct=o.top(wx,wz,h*step);
-    var zm=hi(i,k-1,h),zp=hi(i,k+1,h),xm=hi(i-1,k,h),xp=hi(i+1,k,h);
-    var b0=(zm&&xm)?0:3-(zm+xm+hi(i-1,k-1,h)),b1=(zp&&xm)?0:3-(zp+xm+hi(i-1,k+1,h)),b2=(zp&&xp)?0:3-(zp+xp+hi(i+1,k+1,h)),b3=(zm&&xp)?0:3-(zm+xp+hi(i+1,k-1,h));
-    if(ct)mb.quad(i,h,k,i,h,k+1,i+1,h,k+1,i+1,h,k,0,1,0,ct,b0,b1,b2,b3);
-    for(var s=0;s<4;s++){
-      var hn=s===0?hA(i+1,k):s===1?hA(i-1,k):s===2?hA(i,k+1):hA(i,k-1);if(hn>=h)continue;
-      var ya=hn,cur=0,y;
-      for(y=hn;y<=h;y++){var cs=y<h?o.side(wx,(y+0.5)*step,wz,s):-1;
-        if(y===hn){cur=cs;ya=y;continue;}
-        if(cs!==cur){var yb=y,ab=ya===hn?1:3;
-          if(cur>0){if(s===0)mb.quad(i+1,ya,k,i+1,yb,k,i+1,yb,k+1,i+1,ya,k+1,1,0,0,cur,ab,3,3,ab);
-          else if(s===1)mb.quad(i,ya,k,i,ya,k+1,i,yb,k+1,i,yb,k,-1,0,0,cur,ab,ab,3,3);
-          else if(s===2)mb.quad(i,ya,k+1,i+1,ya,k+1,i+1,yb,k+1,i,yb,k+1,0,0,1,cur,ab,ab,3,3);
-          else mb.quad(i,ya,k,i,yb,k,i+1,yb,k,i+1,ya,k,0,0,-1,cur,ab,3,3,ab);}
-          cur=cs;ya=y;}
+  /* a side quad n columns long from column (i,k): sides 0 (+x) and 1 (-x) run along z, 2 (+z) and 3 (-z) along x */
+  function sideQ(s,i,k,n,ya,yb,cur,ab){
+    if(s===0)mb.face(0,i+1,ya,k,yb-ya,n,cur,ab,3,3,ab);
+    else if(s===1)mb.face(1,i,ya,k,yb-ya,n,cur,ab,3,3,ab);
+    else if(s===2)mb.face(4,i,ya,k+1,n,yb-ya,cur,ab,ab,3,3);
+    else mb.face(5,i,ya,k,n,yb-ya,cur,ab,ab,3,3);}
+  /* open side runs [i0,k0,n,ya,yb,cur,ab]: sides 0,1 per column line i (k only grows), sides 2,3 for the current row */
+  var OZ=MERGE?[[],[]]:null,OX=MERGE?[[],[]]:null;
+  function endRuns(L,s,pos){for(var r=L.length-1;r>=0;r--){var R=L[r],p=s<2?R[1]:R[0];if(pos==null||p+R[2]<pos){sideQ(s,R[0],R[1],R[2],R[3],R[4],R[5],R[6]);L.splice(r,1);}}}
+  function sideRun(s,i,k,ya,yb,cur,ab){
+    if(!MERGE){sideQ(s,i,k,1,ya,yb,cur,ab);return;}
+    var L=s<2?(OZ[s][i]||(OZ[s][i]=[])):OX[s-2],pos=s<2?k:i;
+    for(var r=0;r<L.length;r++){var R=L[r];if((s<2?R[1]:R[0])+R[2]===pos&&R[3]===ya&&R[4]===yb&&R[5]===cur&&R[6]===ab){R[2]++;return;}}
+    L.push([i,k,1,ya,yb,cur,ab]);}
+  for(k=0;k<nz;k++){
+    for(i=0;i<nx;i++){var id2=k*nx+i;if(!M[id2])continue;var h=H[id2];if(h<=fq)continue;
+      var wx=o.x0+(i+0.5)*cell,wz=o.z0+(k+0.5)*cell,ct=o.top(wx,wz,h*step);
+      var zm=hi(i,k-1,h),zp=hi(i,k+1,h),xm=hi(i-1,k,h),xp=hi(i+1,k,h);
+      var b0=(zm&&xm)?0:3-(zm+xm+hi(i-1,k-1,h)),b1=(zp&&xm)?0:3-(zp+xm+hi(i-1,k+1,h)),b2=(zp&&xp)?0:3-(zp+xp+hi(i+1,k+1,h)),b3=(zm&&xp)?0:3-(zm+xp+hi(i+1,k-1,h));
+      if(ct){if(TK)TK[id2]=ct|(b0<<8)|(b1<<10)|(b2<<12)|(b3<<14);else mb.face(2,i,h,k,1,1,ct,b0,b1,b2,b3);}
+      for(var s=0;s<4;s++){
+        var hn=s===0?hA(i+1,k):s===1?hA(i-1,k):s===2?hA(i,k+1):hA(i,k-1);if(hn>=h)continue;
+        if(MERGE)endRuns(s<2?(OZ[s][i]||(OZ[s][i]=[])):OX[s-2],s,s<2?k:i);   /* runs that stopped before this column */
+        /* a side no camera place faces (nor the reflection's camera) is never seen: its runs merge by shape alone */
+        var sx=s===0?1:s===1?-1:0,sz=s===2?1:s===3?-1:0,sp=s===0?i+1:s===1?i:s===2?k+1:k;
+        var hid=MERGE&&cu&&!facing(cu.lo,cu.hi,sx,0,sz,sp,0,sp)&&!(cu.rlo&&facing(cu.rlo,cu.rhi,sx,0,sz,sp,0,sp));
+        var ya=hn,cur=0,y;
+        for(y=hn;y<=h;y++){var cs=y<h?o.side(wx,(y+0.5)*step,wz,s):-1;if(hid&&cs>0)cs=1;
+          if(y===hn){cur=cs;ya=y;continue;}
+          if(cs!==cur){if(cur>0)sideRun(s,i,k,ya,y,cur,hid?3:ya===hn?1:3);cur=cs;ya=y;}
+        }
       }
     }
+    if(MERGE){endRuns(OX[0],2,null);endRuns(OX[1],3,null);}
   }
+  if(MERGE){OZ.forEach(function(A,s){A.forEach(function(L){if(L)endRuns(L,s,null);});});
+    /* tops: rectangles of one height and key, as in meshGrid (x is u: corners 0,3 and 1,2 match -> along x) */
+    for(k=0;k<nz;k++)for(i=0;i<nx;i++){var j=k*nx+i,key=TK[j];if(!key)continue;var h3=H[j],c0=(key>>8)&3,c1=(key>>10)&3,c2=(key>>12)&3,c3=(key>>14)&3,wd=1,ht=1;
+      if(c0===c3&&c1===c2)while(i+wd<nx&&TK[j+wd]===key&&H[j+wd]===h3)wd++;
+      if(c0===c1&&c3===c2)grow:while(k+ht<nz){for(var t=0;t<wd;t++){var q=j+ht*nx+t;if(TK[q]!==key||H[q]!==h3)break grow;}ht++;}
+      for(var y3=0;y3<ht;y3++)for(var x3=0;x3<wd;x3++)TK[j+y3*nx+x3]=0;
+      mb.face(2,i,h3,k,ht,wd,key&255,c0,c1,c2,c3);}}
   var g=mb.geometry();g.userData.H=null;return g;
 }
 
 /* ---------------- materials ---------------- */
 var glowU={value:0};
+/* the palette for the vertex shader: rgb (0-255), jitter (0-255) + 256 * glow (0-255), one vec4 per colour */
+var palU={value:new Float32Array(256*4)};
+function fillPal(){var a=palU.value;for(var i=0;i<PAL.length;i++){a[i*4]=PAL[i][0];a[i*4+1]=PAL[i][1];a[i*4+2]=PAL[i][2];
+  a[i*4+3]=(Math.min(255,JIT[i]*850)|0)+256*Math.round(clamp(EMI[i]||0,0,1)*255);}}
+/* wwDecode: the corner of a face instance: wwP position (block units), wwN normal, wwPal palette index, wwA corner shading */
+var SEAM=new URLSearchParams(location.search).get('seam');SEAM=SEAM!=null?+SEAM:0.01;
+var INST_DECL='attribute vec4 iA;\nattribute vec2 iB;\nvec3 wwP;vec3 wwN;vec3 wwE;float wwPal;float wwA;\n'+
+  'float wwU(float v){return v<0.0?v+65536.0:v;}\n'+
+  'void wwDecode(){float e3=iA.w,e4=wwU(iB.x),e5=wwU(iB.y);\n'+
+  ' wwPal=floor(e3/16.0);float lo=e3-wwPal*16.0;float flip=floor(lo/8.0);float d=lo-flip*8.0;float ax=floor(d*0.5);float sg=d-2.0*ax;\n'+
+  ' float hb=floor(e4/256.0);float ao=e4-hb*256.0;float hh=floor(hb/16.0);float wh=hb-hh*16.0;float hl=floor(e5/256.0);float wl=e5-hl*256.0;\n'+
+  ' float wd=wl+wh*256.0+1.0,ht=hl+hh*256.0+1.0;\n'+
+  ' float s=mod(position.x+flip,4.0);float c=sg>0.5?mod(4.0-s,4.0):s;float cu=(c>0.5&&c<2.5)?1.0:0.0;float cv=c>1.5?1.0:0.0;\n'+
+  ' vec3 U=ax<0.5?vec3(0.0,1.0,0.0):ax<1.5?vec3(0.0,0.0,1.0):vec3(1.0,0.0,0.0);vec3 V=ax<0.5?vec3(0.0,0.0,1.0):ax<1.5?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0);\n'+
+  ' wwP=iA.xyz+U*(cu*wd)+V*(cv*ht);wwE=U*(2.0*cu-1.0)+V*(2.0*cv-1.0);float sn=1.0-2.0*sg;wwN=ax<0.5?vec3(sn,0.0,0.0):ax<1.5?vec3(0.0,sn,0.0):vec3(0.0,0.0,sn);\n'+
+  ' float f=c<0.5?1.0:c<1.5?4.0:c<2.5?16.0:64.0;float a=mod(floor(ao/f),4.0);wwA=a<0.5?0.52:a<1.5?0.68:a<2.5?0.85:1.0;}\n';
 var voxMat=new T.MeshLambertMaterial({vertexColors:true});
 voxMat.onBeforeCompile=function(sh){
-  sh.uniforms.uGlow=glowU;
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 pw;\nattribute vec4 vcol;\nvarying vec2 vMat;\nvarying vec3 vVox;\n'+
-      'vec3 faceNormal(float w){float d=mod(w,8.0),a=floor(d*0.5),s=1.0-2.0*(d-2.0*a);return a<0.5?vec3(s,0.0,0.0):a<1.5?vec3(0.0,s,0.0):vec3(0.0,0.0,s);}')
-    .replace('#include <color_vertex>','vColor=vcol.rgb;')
-    .replace('#include <beginnormal_vertex>','vec3 objectNormal=faceNormal(pw.w);')
-    .replace('#include <begin_vertex>','#include <begin_vertex>\nvMat=vec2(vcol.a,floor(pw.w/8.0)/255.0);\nvVox=position-objectNormal*0.5;');
+  fillPal();sh.uniforms.uGlow=glowU;sh.uniforms.uPal=palU;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uPal[256];\nvarying vec2 vMat;\nvarying vec3 vVox;\n'+INST_DECL)
+    .replace('#include <color_vertex>','wwDecode();{vec4 P=uPal[int(wwPal)];vColor=floor(P.rgb*wwA+0.01)/255.0;float g=floor(P.w/256.0);vMat=vec2((P.w-g*256.0)/255.0,g/255.0);}')
+    .replace('#include <beginnormal_vertex>','vec3 objectNormal=wwN;')
+    .replace('#include <begin_vertex>','vec3 transformed=wwP;\nvVox=wwP-objectNormal*0.5;\n'+
+    /* each face reaches SEAM of a pixel (on a 1080-line screen) past its edges, so that where a large face meets several
+       small ones no pixel between them is missed and shows what lies behind */
+    (SEAM?'{float wz=max(0.0,-(modelViewMatrix*vec4(wwP,1.0)).z);transformed+=wwE*(wz*'+(SEAM*2/1080).toFixed(7)+'/projectionMatrix[1][1])/vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));}':''));
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uGlow;\nvarying vec2 vMat;\nvarying vec3 vVox;')
     .replace('#include <color_fragment>','#include <color_fragment>\n{vec3 vc=floor(vVox+0.0005);float hh=fract(sin(dot(vc,vec3(12.9898,78.233,37.719)))*43758.5453);diffuseColor.rgb*=1.0+(hh-0.5)*vMat.x*0.6;}')
     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vMat.y*uGlow*1.7;')
-    /* the soft shadow costs 16 lookups a pixel; a face turned away from the light gets no direct light for it to dim,
-       so it is skipped there (the result is the same: the light it would multiply is zero) */
     .replace('reflectedLight.directDiffuse *= BRDF_Diffuse_Lambert( diffuseColor.rgb ) * getShadowMask();',
       'float wwSh=1.0;if(reflectedLight.directDiffuse.r+reflectedLight.directDiffuse.g+reflectedLight.directDiffuse.b>0.0)wwSh=getShadowMask();\n'+
       'reflectedLight.directDiffuse *= BRDF_Diffuse_Lambert( diffuseColor.rgb ) * wwSh;');
 };
+/* sun shadows: the depth pass must build the same corners (three.js's own depth material reads 'position') */
+var instDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+instDepth.onBeforeCompile=function(sh){sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\n'+INST_DECL).replace('#include <begin_vertex>','wwDecode();vec3 transformed=wwP;');};
+function instMesh(geo,mat){var m=new T.Mesh(geo,mat);m.customDepthMaterial=instDepth;return m;}
 /* the ground (heightfields) uses the same look but is pushed a hair back in depth: bushes, trees, walls and rocks are
    built on their own block grids, and wherever one of their faces lies exactly in a face of the ground, the two used to
    fight for the pixel and shimmer as the camera drifted. Now the object always wins. */
@@ -390,7 +455,7 @@ W.voxMat=voxMat;W.groundMat=groundMat;W.glow=glowU;
 var afterBuild=[];W.afterBuild=function(f){afterBuild.push(f);};
 
 /* a small voxel model you can move every frame (boats, fish, gondolas...). Built around its own origin. */
-W.model=function(vs,build,opt){var g=new Grid(vs,opt||{});build(g);var geo=meshGrid(g);var m=new T.Mesh(geo,voxMat);m.scale.setScalar(vs);
+W.model=function(vs,build,opt){var g=new Grid(vs,opt||{});build(g);var geo=meshGrid(g);var m=instMesh(geo,voxMat);m.scale.setScalar(vs);
   var grp=new T.Group();grp.add(m);grp.userData.mesh=m;return grp;};
 
 /* ---------------- trees and rocks ---------------- */
@@ -716,25 +781,28 @@ W.start=function(cfg){
      the view too, but every face in them points away from the camera, so the graphics card drops them unseen. (three.js
      r128 tests layers against the view camera in its shadow pass, so a layer of their own can't do this.) */
   var shadowMeshes=[];
-  function shadowOnly(m,geo){var sg=geo.userData.shadowGeo;if(!sg)return;var s=new T.Mesh(sg,m.material);s.position.copy(m.position);s.scale.copy(m.scale);
+  function shadowOnly(m,geo){var sg=geo.userData.shadowGeo;if(!sg)return;var s=instMesh(sg,m.material);s.position.copy(m.position);s.scale.copy(m.scale);
     s.castShadow=true;s.receiveShadow=false;s.visible=false;scene.add(s);shadowMeshes.push(s);shadowQuads+=sg.userData.quads;}
   function showShadowOnly(v){for(var i=0;i<shadowMeshes.length;i++)shadowMeshes[i].visible=v;}
   /* the static block meshes, each drawing its own stretch of its buffer in each pass (see MB) */
   var ranged=[];
-  function staticMesh(m,geo){var r=geo.userData.ranges;quads+=geo.userData.quads;if(r){ranged.push(m);reflQuads+=r.refl[1]/6;}shadowOnly(m,geo);}
-  function useRanges(k){for(var i=0;i<ranged.length;i++){var m=ranged[i],r=m.geometry.userData.ranges[k],d=m.geometry.drawRange;d.start=r[0];d.count=r[1];m.visible=r[1]>0;}}
+  function staticMesh(m,geo){var r=geo.userData.ranges;quads+=geo.userData.quads;if(r){m.userData.inst=geo.userData;ranged.push(m);reflQuads+=r.refl[1];}shadowOnly(m,geo);}
+  /* each pass draws its stretch of faces: the main view and 'all' from face 0, the reflection from its own start (a
+     second geometry whose attributes point into the same buffer there) */
+  function useRanges(k){for(var i=0;i<ranged.length;i++){var m=ranged[i],u=m.userData.inst,r=u.ranges[k],g=k==='refl'?u.geoR:u.geo0;
+    m.geometry=g;g.instanceCount=r[1];m.visible=r[1]>0;}}
 
   /* -------- build -------- */
   var t0=performance.now(),grids=[],quads=0,reflQuads=0,shadowQuads=0;
   var B={scene:scene,
     grid:function(vs,opt){var g=new Grid(vs||0.5,opt);grids.push(g);return g;},
-    heightfield:function(o){var geo=heightfieldGeo(o,VIS),m=new T.Mesh(geo,groundMat);m.position.set(o.x0,0,o.z0);m.scale.set(o.cell,o.step||o.cell,o.cell);
+    heightfield:function(o){var geo=heightfieldGeo(o,VIS),m=instMesh(geo,groundMat);m.position.set(o.x0,0,o.z0);m.scale.set(o.cell,o.step||o.cell,o.cell);
       m.receiveShadow=true;m.castShadow=!!o.shadow;scene.add(m);staticMesh(m,geo);return m;},
     plane:function(x0,x1,z0,z1,y,hex){var g=new T.PlaneGeometry(x1-x0,z1-z0);g.rotateX(-Math.PI/2);var m=new T.Mesh(g,new T.MeshLambertMaterial({color:hex}));
       m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;scene.add(m);return m;}};
   if(!ONLY_AUDIO)cfg.build(B);
   var gRank=grids.map(function(g,i){return i;}).sort(function(a,b){return grids[a].vs-grids[b].vs||a-b;});    /* finest first */
-  grids.forEach(function(g,gi){var cast=g.opt.shadow!==false,geo=meshGrid(g,VIS,cast);g.ch=null;g._occ=null;var m=new T.Mesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
+  grids.forEach(function(g,gi){var cast=g.opt.shadow!==false,geo=meshGrid(g,VIS,cast);g.ch=null;g._occ=null;var m=instMesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
     m.castShadow=cast;m.receiveShadow=true;scene.add(m);staticMesh(m,geo);});
   afterBuild.forEach(function(f){try{f();}catch(e){}});afterBuild.length=0;
   W.stats={buildMs:Math.round(performance.now()-t0),quads:quads,reflQuads:reflQuads,shadowQuads:shadowQuads};

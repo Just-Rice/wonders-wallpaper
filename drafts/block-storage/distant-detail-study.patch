@@ -1,0 +1,199 @@
+--- /private/tmp/claude-501/s/892360113235/scratchpad/c/base.js	2026-12-21 17:16:37
++++ /private/tmp/claude-501/s/892360113235/scratchpad/rw/lod/Scenes/shared/engine.js	2026-12-18 08:46:33
+@@ -221,6 +221,16 @@
+    With shadow set, left-out faces that can still cast a sun shadow (all but the upward ones, because the shadow map is
+    drawn from back faces and the sun is above, and only those near the shadow area) go to a second, shadow-only mesh
+    (geometry.userData.shadowGeo), which is drawn only when the shadows are redrawn. */
++/* LOD study instrumentation: every culled quad is counted by the size one of its blocks projects to on screen (block
++   size x focal / distance from the camera position to the quad's centre; the mirror image for reflection-only quads),
++   for a 1080-line and an 1800-line screen. LS[tag] = {bs, cats:[main-only, both, refl-only, shadow-only, dropped] x
++   [1080, 1800] x 5 bins (<0.5, 0.5-1, 1-2, 2-4, 4+ px)}. */
++var LS={},LSTAG='?',LSBS=0,LSF=0,LSEDGE=[0.5,1,2,4];
++function lsBin(px){return px<0.5?0:px<1?1:px<2?2:px<4?3:4;}
++function lsRec(cat,mir,V){var t=LS[LSTAG];if(!t){t=LS[LSTAG]={bs:LSBS,c:[]};for(var i=0;i<5;i++)t.c.push([[0,0,0,0,0],[0,0,0,0,0]]);}
++  var mx=(WX[0]+WX[2])/2,my=(WY[0]+WY[2])/2,mz=(WZ[0]+WZ[2])/2,c=V.c;if(mir)my=2*V.wy-my;
++  var d=Math.max(1e-3,Math.hypot(mx-c[0],my-c[1],mz-c[2])),px=LSBS*V.f1080/d;t.c[cat][0][lsBin(px)]++;t.c[cat][1][lsBin(px*1800/1080)]++;}
++W.lodStats=LS;
+ function MB(cull,shadow){this.n=0;this.cap=0;this.cull=cull||null;
+   if(cull){this.parts=[new MB(),new MB(),new MB()];this.sh=shadow?new MB():null;}else this.grow(8192);}
+ MB.prototype.grow=function(c){var p=new Int16Array(c*16),co=new Uint8Array(c*16);
+@@ -240,9 +250,10 @@
+     WZ[0]=o[2]+z0*sc[2];WZ[1]=o[2]+z1*sc[2];WZ[2]=o[2]+z2*sc[2];WZ[3]=o[2]+z3*sc[2];
+     var vm=facing(cu.lo,cu.hi,nx,ny,nz,x0,y0,z0)&&!offView(V,V.pl,false);
+     var vr=!!cu.rlo&&Math.max(WY[0],WY[1],WY[2],WY[3])>V.wy-1&&facing(cu.rlo,cu.rhi,nx,ny,nz,x0,y0,z0)&&!offView(V,V.wpl,true);
+-    if(vm||vr){this.parts[vm?(vr?1:0):2].quad(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,c,a0,a1,a2,a3);return;}
+-    if(this.sh&&ny<=0){var mx=(WX[0]+WX[2])/2,my=(WY[0]+WY[2])/2,mz=(WZ[0]+WZ[2])/2,hd=Math.hypot(WX[0]-mx,WY[0]-my,WZ[0]-mz),sh=V.sh;
+-      if(Math.hypot(mx-sh[0],my-sh[1],mz-sh[2])-hd<=sh[3])this.sh.quad(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,c,a0,a1,a2,a3);}
++    if(vm||vr){if(this.noVis)return;var pi=vm?(vr?1:0):2;if(V.f1080)lsRec(pi,pi===2,V);this.parts[pi].quad(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,c,a0,a1,a2,a3);return;}
++    if(this.sh&&!this.noSh&&ny<=0){var mx=(WX[0]+WX[2])/2,my=(WY[0]+WY[2])/2,mz=(WZ[0]+WZ[2])/2,hd=Math.hypot(WX[0]-mx,WY[0]-my,WZ[0]-mz),sh=V.sh;
++      if(Math.hypot(mx-sh[0],my-sh[1],mz-sh[2])-hd<=sh[3]){if(V.f1080)lsRec(3,false,V);this.sh.quad(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,c,a0,a1,a2,a3);return;}}
++    if(V.f1080&&!this.noSh)lsRec(4,false,V);
+     return;}
+   if(this.n>=this.cap)this.grow(this.cap*2);
+   var o=(this.n++)*16,P=this.p,Co=this.co,col=PAL[c]||PAL[0];
+@@ -281,11 +292,30 @@
+   if(sg>0)mb.quad(EX[0],EY[0],EZ[0],EX[1],EY[1],EZ[1],EX[2],EY[2],EZ[2],EX[3],EY[3],EZ[3],nx,ny,nz,c,a0,a1,a2,a3);
+   else mb.quad(EX[0],EY[0],EZ[0],EX[3],EY[3],EZ[3],EX[2],EY[2],EZ[2],EX[1],EY[1],EZ[1],nx,ny,nz,c,a0,a3,a2,a1);}
+ var DIRS=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+-function meshGrid(g,vis,shadow){
+-  var mb=new MB(localBox(vis,0,0,0,g.vs,g.vs,g.vs),shadow),floorJ=g.opt.floorY!=null?Math.floor(g.opt.floorY/g.vs+1e-6):-1e9,mask=new Int32Array(256),C,bx,by,bz;
+-  function S(x,y,z){var lx=x-bx,ly=y-by,lz=z-bz;if(lx>=0&&lx<16&&ly>=0&&ly<16&&lz>=0&&lz<16)return C[(ly<<8)|(lz<<4)|lx]!==0?1:0;return g.getI(x,y,z)!==0?1:0;}
++/* LOD study (URL options, read by W.start): lod=T (grid chunks whose blocks project under T px on a 1080-line screen are
++   meshed from a 2x2x2 downsampled grid), lodfill=4|3 (a coarse cell is filled when at least that many of its 8 blocks are;
++   colour = the most common, the upper layer winning ties), lod4=1 (a second step, 4x, below T/2); shlod=2048|1024 (the
++   shadow-only faces are built from a 2x downsampled grid, 4x where a shadow texel is bigger than 2 blocks; shfill = its
++   fill rule, default 4); hflod=T, hflod4=1 (heightfield cells merged 2x2 / 4x4 per 16x16-cell region past T px). */
++var LODO=null;
++function downGrid(g,fillN){var G=new Grid(g.vs*2,g.opt),vals=[0,0,0,0,0,0,0,0];
++  g.ch.forEach(function(C,key){var cz=key%4096-2048,cy=Math.floor(key/4096)%4096-2048,cx=Math.floor(key/16777216)-2048,ox=cx*8,oy=cy*8,oz=cz*8;
++    for(var J=0;J<8;J++)for(var K=0;K<8;K++)for(var I=0;I<8;I++){var n=0;
++      for(var dy=1;dy>=0;dy--)for(var dz=0;dz<2;dz++)for(var dx=0;dx<2;dx++){var v=C[((J*2+dy)<<8)|((K*2+dz)<<4)|(I*2+dx)];if(v)vals[n++]=v;}
++      if(n<fillN||!n)continue;var best=vals[0],bc=0;
++      for(var a=0;a<n;a++){var c=0;for(var b=0;b<n;b++)if(vals[b]===vals[a])c++;if(c>bc){bc=c;best=vals[a];}}
++      G.setI(ox+I,oy+J,oz+K,best);}});
++  return G;}
++/* one meshing pass over grid g (blocks g.vs = 2^L fine blocks), quads written into mb in fine block units.
++   occ(x,y,z): is (x,y,z) of g's units solid as drawn (null: g itself); keep(x,y,z): emit this cell's faces (null: all);
++   chunkOK(cx,cy,cz): mesh this chunk at all (null: all) */
++function meshPass(mb,g,L,occ,keep,chunkOK){
++  var s=1<<L,floorJ=g.opt.floorY!=null?Math.floor(g.opt.floorY/g.vs+1e-6):-1e9,mask=new Int32Array(256),C,bx,by,bz;
++  var S=keep?function(x,y,z){return occ(x,y,z)?1:0;}:
++    function(x,y,z){var lx=x-bx,ly=y-by,lz=z-bz;if(lx>=0&&lx<16&&ly>=0&&ly<16&&lz>=0&&lz<16)return C[(ly<<8)|(lz<<4)|lx]!==0?1:0;return(occ?occ(x,y,z):g.getI(x,y,z)!==0)?1:0;};
+   g.ch.forEach(function(chunk,key){
+     C=chunk;var cz=key%4096-2048,cy=Math.floor(key/4096)%4096-2048,cx=Math.floor(key/16777216)-2048;bx=cx*16;by=cy*16;bz=cz*16;
++    if(chunkOK&&!chunkOK(cx,cy,cz))return;
+     for(var d=0;d<6;d++){
+       var a=d>>1,sg=(d&1)?-1:1,ua=(a+1)%3,va=(a+2)%3,Nx=DIRS[d][0],Ny=DIRS[d][1],Nz=DIRS[d][2];
+       var Ux=ua===0?1:0,Uy=ua===1?1:0,Uz=ua===2?1:0,Vx=va===0?1:0,Vy=va===1?1:0,Vz=va===2?1:0;
+@@ -298,6 +328,7 @@
+           var c=C[(ly<<8)|(lz<<4)|lx];if(!c)continue;
+           var gx=bx+lx,gy=by+ly,gz=bz+lz;
+           if(d===3&&gy<=floorJ)continue;
++          if(keep&&!keep(gx,gy,gz))continue;
+           var nx=gx+Nx,ny=gy+Ny,nz=gz+Nz;
+           if(S(nx,ny,nz))continue;
+           var s1m=S(nx-Ux,ny-Uy,nz-Uz),s1p=S(nx+Ux,ny+Uy,nz+Uz),s2m=S(nx-Vx,ny-Vy,nz-Vz),s2p=S(nx+Vx,ny+Vy,nz+Vz);
+@@ -317,12 +348,34 @@
+             grow:while(vv+ht<16){for(var t=0;t<wd;t++)if(mask[((vv+ht)<<4)|(uu+t)]!==key2)break grow;ht++;}
+           }
+           for(var y2=0;y2<ht;y2++)for(var x2=0;x2<wd;x2++)mask[((vv+y2)<<4)|(uu+x2)]=0;
+-          emitQ(mb,a,sg,plane,bu+uu,bv+vv,wd,ht,Nx,Ny,Nz,key2&255,(key2>>8)&3,(key2>>10)&3,(key2>>12)&3,(key2>>14)&3);
++          emitQ(mb,a,sg,plane*s,(bu+uu)*s,(bv+vv)*s,wd*s,ht*s,Nx,Ny,Nz,key2&255,(key2>>8)&3,(key2>>10)&3,(key2>>12)&3,(key2>>14)&3);
+           uu+=wd;
+         }
+       }
+     }
+   });
++}
++function meshGrid(g,vis,shadow){
++  var mb=new MB(localBox(vis,0,0,0,g.vs,g.vs,g.vs),shadow),O=vis&&LODO,tag=LSTAG;
++  /* shadow-only faces from a coarser grid: the full-detail pass leaves them out */
++  var shF=0;if(O&&O.sh&&shadow&&mb.sh){var tx=2*vis.shR/O.sh;shF=tx>2*g.vs?2:1;if(O.shF)shF=O.shF;mb.noSh=true;}
++  if(!(O&&O.T>0)){meshPass(mb,g,0,null,null,null);}
++  else{
++    var vs=g.vs,c=vis.c,f=vis.f1080,T=O.T,lvc=new Map();
++    var lv=function(fx,fy,fz){var k=ck(fx,fy,fz),v=lvc.get(k);if(v!==undefined)return v;var e=16*vs;
++      var dx=Math.max(fx*e-c[0],0,c[0]-(fx+1)*e),dy=Math.max(fy*e-c[1],0,c[1]-(fy+1)*e),dz=Math.max(fz*e-c[2],0,c[2]-(fz+1)*e),d=Math.hypot(dx,dy,dz);
++      var px=d>0?vs*f/d:1e9;v=px>=T?0:(O.l4&&px<T/2?2:1);lvc.set(k,v);return v;};
++    var G=[g];G[1]=downGrid(g,O.fill);if(O.l4)G[2]=downGrid(G[1],O.fill);
++    var occ=function(L){var s=1<<L;return function(X,Y,Z){var Ln=lv((X*s)>>4,(Y*s)>>4,(Z*s)>>4);
++      if(Ln===L)return G[L].getI(X,Y,Z)!==0;if(Ln>L){var q=Ln-L;return G[Ln].getI(X>>q,Y>>q,Z>>q)!==0;}return false;};};
++    LSTAG=tag+' L0';meshPass(mb,g,0,occ(0),null,function(x,y,z){return lv(x,y,z)===0;});
++    for(var L=1;L<G.length;L++){(function(L){var s=1<<L,n=16*s>>4;
++      LSTAG=tag+' L'+L;LSBS=vs*s;
++      meshPass(mb,G[L],L,occ(L),function(X,Y,Z){return lv((X*s)>>4,(Y*s)>>4,(Z*s)>>4)===L;},
++        function(cx,cy,cz){for(var i=0;i<n;i++)for(var j=0;j<n;j++)for(var k=0;k<n;k++)if(lv(cx*n+i,cy*n+j,cz*n+k)===L)return true;return false;});})(L);}
++    LSTAG=tag;LSBS=vs;}
++  if(shF){var Gs=g;for(var q=0;q<shF;q++)Gs=downGrid(Gs,O.shfill);mb.noSh=false;mb.noVis=true;LSTAG=tag+' sh'+(1<<shF)+'x';LSBS=g.vs*(1<<shF);meshPass(mb,Gs,shF,null,null,null);mb.noVis=false;LSTAG=tag;LSBS=g.vs;
++    (LS[tag+' sh'+(1<<shF)+'x']||(LS[tag+' sh'+(1<<shF)+'x']={bs:LSBS,c:[[[0,0,0,0,0],[0,0,0,0,0]],[[0,0,0,0,0],[0,0,0,0,0]],[[0,0,0,0,0],[0,0,0,0,0]],[[0,0,0,0,0],[0,0,0,0,0]],[[0,0,0,0,0],[0,0,0,0,0]]]})).shF=1<<shF;}
+   return mb.geometry();
+ }
+ 
+@@ -333,9 +386,45 @@
+   var fq=Math.floor((o.floor!=null?o.floor:-60)/step),i,k;
+   for(k=0;k<nz;k++)for(i=0;i<nx;i++){var x=o.x0+(i+0.5)*cell,z=o.z0+(k+0.5)*cell,id=k*nx+i;
+     if(o.mask&&!o.mask(x,z)){H[id]=fq;continue;}M[id]=1;H[id]=Math.max(fq,Math.round(o.h(x,z)/step));}
+-  function hA(i,k){return(i<0||k<0||i>=nx||k>=nz)?fq:H[k*nx+i];}
++  /* LOD study: per 16x16-cell region, past hflod px the cells are merged into 2x2 (4x4 past half that with hflod4) blocks of
++     their mean height; R holds the heights as drawn, so walls at a region's border (and anywhere) only show real steps */
++  var O=vis&&LODO,R=H,BS=null,ORG=null,tag=LSTAG,bs0=LSBS;
++  if(O&&O.hfT>0){R=new Int32Array(H);BS=new Uint8Array(nx*nz);ORG=new Uint8Array(nx*nz);var RS=16,cp=vis.c,f=vis.f1080;
++    var tryB=function(i,k,b){if(i+b>nx||k+b>nz)return false;var sum=0;for(var kk=k;kk<k+b;kk++)for(var ii=i;ii<i+b;ii++){var q=kk*nx+ii;if(!M[q]||H[q]<=fq||BS[q])return false;sum+=H[q];}
++      var hm=Math.round(sum/(b*b));for(kk=k;kk<k+b;kk++)for(ii=i;ii<i+b;ii++){q=kk*nx+ii;R[q]=hm;BS[q]=b;}ORG[k*nx+i]=1;return true;};
++    for(var rk=0;rk*RS<nz;rk++)for(var ri=0;ri*RS<nx;ri++){var i0=ri*RS,i1=Math.min(nx,i0+RS),k0=rk*RS,k1=Math.min(nz,k0+RS),y0=1e9,y1=-1e9;
++      for(k=k0;k<k1;k++)for(i=i0;i<i1;i++){var q0=k*nx+i;if(M[q0]){y0=Math.min(y0,H[q0]*step);y1=Math.max(y1,H[q0]*step);}}
++      if(y0>y1)continue;var X0=o.x0+i0*cell,X1=o.x0+i1*cell,Z0=o.z0+k0*cell,Z1=o.z0+k1*cell;
++      var dd=Math.hypot(Math.max(X0-cp[0],0,cp[0]-X1),Math.max(y0-cp[1],0,cp[1]-y1),Math.max(Z0-cp[2],0,cp[2]-Z1)),px=dd>0?cell*f/dd:1e9;
++      var L=px>=O.hfT?0:(O.hf4&&px<O.hfT/2?2:1);if(!L)continue;
++      for(k=k0;k<k1;k+=2)for(i=i0;i<i1;i+=2){if(L===2&&(i-i0)%4===0&&(k-k0)%4===0&&tryB(i,k,4))continue;if(!BS[k*nx+i])tryB(i,k,2);}}}
++  function hA(i,k){return(i<0||k<0||i>=nx||k>=nz)?fq:R[k*nx+i];}
+   function hi(i,k,h){return hA(i,k)>h?1:0;}
+-  for(k=0;k<nz;k++)for(i=0;i<nx;i++){var id2=k*nx+i;if(!M[id2])continue;var h=H[id2];if(h<=fq)continue;
++  var votes={};
++  function coarse(i,k,b,h){LSTAG=tag+(b===2?' L1':' L2');LSBS=bs0*b;
++    var ct=0,bc=0,kk,ii;votes={};for(kk=k;kk<k+b;kk++)for(ii=i;ii<i+b;ii++){var v=o.top(o.x0+(ii+0.5)*cell,o.z0+(kk+0.5)*cell,h*step);votes[v]=(votes[v]||0)+1;if(votes[v]>bc){bc=votes[v];ct=v;}}
++    var e=b-1,zm=hi(i,k-1,h),xm=hi(i-1,k,h),b0=(zm&&xm)?0:3-(zm+xm+hi(i-1,k-1,h));
++    var zp=hi(i,k+b,h);xm=hi(i-1,k+e,h);var b1=(zp&&xm)?0:3-(zp+xm+hi(i-1,k+b,h));
++    zp=hi(i+e,k+b,h);var xp=hi(i+b,k+e,h),b2=(zp&&xp)?0:3-(zp+xp+hi(i+b,k+b,h));
++    zm=hi(i+e,k-1,h);xp=hi(i+b,k,h);var b3=(zm&&xp)?0:3-(zm+xp+hi(i+b,k-1,h));
++    if(ct)mb.quad(i,h,k,i,h,k+b,i+b,h,k+b,i+b,h,k,0,1,0,ct,b0,b1,b2,b3);
++    for(var s=0;s<4;s++){var t=0;
++      while(t<b){var ni=s===0?i+b:s===1?i-1:i+t,nk=s===2?k+b:s===3?k-1:k+t,hn=hA(ni,nk),t1=t+1;
++        for(;t1<b;t1++){var ni2=s===0?i+b:s===1?i-1:i+t1,nk2=s===2?k+b:s===3?k-1:k+t1;if(hA(ni2,nk2)!==hn)break;}
++        if(hn<h){var tm=(t+t1)/2,wx=s===0?o.x0+(i+b-0.5)*cell:s===1?o.x0+(i+0.5)*cell:o.x0+(i+tm)*cell,wz=s===2?o.z0+(k+b-0.5)*cell:s===3?o.z0+(k+0.5)*cell:o.z0+(k+tm)*cell;
++          var ya=hn,cur=0,y;
++          for(y=hn;y<=h;y++){var cs=y<h?o.side(wx,(y+0.5)*step,wz,s):-1;
++            if(y===hn){cur=cs;ya=y;continue;}
++            if(cs!==cur){var yb=y,ab=ya===hn?1:3;
++              if(cur>0){if(s===0)mb.quad(i+b,ya,k+t,i+b,yb,k+t,i+b,yb,k+t1,i+b,ya,k+t1,1,0,0,cur,ab,3,3,ab);
++              else if(s===1)mb.quad(i,ya,k+t,i,ya,k+t1,i,yb,k+t1,i,yb,k+t,-1,0,0,cur,ab,ab,3,3);
++              else if(s===2)mb.quad(i+t,ya,k+b,i+t1,ya,k+b,i+t1,yb,k+b,i+t,yb,k+b,0,0,1,cur,ab,ab,3,3);
++              else mb.quad(i+t,ya,k,i+t,yb,k,i+t1,yb,k,i+t1,ya,k,0,0,-1,cur,ab,3,3,ab);}
++              cur=cs;ya=y;}}}
++        t=t1;}}
++    LSTAG=tag;LSBS=bs0;}
++  for(k=0;k<nz;k++)for(i=0;i<nx;i++){var id2=k*nx+i;if(!M[id2])continue;var h=R[id2];if(h<=fq)continue;
++    if(BS&&BS[id2]){if(ORG[id2])coarse(i,k,BS[id2],h);continue;}
+     var wx=o.x0+(i+0.5)*cell,wz=o.z0+(k+0.5)*cell,ct=o.top(wx,wz,h*step);
+     var zm=hi(i,k-1,h),zp=hi(i,k+1,h),xm=hi(i-1,k,h),xp=hi(i+1,k,h);
+     var b0=(zm&&xm)?0:3-(zm+xm+hi(i-1,k-1,h)),b1=(zp&&xm)?0:3-(zp+xm+hi(i-1,k+1,h)),b2=(zp&&xp)?0:3-(zp+xp+hi(i+1,k+1,h)),b3=(zm&&xp)?0:3-(zm+xp+hi(i+1,k-1,h));
+@@ -666,6 +755,7 @@
+     plane(ha,1,vr);plane(ha,-1,vr);plane(va,1,vu);plane(va,-1,vu);
+     var SH0=cfg.shadow||{center:[0,20,0],r:120},pad=function(a,d){return a.map(function(v){return v+d;});};
+     VIS={lo:pad(vlo,-0.5),hi:pad(vhi,0.5),pl:pl,c:camPos.toArray(),wy:null,amax:AMAX,sh:[SH0.center[0],SH0.center[1],SH0.center[2],SH0.r*3.2]};
++    VIS.f1080=540/tv;VIS.shR=SH0.r;
+     if(cfg.water){var wy=VIS.wy=cfg.water.y||0,WRS=cfg.water.rects||[[-3000,-3000,3000,3000]];
+       VIS.rlo=[VIS.lo[0],2*wy-VIS.hi[1],VIS.lo[2]];VIS.rhi=[VIS.hi[0],2*wy-VIS.lo[1],VIS.hi[2]];
+       /* where the view meets water, in tangent coordinates (tx right, ty up, both over the distance ahead) */
+@@ -692,16 +782,19 @@
+   function useRanges(k){for(var i=0;i<ranged.length;i++){var m=ranged[i],r=m.geometry.userData.ranges[k],d=m.geometry.drawRange;d.start=r[0];d.count=r[1];m.visible=r[1]>0;}}
+ 
+   /* -------- build -------- */
+-  var t0=performance.now(),grids=[],quads=0,reflQuads=0,shadowQuads=0;
++  var t0=performance.now(),grids=[],quads=0,reflQuads=0,shadowQuads=0,nHF=0;
++  LODO=VIS?{T:+QS.get('lod')||0,fill:+QS.get('lodfill')||4,l4:QS.get('lod4')==='1',hfT:+QS.get('hflod')||0,hf4:QS.get('hflod4')==='1',
++    sh:+QS.get('shlod')||0,shfill:+QS.get('shfill')||4,shF:+QS.get('shF')||0}:null;
++  if(VIS&&QS.get('noshadowonly')==='1')VIS.sh[3]=-1e9;
+   var B={scene:scene,
+     grid:function(vs,opt){var g=new Grid(vs||0.5,opt);grids.push(g);return g;},
+-    heightfield:function(o){var geo=heightfieldGeo(o,VIS),m=new T.Mesh(geo,groundMat);m.position.set(o.x0,0,o.z0);m.scale.set(o.cell,o.step||o.cell,o.cell);
++    heightfield:function(o){LSTAG='hf'+(nHF++)+' cell='+o.cell+' step='+(o.step||o.cell);LSBS=o.cell;var geo=heightfieldGeo(o,VIS),m=new T.Mesh(geo,groundMat);m.position.set(o.x0,0,o.z0);m.scale.set(o.cell,o.step||o.cell,o.cell);
+       m.receiveShadow=true;m.castShadow=!!o.shadow;scene.add(m);staticMesh(m,geo);return m;},
+     plane:function(x0,x1,z0,z1,y,hex){var g=new T.PlaneGeometry(x1-x0,z1-z0);g.rotateX(-Math.PI/2);var m=new T.Mesh(g,new T.MeshLambertMaterial({color:hex}));
+       m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;scene.add(m);return m;}};
+   cfg.build(B);
+   var gRank=grids.map(function(g,i){return i;}).sort(function(a,b){return grids[a].vs-grids[b].vs||a-b;});    /* finest first */
+-  grids.forEach(function(g,gi){var cast=g.opt.shadow!==false,geo=meshGrid(g,VIS,cast);g.ch=null;g._occ=null;var m=new T.Mesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
++  grids.forEach(function(g,gi){var cast=g.opt.shadow!==false;LSTAG='grid'+gi+' vs='+g.vs;LSBS=g.vs;var geo=meshGrid(g,VIS,cast);g.ch=null;g._occ=null;var m=new T.Mesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
+     m.castShadow=cast;m.receiveShadow=true;scene.add(m);staticMesh(m,geo);});
+   afterBuild.forEach(function(f){try{f();}catch(e){}});afterBuild.length=0;
+   W.stats={buildMs:Math.round(performance.now()-t0),quads:quads,reflQuads:reflQuads,shadowQuads:shadowQuads};
+@@ -710,7 +803,7 @@
+   var hemi=new T.HemisphereLight(0xffffff,0x554433,0.55);scene.add(hemi);
+   var sunL=new T.DirectionalLight(0xffffff,0.75);scene.add(sunL);scene.add(sunL.target);
+   var SH=cfg.shadow||{center:[0,20,0],r:120},shC=new T.Vector3().fromArray(SH.center);
+-  sunL.castShadow=true;sunL.shadow.mapSize.set(2048,2048);var sc=sunL.shadow.camera;sc.left=-SH.r;sc.right=SH.r;sc.top=SH.r;sc.bottom=-SH.r;sc.near=1;sc.far=SH.r*5;
++  sunL.castShadow=true;var SMS=+QS.get('shmap')||2048;sunL.shadow.mapSize.set(SMS,SMS);var sc=sunL.shadow.camera;sc.left=-SH.r;sc.right=SH.r;sc.top=SH.r;sc.bottom=-SH.r;sc.near=1;sc.far=SH.r*5;
+   sunL.shadow.bias=-0.0006;sunL.shadow.normalBias=0.35;sunL.target.position.copy(shC);
+   var moonL=new T.DirectionalLight(0x9db4e8,0);scene.add(moonL);
+ 
