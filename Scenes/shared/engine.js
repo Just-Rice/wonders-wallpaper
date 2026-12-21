@@ -15,7 +15,7 @@
                      chop (0..1, sharper crests), sea:{caps, streaks, sss, surf:[[x,z,r,amount],...]} (open sea, opt-in)
      fog             {near, far}
      sun             {yaw}               extra rotation of the sun path (radians)
-     shadow          {center:[x,y,z], r}  area that receives sun shadows
+     shadow          {center:[x,y,z], r, size}  area that receives sun shadows; size: shadow map pixels (default 1024)
      birds           {kind, pattern, n, center:[x,z], ringR, ringH, spreadR, spreadH, scale, rz, storm, wind} or null (see the birds section)
      clouds          {n, y:[a,b], z:[a,b], span, size, seed, color, stormColor, deck} or null (deck 0..1: overcast; default the storm level)
      lamps           {pts:[[x,y,z]], color, size, flicker}
@@ -461,6 +461,29 @@ W.place=function(g,draw,opt){opt=opt||{};var s=g.vs,t=new Grid(s),gap=opt.gap==n
   return true;};
 
 /* ---------------- shaders ---------------- */
+var FXAA_FS=[
+'uniform sampler2D tD;uniform vec2 uInv;varying vec2 vUv;',
+'float L(vec2 o){return dot(texture2D(tD,vUv+o*uInv).rgb,vec3(0.299,0.587,0.114));}',
+'float Lu(vec2 uv){return dot(texture2D(tD,uv).rgb,vec3(0.299,0.587,0.114));}',
+'float Q(int i){return i<5?1.0:i==5?1.5:i<10?2.0:i==10?4.0:8.0;}',
+'void main(){vec3 cC=texture2D(tD,vUv).rgb;float lC=dot(cC,vec3(0.299,0.587,0.114));',
+' float lD=L(vec2(0.0,-1.0)),lU=L(vec2(0.0,1.0)),lL=L(vec2(-1.0,0.0)),lR=L(vec2(1.0,0.0));',
+' float lMin=min(lC,min(min(lD,lU),min(lL,lR))),lMax=max(lC,max(max(lD,lU),max(lL,lR))),range=lMax-lMin;',
+' if(range<max(0.0625,lMax*0.166)){gl_FragColor=vec4(cC,1.0);return;}',
+' float lDL=L(vec2(-1.0,-1.0)),lUR=L(vec2(1.0,1.0)),lUL=L(vec2(-1.0,1.0)),lDR=L(vec2(1.0,-1.0));',
+' float lDU=lD+lU,lLR=lL+lR,lLc=lDL+lUL,lDc=lDL+lDR,lRc=lDR+lUR,lUc=lUR+lUL;',
+' float eH=abs(-2.0*lL+lLc)+abs(-2.0*lC+lDU)*2.0+abs(-2.0*lR+lRc),eV=abs(-2.0*lU+lUc)+abs(-2.0*lC+lLR)*2.0+abs(-2.0*lD+lDc);',
+' bool hz=eH>=eV;float l1=hz?lD:lL,l2=hz?lU:lR,g1=l1-lC,g2=l2-lC;bool s1=abs(g1)>=abs(g2);float gS=0.25*max(abs(g1),abs(g2));',
+' float stp=hz?uInv.y:uInv.x,lLoc;if(s1){stp=-stp;lLoc=0.5*(l1+lC);}else lLoc=0.5*(l2+lC);',
+' vec2 uv=vUv;if(hz)uv.y+=stp*0.5;else uv.x+=stp*0.5;vec2 off=hz?vec2(uInv.x,0.0):vec2(0.0,uInv.y);',
+' vec2 u1=uv-off,u2=uv+off;float e1=Lu(u1)-lLoc,e2=Lu(u2)-lLoc;bool r1=abs(e1)>=gS,r2=abs(e2)>=gS;',
+' if(!r1)u1-=off;if(!r2)u2+=off;',
+' if(!(r1&&r2)){for(int i=2;i<12;i++){if(!r1)e1=Lu(u1)-lLoc;if(!r2)e2=Lu(u2)-lLoc;r1=abs(e1)>=gS;r2=abs(e2)>=gS;',
+'   if(!r1)u1-=off*Q(i);if(!r2)u2+=off*Q(i);if(r1&&r2)break;}}',
+' float d1=hz?(vUv.x-u1.x):(vUv.y-u1.y),d2=hz?(u2.x-vUv.x):(u2.y-vUv.y);bool dr=d1<d2;float dF=min(d1,d2),eT=d1+d2;',
+' float fo=((dr?e1:e2)<0.0)!=(lC<lLoc)?(0.5-dF/eT):0.0;',
+' float lAvg=(2.0*(lDU+lLR)+lLc+lRc)/12.0,sp=clamp(abs(lAvg-lC)/range,0.0,1.0);sp=(-2.0*sp+3.0)*sp*sp;fo=max(fo,sp*sp*0.5);',
+' vec2 fu=vUv;if(hz)fu.y+=fo*stp;else fu.x+=fo*stp;gl_FragColor=vec4(texture2D(tD,fu).rgb,1.0);}'].join('\n');
 var SKY_FS=[
 'uniform vec3 uZen,uHor,uSunCol,uSunDir,uMoonDir;uniform float uNight,uAurora,uTime,uStorm,uFlash;varying vec3 vDir;',
 'float hs(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}',
@@ -627,8 +650,14 @@ W.start=function(cfg){
   var canvas=document.getElementById('view');
   /* if 3D cannot start, say so on the page and tell the page that embeds this scene (the website shows a still instead) */
   function fail(){var e=document.getElementById('nogl');if(e)e.hidden=false;try{if(window.parent&&window.parent!==window)window.parent.postMessage({wondersScene:'no-3d'},'*');}catch(x){}}
-  /* some graphics drivers refuse the first choice (smoothed edges on the power-saving chip), so fall back to plainer requests */
-  var renderer=null,TRY=[{antialias:true,powerPreference:'low-power'},{antialias:true},{antialias:false}];
+  /* Edge smoothing (0.6.0): the view is drawn into a texture and smoothed by FXAA on its way to the screen, instead of
+     4x multisampling. A multisampled screen kept four samples of colour and depth for every pixel (about 66 MB at
+     1920x1080 in WebKit); the texture and its depth cost 16 MB, and the page's own canvas needs no depth at all.
+     ?aa=4: the old 4x multisampling; ?aa=0: no smoothing. Some graphics drivers refuse the first choice, so each mode
+     falls back to plainer requests. */
+  var AAM=(new URLSearchParams(location.search).get('aa')||'fxaa').toLowerCase();if(AAM!=='4'&&AAM!=='0')AAM='fxaa';
+  var renderer=null,TRY=AAM==='4'?[{antialias:true,powerPreference:'low-power'},{antialias:true},{antialias:false}]:
+    AAM==='fxaa'?[{antialias:false,depth:false,stencil:false,powerPreference:'low-power'},{antialias:false,depth:false,stencil:false}]:[{antialias:false,powerPreference:'low-power'},{antialias:false}];
   for(var ti=0;ti<TRY.length&&!renderer;ti++){try{var ra=TRY[ti];ra.canvas=canvas;renderer=new T.WebGLRenderer(ra);}catch(e){renderer=null;}}
   if(!renderer){fail();return;}
   /* give the 3D context back as soon as this page is left, so switching scenes many times never runs a browser out of them;
@@ -654,6 +683,10 @@ W.start=function(cfg){
      wpl: the same for the part of the view where water can be seen, widened for the ripples; the reflection draws what
      mirrors into it. sh: [x,y,z,r], a sphere holding every place the sun's shadow camera can see. ?cull=0: all off. */
   var VIS=null,QS=new URLSearchParams(location.search);
+  /* ?only=audio: the music alone (0.6.0). The app plays the music from such a page while the scene is unloaded under
+     covering windows: nothing is built or drawn (the page costs about a quarter of a scene), the music follows the
+     scene's time of day and weather as usual. */
+  var ONLY_AUDIO=QS.get('only')==='audio';
   /* live weather (see the weather section below): on when the scene knows its place and has not turned it off */
   var WXON=W.LON!=null&&cfg.weather!==false&&QS.get('weather')!=='0';
   if(QS.get('cull')!=='0'){
@@ -699,7 +732,7 @@ W.start=function(cfg){
       m.receiveShadow=true;m.castShadow=!!o.shadow;scene.add(m);staticMesh(m,geo);return m;},
     plane:function(x0,x1,z0,z1,y,hex){var g=new T.PlaneGeometry(x1-x0,z1-z0);g.rotateX(-Math.PI/2);var m=new T.Mesh(g,new T.MeshLambertMaterial({color:hex}));
       m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;scene.add(m);return m;}};
-  cfg.build(B);
+  if(!ONLY_AUDIO)cfg.build(B);
   var gRank=grids.map(function(g,i){return i;}).sort(function(a,b){return grids[a].vs-grids[b].vs||a-b;});    /* finest first */
   grids.forEach(function(g,gi){var cast=g.opt.shadow!==false,geo=meshGrid(g,VIS,cast);g.ch=null;g._occ=null;var m=new T.Mesh(geo,gridMat(grids.length-gRank.indexOf(gi)));m.scale.setScalar(g.vs);
     m.castShadow=cast;m.receiveShadow=true;scene.add(m);staticMesh(m,geo);});
@@ -710,7 +743,8 @@ W.start=function(cfg){
   var hemi=new T.HemisphereLight(0xffffff,0x554433,0.55);scene.add(hemi);
   var sunL=new T.DirectionalLight(0xffffff,0.75);scene.add(sunL);scene.add(sunL.target);
   var SH=cfg.shadow||{center:[0,20,0],r:120},shC=new T.Vector3().fromArray(SH.center);
-  sunL.castShadow=true;sunL.shadow.mapSize.set(2048,2048);var sc=sunL.shadow.camera;sc.left=-SH.r;sc.right=SH.r;sc.top=SH.r;sc.bottom=-SH.r;sc.near=1;sc.far=SH.r*5;
+  /* a 1024 map (was 2048: 12 MB more for edges a little crisper; cfg.shadow.size sets another) */
+  var SHS=SH.size||1024;sunL.castShadow=true;sunL.shadow.mapSize.set(SHS,SHS);var sc=sunL.shadow.camera;sc.left=-SH.r;sc.right=SH.r;sc.top=SH.r;sc.bottom=-SH.r;sc.near=1;sc.far=SH.r*5;
   sunL.shadow.bias=-0.0006;sunL.shadow.normalBias=0.35;sunL.target.position.copy(shC);
   var moonL=new T.DirectionalLight(0x9db4e8,0);scene.add(moonL);
 
@@ -1108,7 +1142,7 @@ W.start=function(cfg){
     timeUniforms:timeUs,
     /* the swell's height at (x,z) at loop time t (as the water draws it; before any chop) */
     waveAt:function(x,z,t){if(!WA||!WA.swell)return 0;var h=0,tw=((t%60)+60)%60;for(var i=0;i<4;i++){var q=wv[i];h+=q.w*Math.sin((q.x*x+q.y*z)*q.z-wo[i]*tw);}return h*WA.swell;}};
-  var extra=cfg.extras?cfg.extras(E):null;
+  var extra=cfg.extras&&!ONLY_AUDIO?cfg.extras(E):null;
   finishIndex();
 
   /* -------- time of day -------- */
@@ -1236,7 +1270,7 @@ W.start=function(cfg){
   /* an hour is a clock hour, or a named time of day (see NAMED) */
   function hourOf(v){if(typeof v==='string'&&NAMED[v.toLowerCase()]!=null)return clockOfArc(NAMED[v.toLowerCase()]);var h=parseFloat(v);return isFinite(h)?h:null;}
   (function(){var h=hourOf(Q.get('hour'));if(h!=null&&h>=0)rebase(h,false);else rebase(0,true);})();
-  var dirty=true,audioTicks=0,raf=0,timer=0;
+  var dirty=true,audioTicks=0,raf=0,timer=0,released=false;
   window.WallpaperScene={
     setMode:function(m){if(m==='live'||m==='loop'||m==='still'){if(m!==st.mode&&birds)birds.hide();st.mode=m;dirty=true;wake(0);}},
     setPaused:function(p){var was=st.paused;st.paused=!!p;dirty=true;if(was&&!st.paused){last=performance.now();acc=0;}wake(0);},
@@ -1246,20 +1280,61 @@ W.start=function(cfg){
     setVolume:function(v){if(music)music.setVolume(v);},
     setAudioPaused:function(p){if(music)music.setPaused(p);},
     audioTick:function(){if(!music)return;music.tick();if((++audioTicks)%40===1)post({audio:music.state(),volume:music.level(),scene:document.title,hidden:document.hidden});},
-    state:function(){return{mode:st.mode,fps:st.fps,speed:st.speed,paused:st.paused,hour:curHour(),followClock:clk.follow,
+    /* the frame shown now, drawn afresh and handed back as a JPEG data URL w pixels wide (default: the window's width);
+       the app shows it in place of the scene while the scene is unloaded (see release) */
+    snapshot:function(w){if(released)return null;
+      if(st.mode==='still')render(arcHour(curHour()),12,0,'still',0);else if(st.mode==='loop')render(LOOP_HOUR,st.loopT,0,'loop',st.loopT/LOOP);
+      else render(arcHour(curHour()),st.t,0,'live',0);
+      var c=document.createElement('canvas'),cw=Math.max(64,Math.round(+w||window.innerWidth||1280));c.width=cw;c.height=Math.max(36,Math.round(cw*canvas.height/canvas.width));
+      c.getContext('2d').drawImage(canvas,0,0,c.width,c.height);var u=c.toDataURL('image/jpeg',0.9);c.width=c.height=0;return u;},
+    /* memory (0.6.0): let go of everything drawn: the blocks, textures and screen buffers (most of a scene's memory) and
+       the 3D context itself. The music plays on, still following the time of day and the weather. There is no way back
+       but loading the page again. The music-only page (?only=audio) starts out like this. */
+    release:function(){if(released)return;released=true;leaving=true;st.paused=true;
+      if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);raf=timer=0;
+      try{scene.traverse(function(o){if(o.geometry)o.geometry.dispose();var ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
+          ms.forEach(function(m){for(var k in m){if(m[k]&&m[k].isTexture)m[k].dispose();}m.dispose();});});
+        if(rt)rt.dispose();if(POST&&POST.rt)POST.rt.dispose();if(sunL.shadow.map){sunL.shadow.map.dispose();sunL.shadow.map=null;}
+        renderer.renderLists.dispose();renderer.dispose();renderer.forceContextLoss();}catch(e){}
+      canvas.style.visibility='hidden';canvas.width=canvas.height=1;
+      if(music){var rl=performance.now();setInterval(function(){var now=performance.now(),dt=Math.min(5,(now-rl)/1000);rl=now;st.t+=dt;
+        var h=st.mode==='loop'?LOOP_HOUR:arcHour(curHour()),th=false;
+        if(WXON)wxStep(dt,'live',h);
+        if(bolt&&(!WXC||WXC.thunder>0.5))for(var t=st.t-dt;t<st.t;t+=0.05){var f=flashAt(t);if(f>0.5&&lastFlash<=0.5)th=true;lastFlash=f;}
+        setEnv(h,0);env.tt=st.t;env.dt=dt;env.mode='live';music.env(env,th);},1000);}
+      post({released:true,scene:document.title});},
+    state:function(){return{mode:st.mode,released:released,fps:st.fps,speed:st.speed,paused:st.paused,hour:curHour(),followClock:clk.follow,
       season:W.SEASON||null,sunrise:SUN?clockOfArc(6):null,sunset:SUN?clockOfArc(18):null,arcHour:arcHour(curHour()),birds:birds?birds.state():'none',quads:W.stats.quads,buildMs:W.stats.buildMs,audio:music?music.state():'none',volume:music?music.level():0,
       weather:WXON&&WXC?{text:wxDesc,source:QS.get('wx')?'test':'open-meteo'}:null,
       sky:CMP&&SKY.s?{moon:moonName(SKY.s),illum:Math.round(SKY.s.illum*100)/100,events:skyEvents()}:null};}};
-  function post(m){try{window.webkit.messageHandlers.wallpaper.postMessage(m);}catch(e){}}
+  /* to the app: WKWebView on the Mac, WebView2 on Windows */
+  function post(m){try{window.webkit.messageHandlers.wallpaper.postMessage(m);}catch(e){try{window.chrome.webview.postMessage(m);}catch(e2){}}}
   /* for tests: where the drawn moon is on screen (x, y in -1..1 when in view; z < 1 in front), its phase and height */
   W.skyView=function(){if(!CMP||!SKY.s)return null;var v=moonDraw.clone().multiplyScalar(1000).add(camera.position).project(camera);
     var mb=0;if(MET){var mc=MET.geometry.attributes.color.array;for(var i=0;i<mc.length;i++)mb=Math.max(mb,mc[i]);}
     return{x:v.x,y:v.y,front:v.z<1,illum:SKY.s.illum,up:SKY.s.moon.u,moon:moonName(SKY.s),meteor:mb,shower:SKY.shower&&SKY.shower.name};};
 
-  function resize(){var w=window.innerWidth||1280,h=window.innerHeight||720;
+  /* -------- FXAA: the view goes into POST.rt (with a 24-bit depth buffer: three.js r128 gives one only with stencil),
+     then a full-screen pass smooths its edges onto the canvas. FXAA 3.11 (Timothy Lottes), quality version: find where
+     the brightness jumps, walk along the edge both ways to see where it ends, and blend across it by how far along the
+     edge the pixel lies, plus a little for single-pixel detail. The thresholds are set above the blocks' own brightness
+     variation, so the texture of the stone is left alone and only real edges are smoothed. -------- */
+  var POST=null;
+  function makePost(w,h){if(AAM!=='fxaa')return;
+    if(!POST){var pm=new T.ShaderMaterial({uniforms:{tD:{value:null},uInv:{value:new T.Vector2()}},depthTest:false,depthWrite:false,
+        vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:FXAA_FS});
+      var pq=new T.Mesh(new T.PlaneGeometry(2,2),pm);pq.frustumCulled=false;var ps=new T.Scene();ps.add(pq);
+      POST={rt:null,scene:ps,cam:new T.OrthographicCamera(-1,1,1,-1,0,1),mat:pm};}
+    if(POST.rt)POST.rt.dispose();
+    POST.rt=new T.WebGLRenderTarget(w,h,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,depthBuffer:true,stencilBuffer:true});
+    POST.mat.uniforms.tD.value=POST.rt.texture;POST.mat.uniforms.uInv.value.set(1/w,1/h);}
+  /* draw the view: into the FXAA texture and through the pass, or straight onto the canvas */
+  function drawView(){if(POST){renderer.setRenderTarget(POST.rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(POST.scene,POST.cam);}
+    else renderer.render(scene,camera);}
+  function resize(){if(released||ONLY_AUDIO)return;var w=window.innerWidth||1280,h=window.innerHeight||720;
     if(VIS&&w>VIS.amax*h){QS.set('cull','0');location.replace(location.pathname+'?'+QS.toString());return;}   /* wider than the faces were chosen for */
     renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
-    var pr=renderer.getPixelRatio();if(WA)makeRT(Math.round(w*pr),Math.round(h*pr));dirty=true;wake(0);}
+    var pr=renderer.getPixelRatio();if(WA)makeRT(Math.round(w*pr),Math.round(h*pr));makePost(Math.round(w*pr),Math.round(h*pr));dirty=true;wake(0);}
   window.addEventListener('resize',resize);resize();
 
   var yawS=CAM.yawSway!=null?CAM.yawSway:0.03,riseS=CAM.riseSway!=null?CAM.riseSway:1.5,_off=new T.Vector3();
@@ -1289,12 +1364,14 @@ W.start=function(cfg){
        reflection's render: drawing every face and the shadow-only meshes into the reflection made WebKit's graphics
        process keep 100 MB or more (Yosemite: 105 MB) for as long as the scene ran. This costs one extra view in the
        rare frames that redraw the shadows. */
-    if(shUp&&WA){showShadowOnly(true);useRanges('all');renderer.render(scene,camera);showShadowOnly(false);shUp=false;}
+    /* the same with FXAA: drawing every face into the FXAA texture made the graphics process keep 140 MB more (Colosseum,
+       0.6.0 tests), so that frame's shadow render goes straight onto the canvas, which the FXAA pass then draws over */
+    if(shUp&&(WA||POST)){showShadowOnly(true);useRanges('all');renderer.setRenderTarget(null);renderer.render(scene,camera);showShadowOnly(false);shUp=false;}
     if(shUp){showShadowOnly(true);useRanges('all');}else useRanges('refl');
     if(WA)renderReflection();
     if(shUp&&!renderer.shadowMap.needsUpdate){showShadowOnly(false);shUp=false;}
     useRanges(shUp?'all':'main');
-    renderer.render(scene,camera);
+    drawView();
     if(shUp)showShadowOnly(false);
   }
   /* the frame loop asks for a frame only when one is due: at the frame rate in live and loop modes, at the next minute
@@ -1310,7 +1387,7 @@ W.start=function(cfg){
     if(ms>12)timer=setTimeout(function(){timer=0;if(!raf)raf=requestAnimationFrame(tick);},ms-8);else raf=requestAnimationFrame(tick);}
   document.addEventListener('visibilitychange',function(){if(!document.hidden){last=performance.now();acc=0;dirty=true;wake(0);}});
   function tick(now){raf=0;
-    if(st.paused||document.hidden)return;
+    if(st.paused||document.hidden||released)return;
     if(st.mode==='still'){last=now;var minute=Math.floor(Date.now()/60000);
       if(dirty||minute!==st.lastStill){dirty=false;st.lastStill=minute;newDay();render(arcHour(curHour()),12,0,'still',0);}
       wake(60000-Date.now()%60000+30);}
@@ -1322,6 +1399,9 @@ W.start=function(cfg){
       wake(due-(performance.now()-now));}
     if(first){first=false;post({ready:true,scene:document.title});setTimeout(function(){post({ready:true,scene:document.title,audio:music?music.state():'none',volume:music?music.level():0});},4000);}
   }
+  /* for tests: ?release=s lets the scene go s seconds after it is shown, as the app does under covering windows */
+  if(+Q.get('release')>0)setTimeout(function(){window.WallpaperScene.release();},+Q.get('release')*1000);
+  if(ONLY_AUDIO){renderer.setSize(1,1,false);window.WallpaperScene.release();return;}
   wake(0);
 };
 })();

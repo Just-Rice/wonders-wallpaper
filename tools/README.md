@@ -15,6 +15,12 @@ Kept in the project because the temporary folder they used to live in is emptied
 - `measure/wkmeasure <ScenesDir> <scene> <warm s> <measure s> [query]`: the same in a WKWebView, which is what the Mac app
   uses. WebKit draws nothing while the screen is locked, so run it with the screen awake. Build:
   `swiftc -O measure/main.swift -o measure/wkmeasure`. `perPid` gives each WebKit process's share (page, then graphics process). Never run two at once:
-  their windows overlap and one draws nothing. `ALLOWFILE=1` turns on file access from file pages (as for a worker).
+  their windows overlap and one draws nothing. `SAMPLE=3` adds the memory every 3 seconds and the peak. `ALLOWFILE=1` turns on file access from file pages (as for a worker).
 
 Compare against an older version by serving a copy of its scenes: `git archive <commit> Scenes | tar -x -C <dir>`.
+
+Unloading while covered (Mac app; both use the app's own window code, music inaudible):
+- `covertest/main.swift`: the pause and unload logic with a small wallpaper window in the corner of the screen that is
+  really covered and uncovered, also at awkward moments. Prints ok/FAIL per step with the WebKit processes left running.
+- `freetest/main.swift`: one unload and reload at full size, with the memory of each page every 2 seconds.
+The build line is at the top of each file.

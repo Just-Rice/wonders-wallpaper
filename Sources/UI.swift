@@ -336,6 +336,9 @@ struct SettingsPanel: View {
 
             group("Behaviour") {
                 Toggle("Pause when windows cover the desktop", isOn: $store.pauseWhenCovered)
+                Toggle("Unload the scene while it is covered", isOn: $store.freeWhenCovered)
+                    .disabled(!store.pauseWhenCovered)
+                    .help("After 20 seconds behind windows the scene gives its memory back; the music plays on. It fades back in when you see the desktop.")
                 Toggle("Show on all displays", isOn: $store.allDisplays)
                 Toggle("Open at login", isOn: Binding(get: { store.loginEnabled }, set: { store.setLogin($0) }))
                 if let e = store.loginError { Text(e).font(.caption).foregroundStyle(.red) }

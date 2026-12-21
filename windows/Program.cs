@@ -143,7 +143,19 @@ namespace WondersWallpaper
         {
             foreach (var f in forms)
             {
-                bool want = S.Paused || (S.PauseWhenCovered && Desktop.IsScreenCovered(f.Display.Bounds));
+                bool covered = S.PauseWhenCovered && Desktop.IsScreenCovered(f.Display.Bounds);
+                bool want = S.Paused || covered;
+                // unloading (0.6.0): after 20 s covered the scene gives its memory back; it comes back as soon as the desktop shows
+                if (covered && S.FreeWhenCovered)
+                {
+                    if (f.CoveredSince == null) f.CoveredSince = DateTime.UtcNow;
+                    else if (!f.Freed && (DateTime.UtcNow - f.CoveredSince.Value).TotalSeconds >= 20) { bool music = forms.IndexOf(f) == 0 && S.Volume > 0.001; f.Free(music ? Url(true) + "&only=audio" : null); }
+                }
+                else
+                {
+                    f.CoveredSince = null;
+                    if (f.Freed) { int i = forms.IndexOf(f); f.Restore(Url(i == 0)); f.PausedState = false; }
+                }
                 if (want == f.PausedState) continue;
                 f.PausedState = want;
                 f.Call("setPaused(" + (want ? "true" : "false") + ")");
@@ -198,6 +210,8 @@ namespace WondersWallpaper
             if (Screen.AllScreens.Length > 1)
                 menu.Items.Add(Item("Show on all displays", S.AllDisplays, () => { S.AllDisplays = !S.AllDisplays; S.Save(); RebuildWindows(); }));
             menu.Items.Add(Item("Pause when a window covers it", S.PauseWhenCovered, () => { S.PauseWhenCovered = !S.PauseWhenCovered; S.Save(); }));
+            if (S.PauseWhenCovered)
+                menu.Items.Add(Item("Unload the scene while it is covered", S.FreeWhenCovered, () => { S.FreeWhenCovered = !S.FreeWhenCovered; S.Save(); CheckCovered(); }));
             menu.Items.Add(Item(S.Paused ? "Resume" : "Pause", false, () => { S.Paused = !S.Paused; CheckCovered(); }));
             bool startup = false; try { startup = Settings.StartWithWindows; } catch { }
             menu.Items.Add(Item("Start with Windows", startup, () => { try { Settings.StartWithWindows = !startup; } catch (Exception ex) { Log.Write("startup: " + ex.Message); } }));

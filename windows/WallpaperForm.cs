@@ -13,6 +13,12 @@ namespace WondersWallpaper
     {
         public readonly Screen Display;
         public bool PausedState;
+        /// When the screen was first seen covered (for unloading after a while); null while any of it shows.
+        public DateTime? CoveredSince { get; set; }
+        /// The scene is unloaded: its last frame is shown instead (see Free).
+        public bool Freed { get; private set; }
+        bool keptMusic, restoring;
+        readonly PictureBox still = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.StretchImage, Visible = false, BackColor = Color.Black };
         readonly WebView2 web = new WebView2();
         bool ready;
         string pendingUrl;
@@ -30,6 +36,8 @@ namespace WondersWallpaper
             web.Dock = DockStyle.Fill;
             web.DefaultBackgroundColor = Color.Black;
             Controls.Add(web);
+            Controls.Add(still);
+            still.BringToFront();
         }
 
         protected override CreateParams CreateParams
@@ -76,6 +84,7 @@ namespace WondersWallpaper
                 cw.Settings.AreBrowserAcceleratorKeysEnabled = false;
                 cw.SetVirtualHostNameToFolderMapping("scenes.wonders.local", Program.ScenesDir, CoreWebView2HostResourceAccessKind.Allow);
                 cw.ProcessFailed += (s, a) => { Log.Write("WebView2 process failed: " + a.ProcessFailedKind + "; reloading"); try { cw.Reload(); } catch { } };
+                cw.WebMessageReceived += OnMessage;
                 ready = true;
                 if (pendingUrl != null) { cw.Navigate(pendingUrl); pendingUrl = null; }
             }
@@ -86,9 +95,70 @@ namespace WondersWallpaper
             }
         }
 
+        // ---------------- unloading while covered (0.6.0) ----------------
+
+        /// Show the scene's last frame in its place and let its memory go: the page is emptied, or, if it plays the music,
+        /// replaced by musicUrl (the scene's music alone, scene.html?only=audio, a quarter of the memory). The music starts
+        /// again there with a short fade, as it does when the scene comes back (the Mac app crossfades with two pages).
+        public async void Free(string musicUrl)
+        {
+            bool keepMusic = musicUrl != null;
+            if (!ready || Freed || restoring) return;
+            Freed = true;
+            try
+            {
+                string r = await web.CoreWebView2.ExecuteScriptAsync("window.WallpaperScene && WallpaperScene.snapshot ? WallpaperScene.snapshot(" + Width + ") : null");
+                int comma = r.IndexOf(',');
+                if (r.StartsWith("\"data:image/") && comma > 0)
+                {
+                    var bytes = Convert.FromBase64String(r.Substring(comma + 1, r.Length - comma - 2));
+                    var old = still.Image;
+                    still.Image = Image.FromStream(new MemoryStream(bytes));
+                    old?.Dispose();
+                    still.Visible = true;
+                    still.BringToFront();
+                }
+                keptMusic = keepMusic;
+                web.CoreWebView2.Navigate(keepMusic ? musicUrl : "about:blank");
+                if (keepMusic) web.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
+                Log.Write("display " + Display.DeviceName + ": scene unloaded while covered" + (keepMusic ? " (music kept)" : ""));
+            }
+            catch (Exception ex) { Log.Write("unload: " + ex.Message); }
+        }
+
+        /// Load the scene again behind its last frame, and show it when it has drawn its first frame.
+        public void Restore(string url)
+        {
+            if (!Freed || restoring) return;
+            restoring = true;
+            Freed = false;
+            try
+            {
+                if (keptMusic) web.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
+                web.CoreWebView2.Navigate(url);
+            }
+            catch (Exception ex) { Log.Write("restore: " + ex.Message); ShowScene(); }
+            var t = new Timer { Interval = 20000 };   // a scene that never says it is ready is shown anyway
+            t.Tick += (s, e) => { t.Stop(); t.Dispose(); if (restoring) ShowScene(); };
+            t.Start();
+        }
+
+        void ShowScene()
+        {
+            restoring = false;
+            still.Visible = false;
+            var old = still.Image; still.Image = null; old?.Dispose();
+        }
+
+        void OnMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            try { if (restoring && e.WebMessageAsJson.Contains("\"ready\":true")) ShowScene(); } catch { }
+        }
+
         public void LoadScene(string url)
         {
             PausedState = false;
+            if (Freed || restoring) { Freed = false; ShowScene(); }
             if (ready) web.CoreWebView2.Navigate(url); else pendingUrl = url;
         }
 

@@ -28,7 +28,7 @@ let namedTimes: [(String, String)] = [("Dawn", "dawn"), ("Noon", "noon"), ("Gold
 
 final class Store: ObservableObject {
     private let d = UserDefaults.standard
-    private var windows: [WallpaperWindow] = []
+    private(set) var windows: [WallpaperWindow] = []
     private var memTimer: Timer?
     private var audioTimer: Timer?
 
@@ -48,9 +48,13 @@ final class Store: ObservableObject {
     @Published var shownSeason: String?
     private var syncingHour = false
     /// Music volume, 0...1. Only the wallpaper on the menu-bar display plays sound.
-    @Published var volume: Double { didSet { d.set(volume, forKey: "volume"); windows.first?.call("setVolume(\(volume))") } }
+    @Published var volume: Double { didSet { d.set(volume, forKey: "volume"); windows.first?.setVolume(volume) } }
     @Published var allDisplays: Bool { didSet { d.set(allDisplays, forKey: "allDisplays"); rebuildWindows() } }
     @Published var pauseWhenCovered: Bool { didSet { d.set(pauseWhenCovered, forKey: "pauseWhenCovered"); applyPause() } }
+    /// Unload the scene after it has been covered for a while, to give its memory back (0.6.0). The music plays on.
+    @Published var freeWhenCovered: Bool { didSet { d.set(freeWhenCovered, forKey: "freeWhenCovered"); applyPause() } }
+    /// How long the desktop stays covered before the scene is unloaded: long enough that switching windows doesn't do it.
+    var freeAfter: TimeInterval = 20
     @Published var userPaused = false { didSet { applyPause() } }
     @Published var systemPaused = false { didSet { applyPause() } }
     @Published var loginEnabled = SMAppService.mainApp.status == .enabled
@@ -59,7 +63,7 @@ final class Store: ObservableObject {
 
     init() {
         d.register(defaults: ["scene": "taj-mahal", "mode": "live", "fps": 30, "speed": 1.0,
-                              "allDisplays": false, "pauseWhenCovered": true, "followClock": true, "hour": 17.5, "volume": 0.35])
+                              "allDisplays": false, "pauseWhenCovered": true, "freeWhenCovered": true, "followClock": true, "hour": 17.5, "volume": 0.35])
         sceneID = d.string(forKey: "scene")!
         mode = Mode(rawValue: d.string(forKey: "mode")!) ?? .live
         fps = d.integer(forKey: "fps")
@@ -71,6 +75,7 @@ final class Store: ObservableObject {
         namedTime = d.string(forKey: "namedTime")
         season = d.string(forKey: "season") ?? "auto"
         pauseWhenCovered = d.bool(forKey: "pauseWhenCovered")
+        freeWhenCovered = d.bool(forKey: "freeWhenCovered")
     }
 
     func start() {
@@ -85,7 +90,7 @@ final class Store: ObservableObject {
         // keep the music's scheduler running even when the page is hidden behind windows
         audioTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self, self.volume > 0, !self.userPaused, !self.systemPaused else { return }
-            self.windows.first?.call("audioTick()")
+            self.windows.first?.callMusic("audioTick()")
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.measureMemory() }
     }
@@ -120,6 +125,7 @@ final class Store: ObservableObject {
             let w = WallpaperWindow(screen: s)
             NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged),
                                                    name: NSWindow.didChangeOcclusionStateNotification, object: w)
+            w.onState = { [weak self] in self?.applyPause(); self?.measureMemory() }
             w.load(scene, mode: mode.rawValue, fps: fps, speed: speed, hour: hourParam, season: season, audio: i == 0, volume: volume)
             w.orderBack(nil)
             windows.append(w)
@@ -139,7 +145,7 @@ final class Store: ObservableObject {
 
     /// Ask the scene which clock hour a named time came to and which season it shows, for the controls.
     func readSceneState() {
-        windows.first?.web.evaluateJavaScript("window.WallpaperScene ? JSON.stringify(WallpaperScene.state()) : null") { [weak self] v, _ in
+        windows.first?.web?.evaluateJavaScript("window.WallpaperScene ? JSON.stringify(WallpaperScene.state()) : null") { [weak self] v, _ in
             guard let self, let str = v as? String, let data = str.data(using: .utf8),
                   let st = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
             self.shownSeason = st["season"] as? String
@@ -158,12 +164,29 @@ final class Store: ObservableObject {
     }
 
     func applyPause() {
-        for w in windows {
-            let covered = pauseWhenCovered && !w.occlusionState.contains(.visible)
+        for (i, w) in windows.enumerated() {
+            let hidden = !w.occlusionState.contains(.visible)
+            let covered = pauseWhenCovered && hidden
             w.call("setPaused(\(userPaused || systemPaused || covered))")
+            // unloading: after freeAfter seconds covered; back as soon as any of the desktop shows
+            if covered && freeWhenCovered {
+                if w.freeTimer == nil && !w.isFreed {
+                    w.freeTimer = Timer.scheduledTimer(withTimeInterval: freeAfter, repeats: false) { [weak self, weak w] _ in
+                        guard let self, let w else { return }
+                        w.freeTimer = nil
+                        guard self.pauseWhenCovered, self.freeWhenCovered, !w.occlusionState.contains(.visible) else { return }
+                        w.free(keepMusic: i == 0 && self.volume > 0)
+                    }
+                }
+            } else {
+                w.freeTimer?.invalidate(); w.freeTimer = nil
+                if w.isFreed, let scene = scenes[sceneID] {
+                    w.restore(SceneLoad(scene: scene, mode: mode.rawValue, fps: fps, speed: speed, hour: hourParam, season: season, audio: i == 0, volume: volume))
+                }
+            }
         }
         // music keeps playing under covering windows; it stops for pause, sleep, lock and the screensaver
-        windows.first?.call("setAudioPaused(\(userPaused || systemPaused))")
+        windows.first?.callMusic("setAudioPaused(\(userPaused || systemPaused))")
     }
 
     func setLogin(_ on: Bool) {

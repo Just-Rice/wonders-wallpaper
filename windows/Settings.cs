@@ -18,6 +18,7 @@ namespace WondersWallpaper
         public int Fps = 30;
         public bool AllDisplays = true;
         public bool PauseWhenCovered = true;
+        public bool FreeWhenCovered = true;   // unload the scene after 20 s covered (0.6.0); the music plays on
         public bool Paused = false;
         public bool AutoUpdate = true;
 
@@ -42,6 +43,7 @@ namespace WondersWallpaper
                 if (d.TryGetValue("fps", out v)) int.TryParse(v, out s.Fps);
                 if (d.TryGetValue("allDisplays", out v)) s.AllDisplays = v == "1";
                 if (d.TryGetValue("pauseWhenCovered", out v)) s.PauseWhenCovered = v == "1";
+                if (d.TryGetValue("freeWhenCovered", out v)) s.FreeWhenCovered = v == "1";
                 if (d.TryGetValue("autoUpdate", out v)) s.AutoUpdate = v == "1";
                 if (s.Fps != 60) s.Fps = 30;
             }
@@ -57,7 +59,7 @@ namespace WondersWallpaper
                 var ci = CultureInfo.InvariantCulture;
                 File.WriteAllLines(FilePath, new[] {
                     "scene=" + Scene, "followClock=" + (FollowClock ? "1" : "0"), "hour=" + Hour.ToString(ci), "timeName=" + TimeName, "season=" + Season, "volume=" + Volume.ToString(ci),
-                    "fps=" + Fps, "allDisplays=" + (AllDisplays ? "1" : "0"), "pauseWhenCovered=" + (PauseWhenCovered ? "1" : "0"), "autoUpdate=" + (AutoUpdate ? "1" : "0") });
+                    "fps=" + Fps, "allDisplays=" + (AllDisplays ? "1" : "0"), "pauseWhenCovered=" + (PauseWhenCovered ? "1" : "0"), "freeWhenCovered=" + (FreeWhenCovered ? "1" : "0"), "autoUpdate=" + (AutoUpdate ? "1" : "0") });
             }
             catch (Exception e) { Log.Write("settings: " + e.Message); }
         }

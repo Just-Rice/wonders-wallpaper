@@ -50,8 +50,14 @@ Any other id appears in the Wonder menu below them.
    - `setAudioPaused(bool)`: pause/resume the music. The app pauses visuals when windows cover the
      desktop but keeps the music playing; it pauses both for user pause, screen sleep, lock and screensaver.
    - While paused, render nothing (keep the requestAnimationFrame loop cheap or stopped).
+   - `snapshot(width)` (0.6.0): draw the frame shown now and return it as a JPEG data URL. The app shows it in place of
+     the scene while the scene is unloaded; without it the desktop shows a plain colour until the scene is back.
+   - `release()` (0.6.0, optional): let go of everything drawn and of the 3D context, keep the music.
+   - A page opened with `?only=audio` plays the scene's music and draws nothing (the shared engine does all three).
 4. Optional: after the first frame, call
    `window.webkit.messageHandlers.wallpaper.postMessage({ready: true})` (wrap in try/catch so it also runs in a browser).
+   After an unload the app fades the scene in when this message comes (or after 20 s without one). An `?only=audio` page
+   posts `{released: true}` when its music has started.
 5. Optional: a `thumbnail.png` (16:9, about 640×360) in the scene folder is shown on the gallery card.
 6. Load libraries by relative path, e.g. `<script src="../shared/three.min.js">`. Nothing loads from the internet.
 
@@ -175,3 +181,17 @@ For a rough sea (the lighthouse), all opt-in, so the other water scenes draw exa
 - In `extras`, `E.waveAt(x, z, t)` is the swell's height at a point and loop time, as the water draws it. Use it to time
   spray to crests.
 
+### Lighter on memory, part 2 (engine v2.7, 0.6.0)
+
+- **Edge smoothing is FXAA, not 4x multisampling.** The view is drawn into a texture and smoothed on its way to the
+  screen; the page's canvas has no depth or stencil buffer. `?aa=4` is the old way, `?aa=0` none, for comparison. Saves
+  about 70 MB in the page's process together with the shadow map.
+- **The shadow map is 1024 pixels wide** (was 2048); shadow edges are slightly softer up close. `shadow.size` sets
+  another size for a scene that needs it.
+- **The frame that redraws the shadows draws its extra faces onto the canvas**, not into the FXAA texture or the
+  reflection: a texture that has once held every face makes WebKit's graphics process keep 100 MB or more.
+- **The app unloads a covered scene** after 20 seconds ("Unload the scene while it is covered", on by default): it shows
+  the last frame, plays the music from an `?only=audio` page, closes the scene's page and loads it again when any of
+  the desktop shows. `tools/covertest` runs the app's own code through this with a window that is really covered;
+  closed pages must be shut explicitly (`_close`), or their processes and memory stay.
+- `?release=<s>` lets go of the scene after s seconds, for measuring.

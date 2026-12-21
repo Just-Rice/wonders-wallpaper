@@ -53,6 +53,18 @@ func gpuTimes() -> [Int32: UInt64] {
 }
 func js(_ src: String, _ done: @escaping (Any?) -> Void) { web.evaluateJavaScript(src) { v, _ in done(v) } }
 
+// SAMPLE=<s>: also note the memory of each helper every s seconds from the start ("samples": [seconds, page MB, graphics MB])
+// and the highest total seen ("peakMB"), to see the build's peak and where the memory settles
+var samples: [String] = [], peak: UInt64 = 0
+let start = Date()
+if let sv = ProcessInfo.processInfo.environment["SAMPLE"], let every = Double(sv), every > 0 {
+    Timer.scheduledTimer(withTimeInterval: every, repeats: true) { _ in
+        let f = helperPIDs().map { usage($0).foot / 1_048_576 }
+        peak = max(peak, f.reduce(0, +))
+        samples.append("[\(Int(Date().timeIntervalSince(start).rounded())),\(f.map(String.init).joined(separator: ","))]")
+    }
+}
+
 DispatchQueue.main.asyncAfter(deadline: .now() + warm) {
     let pids = helperPIDs()
     js("window.__f0=(window.Wonder&&Wonder.stats&&Wonder.stats.frames)||0;JSON.stringify(window.Wonder&&Wonder.stats||null)") { stats in
@@ -65,7 +77,7 @@ DispatchQueue.main.asyncAfter(deadline: .now() + warm) {
                 let mem = u1.reduce(UInt64(0)) { $0 + $1.foot } / 1_048_576
                 let fps = Double((frames as? Int) ?? 0) / (dt / 1e9)
                 let per = zip(pids, u1).map { "\"\($0.0)\":\($0.1.foot / 1_048_576)" }.joined(separator: ",")
-                print("{\"scene\":\"\(scene)\",\"memMB\":\(mem),\"perPid\":{\(per)},\"cpuPct\":\(String(format: "%.1f", cpu)),\"gpuPct\":\(String(format: "%.1f", gpu)),\"fps\":\(String(format: "%.1f", fps)),\"stats\":\((stats as? String) ?? "null")}")
+                print("{\"scene\":\"\(scene)\",\"memMB\":\(mem),\"perPid\":{\(per)},\"cpuPct\":\(String(format: "%.1f", cpu)),\"gpuPct\":\(String(format: "%.1f", gpu)),\"fps\":\(String(format: "%.1f", fps)),\"stats\":\((stats as? String) ?? "null"),\"peakMB\":\(peak),\"samples\":[\(samples.joined(separator: ","))]}")
                 exit(0)
             }
         }
