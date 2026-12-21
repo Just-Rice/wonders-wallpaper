@@ -1,6 +1,6 @@
 // freetest <ScenesDir> <scene> [keepMusic 0|1]: the app's unloading under covering windows, step by step, in the app's
-// own wallpaper window (Sources/Wallpaper.swift). Loads the scene (music on, inaudible), unloads it at 35 s, loads it
-// again at 60 s, and prints the memory of the window's WebKit helpers every 2 s, when the scene came back, and whether
+// own wallpaper window (Sources/Wallpaper.swift). Loads the scene (music on, inaudible), unloads it at 20 s, loads it
+// again at 35 s, and prints the memory of the window's WebKit helpers every 2 s, when the scene came back, and whether
 // the last frame was shown. Saves that frame as $OUT (default /tmp/freetest-still.png).
 // Build: swiftc -O -framework AppKit -framework WebKit Sources/Wallpaper.swift tools/freetest/main.swift -o tools/freetest/freetest
 import AppKit
@@ -34,12 +34,16 @@ func mem() -> String {
     return "app:\(app) " + parts.joined(separator: " ")
 }
 func stillView() -> NSImageView? { w.contentView?.subviews.compactMap { $0 as? NSImageView }.first }
-var freedAt = 0, backAt = -1
+var freedAt = 0, asked = Date(), drawn = -1.0, back = -1.0
+Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in   // drawn: the scene's first frame; back: the still has faded away
+    guard freedAt > 0, asked > t0 else { return }
+    if drawn < 0 && w.loading == nil && !w.isFreed { drawn = Date().timeIntervalSince(asked) }
+    if back < 0 && drawn >= 0 && stillView() == nil { back = Date().timeIntervalSince(asked) }
+}
 Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
     print("t=\(now()) \(w.isFreed ? "freed" : "live") still:\(stillView() != nil) \(mem())")
-    if backAt < 0 && freedAt > 0 && !w.isFreed && w.loading == nil && stillView() == nil { backAt = now() }
 }
-DispatchQueue.main.asyncAfter(deadline: .now() + 35) {
+DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
     print("t=\(now()) unloading (keep music: \(keep))"); freedAt = now(); w.free(keepMusic: keep)
     DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
         if let img = stillView()?.image, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
@@ -50,9 +54,10 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 35) {
         w.musicPage?.evaluateJavaScript("JSON.stringify(WallpaperScene.state())") { v, e in print("music page state: \(v ?? e ?? "none")") }
     }
 }
-DispatchQueue.main.asyncAfter(deadline: .now() + 60) { print("t=\(now()) loading again"); w.restore(L) }
-DispatchQueue.main.asyncAfter(deadline: .now() + 95) {
-    print("back after \(backAt - 60) s (still faded and removed); music page closed: \(w.musicPage == nil)")
+asked = t0
+DispatchQueue.main.asyncAfter(deadline: .now() + 35) { print("t=\(now()) loading again"); asked = Date(); w.restore(L) }
+DispatchQueue.main.asyncAfter(deadline: .now() + 52) {
+    print("\(a[2]): first frame after \(String(format: "%.1f", drawn)) s, still gone after \(String(format: "%.1f", back)) s; music page closed: \(w.musicPage == nil)")
     exit(0)
 }
 app.run()

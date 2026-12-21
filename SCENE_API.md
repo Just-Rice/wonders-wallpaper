@@ -188,8 +188,9 @@ For a rough sea (the lighthouse), all opt-in, so the other water scenes draw exa
   about 70 MB in the page's process together with the shadow map.
 - **The shadow map is 1024 pixels wide** (was 2048); shadow edges are slightly softer up close. `shadow.size` sets
   another size for a scene that needs it.
-- **The frame that redraws the shadows draws its extra faces onto the canvas**, not into the FXAA texture or the
-  reflection: a texture that has once held every face makes WebKit's graphics process keep 100 MB or more.
+- **Shadows are redrawn by a render of their own**, with a camera that looks at nothing, so the faces that only cast
+  shadows are never drawn into the picture. Yosemite: 360 -> 265 MB. (The Colosseum, with over a million faces casting
+  shadows, still sometimes keeps 140 MB more after a redraw.)
 - **The app unloads a covered scene** after 20 seconds ("Unload the scene while it is covered", on by default): it shows
   the last frame, plays the music from an `?only=audio` page, closes the scene's page and loads it again when any of
   the desktop shows. `tools/covertest` runs the app's own code through this with a window that is really covered;

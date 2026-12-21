@@ -1320,6 +1320,7 @@ W.start=function(cfg){
      edge the pixel lies, plus a little for single-pixel detail. The thresholds are set above the blocks' own brightness
      variation, so the texture of the stone is left alone and only real edges are smoothed. -------- */
   var POST=null;
+  var blind=new T.PerspectiveCamera(1,1,0.01,0.02);blind.position.set(0,-1e5,0);blind.lookAt(0,-2e5,1);blind.updateMatrixWorld();   /* sees nothing: for redrawing the shadows alone (see render) */
   function makePost(w,h){if(AAM!=='fxaa')return;
     if(!POST){var pm=new T.ShaderMaterial({uniforms:{tD:{value:null},uInv:{value:new T.Vector2()}},depthTest:false,depthWrite:false,
         vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:FXAA_FS});
@@ -1357,22 +1358,16 @@ W.start=function(cfg){
     if(music){music.env(env,fl>0.5&&lastFlash<=0.5);lastFlash=fl;}
     if(extra)extra(env);
     camera.updateMatrixWorld();
-    /* the shadow map is redrawn by the first render call after setEnv asks for it */
-    /* and then needs every face that can cast one; the extra faces drawn in that frame can't show (see MB) */
-    var shUp=renderer.shadowMap.needsUpdate&&(shadowMeshes.length>0||ranged.length>0);
-    /* with water, the shadow map is drawn by a render of the view of its own first (drawn over just below), not by the
-       reflection's render: drawing every face and the shadow-only meshes into the reflection made WebKit's graphics
-       process keep 100 MB or more (Yosemite: 105 MB) for as long as the scene ran. This costs one extra view in the
-       rare frames that redraw the shadows. */
-    /* the same with FXAA: drawing every face into the FXAA texture made the graphics process keep 140 MB more (Colosseum,
-       0.6.0 tests), so that frame's shadow render goes straight onto the canvas, which the FXAA pass then draws over */
-    if(shUp&&(WA||POST)){showShadowOnly(true);useRanges('all');renderer.setRenderTarget(null);renderer.render(scene,camera);showShadowOnly(false);shUp=false;}
-    if(shUp){showShadowOnly(true);useRanges('all');}else useRanges('refl');
-    if(WA)renderReflection();
-    if(shUp&&!renderer.shadowMap.needsUpdate){showShadowOnly(false);shUp=false;}
-    useRanges(shUp?'all':'main');
+    /* the shadow map is redrawn by the first render call after setEnv asks for it, and then needs every face that can cast
+       a shadow, seen or not (see MB). That call is made here on its own, with a camera that looks at nothing: the shadows
+       are drawn (they have their own camera) and no face is drawn into the picture. Drawing them all into the picture or
+       the reflection as well, as before, cost an extra view and made WebKit's graphics process keep about 90 MB more
+       (Yosemite) for as long as the scene ran. The Colosseum still sometimes keeps 140 MB more: over a million faces
+       cast its shadows (see drafts/block-storage on the draft branch for the cure). */
+    if(renderer.shadowMap.needsUpdate&&(shadowMeshes.length>0||ranged.length>0)){showShadowOnly(true);useRanges('all');renderer.setRenderTarget(null);renderer.render(scene,blind);showShadowOnly(false);}
+    if(WA){useRanges('refl');renderReflection();}
+    useRanges('main');
     drawView();
-    if(shUp)showShadowOnly(false);
   }
   /* the frame loop asks for a frame only when one is due: at the frame rate in live and loop modes, at the next minute
      (or at once when something changes) in still mode, and not at all while paused or hidden. It used to ask every
