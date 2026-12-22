@@ -3,3 +3,4 @@ icon/AppIcon.iconset/
 site/dist/
 windows/bin/
 windows/obj/
+.wrangler/
