@@ -22,8 +22,27 @@ unchanged. It is not in the app. Measured 2026-12-21 in WebKit (what the Mac app
 
 The Colosseum's block data goes from 58 to 5.5 MB, but its memory falls by 100 MB. The rest is most likely working
 memory the graphics driver sets aside in proportion to the number of faces drawn at once (inferred from how the figures
-move with the face count, not read out directly). It is also why today's Colosseum sometimes keeps 140 MB more
-after redrawing its shadows; the draft never did in 6 runs (7 with the earlier build).
+move with the face count, not read out directly). It would also explain why today's Colosseum keeps 140 MB more after
+redrawing its shadows in about one run in three; the draft did not in 6 runs. Machu Picchu does the same now and then
+on both engines (about 335 MB instead of 244 today, 270 instead of 199 with the draft: 2 of 6 runs).
+
+## Memory (MB, one screen; median of up to 6 runs)
+
+| Scene | Today | Draft |
+|---|---|---|
+| Colosseum | 318 (sometimes 455) | 218 |
+| Yosemite | 265 | 238 |
+| Venice | 249 | 183 |
+| Machu Picchu | 244 (sometimes 335) | 199 (sometimes 270) |
+| Great Wall | 229 | 194 |
+| Christ the Redeemer | 196 | 176 |
+| Koi Pond | 182 | 164 |
+| Chichen Itza | 168 | 145 |
+| Taj Mahal | 165 | 141 |
+| Angkor Wat | 165 | 149 |
+| Ha Long Bay | 160 | 151 |
+| Petra | 155 | 134 |
+| Lighthouse | 148 | 146 |
 
 ## The picture
 
@@ -33,8 +52,8 @@ in 23 of 26 pictures (Colosseum 32 -> 13) and rose by one in two.
 
 ## What is left to do before it could ship
 
-- **Building takes longer** in WebKit for some scenes: Colosseum 2.4 -> 3.4 s, Venice 1.2 -> 2.0 s; most others the
-  same. It is the merging in `meshGrid` (the cost is in filling the mask, not in the merging itself).
+- **Building takes longer** in WebKit for some scenes: Colosseum 2.4 -> 3.4 s, Petra 1.7 -> 3.0 s, Venice 1.2 -> 2.0 s;
+  the others within 0.3 s. It is the merging in `meshGrid` (the cost is in filling the mask, not in the merging itself).
 - Not tried on Windows or on phones (the website). The palette takes 256 vertex uniforms, which small phone chips may
   not have; it would move into a small texture, or those devices keep the old storage.
 - Spring everywhere, and winter and autumn in seven scenes, have not been looked at.
